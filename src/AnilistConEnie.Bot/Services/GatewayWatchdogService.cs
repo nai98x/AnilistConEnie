@@ -6,9 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace AnilistConEnie.Bot.Services;
 
 /// <summary>
-/// Para el proceso cuando el gateway está silencioso, para que systemd lo reinicie. DSharpPlus puede
-/// rendirse cuando el cliente queda en un estado fallido (ej. Discord dando 503) y deja el proceso
-/// corriendo pero desconectado.
+/// Para el proceso cuando el gateway está silencioso, para que systemd lo reinicie. Red de seguridad
+/// para un cliente que queda desconectado sin que DSharpPlus lo recupere.
 /// </summary>
 /// <remarks>
 /// El contador de eventos recibidos incluye los heartbeat ACK (cada ~41 segundos), entonces solo

@@ -129,8 +129,13 @@ public class Xp(
             return;
         }
 
+        if (member.IsBot){
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{user!.Mention} es un bot. Los bots no pueden obtener experiencia.")));
+            return;
+        }
+
         List<UserXp> totalOrdered = (await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!)).OrderByDescending(x => x.Total).ToList();
-        UserXp rank = member.IsBot ? new UserXp() : totalOrdered.FirstOrDefault(x => (ulong)x.UserId == member.Id) ?? new UserXp();
+        UserXp rank = totalOrdered.FirstOrDefault(x => (ulong)x.UserId == member.Id) ?? new UserXp();
 
         if (rank.Total <= 0)
         {

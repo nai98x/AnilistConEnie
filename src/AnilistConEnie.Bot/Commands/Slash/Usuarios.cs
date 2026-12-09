@@ -208,11 +208,13 @@ public class Usuarios(
         await ctx.DeferResponseAsync();
 
         DiscordGuild guild = ctx.Guild!;
-        DateTime guildCreation = guild.CreationTimestamp.Date;
+        DateTimeOffset guildCreation = RelojServidor.EnHoraLocal(guild.CreationTimestamp.UtcDateTime);
+        DateTimeOffset finFundacion = guildCreation + FundadorCalculator.VentanaFundacion;
+        CultureInfo es = CultureInfo.GetCultureInfo("es");
         DiscordRole noVerificadoRole = guild.Roles[config.Roles.NoVinculado];
 
         List<DiscordMember> miembrosFundadores = guild.Members.Values
-            .Where(x => fechaEntradaState.GetFechaEntrada(x.Id, x.JoinedAt).Date == guildCreation && !x.Roles.Contains(noVerificadoRole) && !x.IsBot)
+            .Where(x => FundadorCalculator.EsFundador(fechaEntradaState.GetFechaEntrada(x.Id, x.JoinedAt), guildCreation) && !x.Roles.Contains(noVerificadoRole) && !x.IsBot)
             .OrderBy(x => fechaEntradaState.GetFechaEntrada(x.Id, x.JoinedAt))
             .ToList();
 
@@ -224,7 +226,7 @@ public class Usuarios(
             miembrosFundadores,
             porPagina: 7,
             header: "# Miembros fundadores del servidor\n" +
-                    $"Personas que entraron al server el día {guildCreation.ToString("d 'de' MMMM", CultureInfo.GetCultureInfo("es"))}.\n" +
+                    $"Personas que entraron al server en sus primeras 24 horas (del {guildCreation.ToString("d 'de' MMMM 'a las' HH:mm", es)} al {finFundacion.ToString("d 'de' MMMM 'a las' HH:mm", es)}).\n" +
                     "-# Horarios en hora de Argentina (UTC-3).",
             renderItem: miembro =>
             {
@@ -233,7 +235,7 @@ public class Usuarios(
                 DiscordRole rango = rangoRoles.GetRoleByXp(guild, xp);
                 return new DiscordSectionComponent(
                     text: $"### {miembro.DisplayName}\n" +
-                          $"Entró a las {entrada:HH:mm}\n" +
+                          $"Entró el {entrada.ToString("d 'de' MMMM 'a las' HH:mm", es)}\n" +
                           $"{xp.ToSpanish()} {umaPoints} - {rango.Mention}",
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },

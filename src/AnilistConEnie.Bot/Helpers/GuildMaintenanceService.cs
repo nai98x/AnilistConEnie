@@ -449,11 +449,11 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
     {
         try
         {
-            DateTime guildCreation = guild.CreationTimestamp.Date;
+            DateTimeOffset guildCreation = guild.CreationTimestamp;
             DiscordRole fundadorRole = guild.Roles[config.Roles.Fundador];
             DiscordRole noVerificadoRole = guild.Roles[config.Roles.NoVinculado];
 
-            List<KeyValuePair<ulong, DiscordMember>> miembrosNoFundadores = guild.Members.Where(x => fechaEntradaState.GetFechaEntrada(x.Key, x.Value.JoinedAt).Date == guildCreation && !x.Value.Roles.Contains(fundadorRole) && !x.Value.Roles.Contains(noVerificadoRole) && !x.Value.IsBot).ToList();
+            List<KeyValuePair<ulong, DiscordMember>> miembrosNoFundadores = guild.Members.Where(x => FundadorCalculator.EsFundador(fechaEntradaState.GetFechaEntrada(x.Key, x.Value.JoinedAt), guildCreation) && !x.Value.Roles.Contains(fundadorRole) && !x.Value.Roles.Contains(noVerificadoRole) && !x.Value.IsBot).ToList();
 
             foreach (KeyValuePair<ulong, DiscordMember> member in miembrosNoFundadores)
             {

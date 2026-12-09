@@ -24,7 +24,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("challenges")]
 [Description("Comandos de los challenges del servidor")]
-[TestCommand]
+//[TestCommand]
 public class Challenges(
     IChallengesRepository challengesRepository,
     IUsuariosRepository usuariosRepository,

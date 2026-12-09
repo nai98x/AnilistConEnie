@@ -11,6 +11,8 @@ internal sealed class AnilistClient(AnilistGraphQLExecutor executor) : IAnilistC
     // Tope de requests por post: cada página cuenta contra el rate limit de AniList.
     private const int MaxPaginasReplies = 20;
 
+    private const int MaxActividadesPorRequest = 50;
+
     public async Task<IReadOnlyList<AnilistMedia>> SearchMediaAsync(
         string search,
         AnilistMediaType type,
@@ -108,5 +110,37 @@ internal sealed class AnilistClient(AnilistGraphQLExecutor executor) : IAnilistC
         }
 
         return userIds;
+    }
+
+    public async Task<IReadOnlyDictionary<int, IReadOnlyList<int>>> GetActivitiesReplyUserIdsAsync(
+        IReadOnlyCollection<int> activityIds,
+        CancellationToken cancellationToken = default)
+    {
+        Dictionary<int, IReadOnlyList<int>> ret = [];
+
+        foreach (int[] lote in activityIds.Distinct().Chunk(MaxActividadesPorRequest))
+        {
+            GraphQLRequest request = new()
+            {
+                Query = AnilistQueries.ActivitiesReplies,
+                Variables = new { ids = lote }
+            };
+
+            AnilistResponse<ActivitiesRepliesResponse> response = await executor.SendQueryAsync<ActivitiesRepliesResponse>(request, cancellationToken);
+
+            foreach (ActivityWithRepliesDto actividad in response.Data?.Page?.Activities ?? [])
+            {
+                if (actividad.Id == 0) continue;
+
+                List<int> userIds = actividad.Replies?.Select(r => r.UserId).ToList() ?? [];
+
+                // Si AniList recorta la lista embebida, ese post se pagina aparte.
+                ret[actividad.Id] = userIds.Count < actividad.ReplyCount
+                    ? await GetActivityReplyUserIdsAsync(actividad.Id, cancellationToken)
+                    : userIds;
+            }
+        }
+
+        return ret;
     }
 }

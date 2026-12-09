@@ -24,7 +24,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("challenges")]
 [Description("Comandos de los challenges del servidor")]
-//[TestCommand]
+[TestCommand]
 public class Challenges(
     IChallengesRepository challengesRepository,
     IUsuariosRepository usuariosRepository,
@@ -198,12 +198,8 @@ public class Challenges(
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
         {
             Title = "Procesando...",
-            Description = $"Consultando los challenges de {usuario.Mention}. Esto puede tardar unos segundos.",
-            Color = DiscordColor.Blurple,
-            Footer = new DiscordEmbedBuilder.EmbedFooter
-            {
-                Text = "La demora se debe a los ratelimits de la API de AniList."
-            }
+            Description = $"Consultando los challenges de {usuario.Mention}.",
+            Color = DiscordColor.Blurple
         }));
 
         try

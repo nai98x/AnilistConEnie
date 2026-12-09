@@ -240,17 +240,34 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
     /// </summary>
     public async Task<List<Challenge>> ChallengesPostsFromMemberAsync(int anilistUserId, IReadOnlyList<Challenge> challenges)
     {
-        List<Challenge> ret = [];
+        Dictionary<int, IReadOnlyList<int>> repliesPorPost = [];
+        List<int> sinCache = [];
         foreach (Challenge challenge in challenges)
         {
             if (!AnilistActivityUrl.TryGetActivityId(challenge.Link, out int activityId)) continue;
 
-            IReadOnlyList<int> replyUserIds = await GetActivityReplyUserIdsCachedAsync(activityId);
-            if (replyUserIds.Contains(anilistUserId))
-                ret.Add(challenge);
+            if (challengePostsState.TryGet(activityId, out IReadOnlyList<int> cached))
+                repliesPorPost[activityId] = cached;
+            else
+                sinCache.Add(activityId);
         }
 
-        return ret;
+        if (sinCache.Count > 0)
+        {
+            IReadOnlyDictionary<int, IReadOnlyList<int>> consultados = await anilistClient.GetActivitiesReplyUserIdsAsync(sinCache);
+            foreach (int activityId in sinCache.Distinct())
+            {
+                IReadOnlyList<int> replyUserIds = consultados.GetValueOrDefault(activityId) ?? [];
+                challengePostsState.Set(activityId, replyUserIds);
+                repliesPorPost[activityId] = replyUserIds;
+            }
+        }
+
+        return challenges
+            .Where(x => AnilistActivityUrl.TryGetActivityId(x.Link, out int activityId)
+                        && repliesPorPost.TryGetValue(activityId, out IReadOnlyList<int>? replyUserIds)
+                        && replyUserIds.Contains(anilistUserId))
+            .ToList();
     }
 
     /// <summary>

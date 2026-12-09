@@ -30,6 +30,8 @@ public class AnilistServerScoreServiceTests
             throw NoEsperado();
         public Task<IReadOnlyList<int>> GetActivityReplyUserIdsAsync(int activityId, CancellationToken cancellationToken = default) =>
             throw NoEsperado();
+        public Task<IReadOnlyDictionary<int, IReadOnlyList<int>>> GetActivitiesReplyUserIdsAsync(IReadOnlyCollection<int> activityIds, CancellationToken cancellationToken = default) =>
+            throw NoEsperado();
         public Task<AnilistRateLimit> GetRateLimitAsync(CancellationToken cancellationToken = default) =>
             throw NoEsperado();
     }

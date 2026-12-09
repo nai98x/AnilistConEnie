@@ -115,6 +115,23 @@ internal static class AnilistQueries
         }
         """;
 
+    /// <summary>
+    /// Replies de varias actividades/posts en un solo request (hasta 50 ids). El post de un challenge
+    /// puede ser de cualquier tipo de actividad, por eso se piden los tres fragmentos.
+    /// </summary>
+    public const string ActivitiesReplies =
+        """
+        query ($ids: [Int]) {
+            Page(perPage: 50) {
+                activities(id_in: $ids) {
+                    ... on TextActivity { id replyCount replies { userId } }
+                    ... on ListActivity { id replyCount replies { userId } }
+                    ... on MessageActivity { id replyCount replies { userId } }
+                }
+            }
+        }
+        """;
+
     /// <summary>Query mínima usada solo para leer los headers de rate limit.</summary>
     public const string RateLimitProbe =
         """

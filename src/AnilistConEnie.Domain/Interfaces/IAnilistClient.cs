@@ -50,6 +50,13 @@ public interface IAnilistClient
     Task<IReadOnlyList<int>> GetActivityReplyUserIdsAsync(int activityId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Igual que <see cref="GetActivityReplyUserIdsAsync"/> pero para varias actividades a la vez,
+    /// agrupadas en la menor cantidad de requests posible. Las actividades inexistentes no aparecen
+    /// en el resultado.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, IReadOnlyList<int>>> GetActivitiesReplyUserIdsAsync(IReadOnlyCollection<int> activityIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Consulta liviana cuyo único objetivo es leer el estado actual del rate limit de AniList.
     /// </summary>
     Task<AnilistRateLimit> GetRateLimitAsync(CancellationToken cancellationToken = default);

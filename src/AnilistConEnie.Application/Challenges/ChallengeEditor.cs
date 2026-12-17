@@ -6,6 +6,8 @@ namespace AnilistConEnie.Application.Challenges;
 
 public sealed record ResultadoAgregarBadges(ChallengeBorrador Borrador, int Agregadas, int Invalidas, int Repetidas, int Excedidas);
 
+public enum ResultadoReemplazoBadge { Reemplazado, SinCambios, UrlInvalida, Repetida, IndiceInvalido }
+
 /// <summary>
 /// Reglas del editor de challenges: validación del borrador, transiciones de estado y edición de sus badges.
 /// </summary>
@@ -21,7 +23,7 @@ public static class ChallengeEditor
         Disponible = challenge.Disponible,
         Vencimiento = challenge.Vencimiento,
         MaxCompletados = challenge.MaxCompletados,
-        Badges = [.. badges.Select(b => b.Url)]
+        Badges = [.. badges.Select(b => new BadgeBorrador(b.Id, b.Url))]
     };
 
     /// <summary>
@@ -90,17 +92,17 @@ public static class ChallengeEditor
     /// </summary>
     public static ResultadoAgregarBadges AgregarBadges(ChallengeBorrador borrador, IEnumerable<string> urls, int maximo)
     {
-        List<string> badges = [.. borrador.Badges];
+        List<BadgeBorrador> badges = [.. borrador.Badges];
         int agregadas = 0, invalidas = 0, repetidas = 0, excedidas = 0;
 
         foreach (string url in urls.Select(u => u.Trim()).Where(u => u.Length > 0))
         {
             if (!EsUrlHttp(url)) invalidas++;
-            else if (badges.Contains(url)) repetidas++;
+            else if (badges.Any(b => b.Url == url)) repetidas++;
             else if (badges.Count >= maximo) excedidas++;
             else
             {
-                badges.Add(url);
+                badges.Add(new BadgeBorrador(null, url));
                 agregadas++;
             }
         }
@@ -112,6 +114,24 @@ public static class ChallengeEditor
         indice < 0 || indice >= borrador.Badges.Count
             ? borrador
             : borrador with { Badges = [.. borrador.Badges.Where((_, i) => i != indice)] };
+
+    /// <summary>
+    /// Cambia la URL del badge en <paramref name="indice"/> conservando su identidad: los usuarios que ya lo
+    /// obtuvieron lo siguen teniendo. No admite una URL que ya use otro badge del challenge.
+    /// </summary>
+    public static (ChallengeBorrador Borrador, ResultadoReemplazoBadge Resultado) ReemplazarBadge(ChallengeBorrador borrador, int indice, string url)
+    {
+        if (indice < 0 || indice >= borrador.Badges.Count) return (borrador, ResultadoReemplazoBadge.IndiceInvalido);
+
+        url = url.Trim();
+        if (!EsUrlHttp(url)) return (borrador, ResultadoReemplazoBadge.UrlInvalida);
+        if (borrador.Badges[indice].Url == url) return (borrador, ResultadoReemplazoBadge.SinCambios);
+        if (borrador.Badges.Any(b => b.Url == url)) return (borrador, ResultadoReemplazoBadge.Repetida);
+
+        List<BadgeBorrador> badges = [.. borrador.Badges];
+        badges[indice] = badges[indice] with { Url = url };
+        return (borrador with { Badges = badges }, ResultadoReemplazoBadge.Reemplazado);
+    }
 
     public static bool HayCambios(ChallengeBorrador original, ChallengeBorrador actual) =>
         original.Nombre != actual.Nombre

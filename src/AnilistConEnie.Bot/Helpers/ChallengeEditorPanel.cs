@@ -38,6 +38,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     private const string BotonEstado = "challenge-editor-estado";
     private const string BotonAgregarBadges = "challenge-editor-agregar-badges";
     private const string SelectQuitarBadge = "challenge-editor-quitar-badge";
+    private const string SelectReemplazarBadge = "challenge-editor-reemplazar-badge";
     private const string BotonGuardar = "challenge-editor-guardar";
     private const string BotonDescartar = "challenge-editor-descartar";
     private const string SelectElegirChallenge = "challenge-editor-elegir";
@@ -49,8 +50,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     private const string InputVencimiento = "vencimiento";
     private const string InputVeces = "veces";
     private const string InputBadge = "badge-";
+    private const string InputReemplazo = "reemplazo";
 
-    private enum TipoModal { NombreLink, Vencimiento, Reabrir, Veces, Badges }
+    private enum TipoModal { NombreLink, Vencimiento, Reabrir, Veces, Badges, ReemplazarBadge }
 
     private enum Cierre { Guardado, Descartado, Expirado }
 
@@ -210,7 +212,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
     private async Task EditarAsync(DiscordInteraction ancla, Sesion sesion, DiscordUser usuario, DateTimeOffset limite)
     {
-        (string Id, TipoModal Tipo)? modalAbierto = null;
+        (string Id, TipoModal Tipo, int Indice)? modalAbierto = null;
 
         while (true)
         {
@@ -227,7 +229,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             if (modal is not null)
             {
                 await modal.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-                AplicarModal(sesion, modalAbierto!.Value.Tipo, modal);
+                AplicarModal(sesion, modalAbierto!.Value.Tipo, modalAbierto.Value.Indice, modal);
                 modalAbierto = null;
                 continue;
             }
@@ -263,8 +265,20 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                     break;
                 case SelectQuitarBadge:
                     await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-                    if (int.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out int indice))
-                        sesion.Borrador = ChallengeEditor.QuitarBadge(sesion.Borrador, indice);
+                    if (IndiceElegido(componente) is { } quitar && quitar < sesion.Borrador.Badges.Count)
+                    {
+                        bool estabaGuardado = sesion.Borrador.Badges[quitar].Id is not null;
+                        sesion.Borrador = ChallengeEditor.QuitarBadge(sesion.Borrador, quitar);
+                        if (estabaGuardado)
+                            sesion.Aviso = $"Se quitó el {ChallengeBadges.Etiqueta(quitar)}. Al guardar, los usuarios que lo tenían lo pierden; " +
+                                           "si solo hay que cambiar la imagen, descarta y usa **Reemplazar imagen**.";
+                    }
+                    break;
+                case SelectReemplazarBadge:
+                    if (IndiceElegido(componente) is { } reemplazar && reemplazar < sesion.Borrador.Badges.Count)
+                        modalAbierto = await AbrirModalAsync(interaccion, TipoModal.ReemplazarBadge, id => ModalReemplazarBadge(id, sesion.Borrador, reemplazar), reemplazar);
+                    else
+                        await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
                     break;
                 case BotonGuardar:
                     await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
@@ -300,7 +314,8 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         }
 
         ChallengeBorrador b = sesion.Borrador;
-        long? id = await challengesRepository.Guardar(b.Id, b.Nombre.Trim(), b.Link.Trim(), b.Disponible, b.Vencimiento, b.MaxCompletados, b.Badges);
+        long? id = await challengesRepository.Guardar(b.Id, b.Nombre.Trim(), b.Link.Trim(), b.Disponible, b.Vencimiento, b.MaxCompletados,
+            [.. b.Badges.Select(x => (x.Id, x.Url))]);
         if (id is null)
         {
             sesion.Aviso = "No se guardó: el challenge ya no existe.";
@@ -339,14 +354,17 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         return (null, null);
     }
 
-    private static async Task<(string, TipoModal)> AbrirModalAsync(DiscordInteraction interaccion, TipoModal tipo, Func<string, DiscordModalBuilder> modal)
+    private static async Task<(string, TipoModal, int)> AbrirModalAsync(DiscordInteraction interaccion, TipoModal tipo, Func<string, DiscordModalBuilder> modal, int indice = -1)
     {
         string id = $"challenge-editor-{tipo}-{interaccion.Id}".ToLowerInvariant();
         await interaccion.CreateResponseAsync(DiscordInteractionResponseType.Modal, modal(id));
-        return (id, tipo);
+        return (id, tipo, indice);
     }
 
-    private static void AplicarModal(Sesion sesion, TipoModal tipo, ModalSubmittedEventArgs modal)
+    private static int? IndiceElegido(ComponentInteractionCreatedEventArgs componente) =>
+        int.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out int indice) ? indice : null;
+
+    private static void AplicarModal(Sesion sesion, TipoModal tipo, int indice, ModalSubmittedEventArgs modal)
     {
         switch (tipo)
         {
@@ -381,6 +399,21 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                 ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(sesion.Borrador, urls, MaxBadgesPorChallenge);
                 sesion.Borrador = resultado.Borrador;
                 sesion.Aviso = AvisoBadges(resultado);
+                break;
+
+            case TipoModal.ReemplazarBadge:
+                (ChallengeBorrador reemplazado, ResultadoReemplazoBadge resultadoReemplazo) =
+                    ChallengeEditor.ReemplazarBadge(sesion.Borrador, indice, Valor(modal, InputReemplazo));
+                sesion.Borrador = reemplazado;
+                string etiqueta = ChallengeBadges.Etiqueta(indice);
+                sesion.Aviso = resultadoReemplazo switch
+                {
+                    ResultadoReemplazoBadge.Reemplazado => $"Se reemplazó la imagen del {etiqueta}. Los usuarios que lo tenían lo conservan.",
+                    ResultadoReemplazoBadge.SinCambios => $"La URL del {etiqueta} es la misma: no hubo cambios.",
+                    ResultadoReemplazoBadge.UrlInvalida => "No se reemplazó: la URL no es válida (debe empezar con http:// o https://).",
+                    ResultadoReemplazoBadge.Repetida => "No se reemplazó: esa URL ya la usa otro badge de este challenge.",
+                    _ => "No se reemplazó: el badge ya no existe."
+                };
                 break;
         }
     }
@@ -429,6 +462,12 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         return modal;
     }
 
+    private static DiscordModalBuilder ModalReemplazarBadge(string id, ChallengeBorrador b, int indice) => new DiscordModalBuilder()
+        .WithCustomId(id)
+        .WithTitle($"Reemplazar imagen del {ChallengeBadges.Etiqueta(indice)}")
+        .AddTextInput(new DiscordTextInputComponent(InputReemplazo, "https://...", b.Badges[indice].Url, true, DiscordTextInputStyle.Short, 1, 1000),
+            "Nueva URL de la imagen", "Los usuarios que ya tienen este badge lo conservan.");
+
     private static string? NullSiVacio(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
 
     private static DiscordWebhookBuilder Render(Sesion sesion, List<ProblemaChallenge> problemas, Cierre? cierre)
@@ -472,7 +511,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             string titulo = b.Badges.Count > 1 ? $"**Badges ({b.Badges.Count}/{MaxBadgesPorChallenge}):**\n-# En orden: Badge 1, Badge 2…" : "**Badge:**";
             componentes.Add(new DiscordTextDisplayComponent(titulo));
             componentes.Add(new DiscordMediaGalleryComponent(
-                b.Badges.Select((url, i) => new DiscordMediaGalleryItem(url, description: ChallengeBadges.Etiqueta(i)))));
+                b.Badges.Select((badge, i) => new DiscordMediaGalleryItem(badge.Url, description: ChallengeBadges.Etiqueta(i)))));
         }
 
         List<string> lineasProblemas = [.. problemas.Select(p => $"{(ChallengeEditor.EsBloqueante(p) ? "⛔" : "⚠️")} {TextoProblema(p, sesion)}")];
@@ -528,14 +567,17 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
         if (b.Badges.Count > 0)
         {
-            builder.AddActionRowComponent(new DiscordSelectComponent(SelectQuitarBadge, "Quitar badge…",
-                b.Badges.Select((_, i) => new DiscordSelectComponentOption(ChallengeBadges.Etiqueta(i), i.ToString(CultureInfo.InvariantCulture)))));
+            builder.AddActionRowComponent(new DiscordSelectComponent(SelectReemplazarBadge, "Reemplazar imagen de…", OpcionesBadges(b)));
+            builder.AddActionRowComponent(new DiscordSelectComponent(SelectQuitarBadge, "Quitar badge…", OpcionesBadges(b)));
         }
 
         builder.AddActionRowComponent(
             new DiscordButtonComponent(DiscordButtonStyle.Success, BotonGuardar, "Guardar", !hayCambios || !ChallengeEditor.PuedeGuardarse(problemas)),
             new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Descartar"));
     }
+
+    private static IEnumerable<DiscordSelectComponentOption> OpcionesBadges(ChallengeBorrador b) =>
+        b.Badges.Select((_, i) => new DiscordSelectComponentOption(ChallengeBadges.Etiqueta(i), i.ToString(CultureInfo.InvariantCulture)));
 
     private static string TextoProblema(ProblemaChallenge problema, Sesion sesion) => problema switch
     {

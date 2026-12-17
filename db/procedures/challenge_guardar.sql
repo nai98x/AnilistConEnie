@@ -1,7 +1,9 @@
 -- Crea (p_id NULL) o actualiza (por id) un challenge junto con sus badges, en una sola transacción.
--- p_badges es la lista completa de URLs: se quitan las que ya no están y se agregan las nuevas en el
--- orden recibido (las que se conservan mantienen su lugar). Devuelve el id del challenge, o NULL si
--- p_id no corresponde a ningún challenge.
+-- p_badge_ids y p_badge_urls son la lista completa de badges, en paralelo: un id NULL es un badge nuevo
+-- (se agrega al final, en el orden recibido); un id existente conserva el badge y, si cambió, se le
+-- actualiza la URL (así los usuarios que ya lo obtuvieron lo mantienen). Los badges que ya no figuran se
+-- quitan, junto con sus asignaciones a usuarios. Devuelve el id del challenge, o NULL si p_id no
+-- corresponde a ningún challenge.
 CREATE OR REPLACE FUNCTION challenge_guardar(
     p_id              bigint,
     p_nombre          text,
@@ -9,7 +11,8 @@ CREATE OR REPLACE FUNCTION challenge_guardar(
     p_disponible      boolean,
     p_vencimiento     timestamptz,
     p_max_completados integer,
-    p_badges          text[]
+    p_badge_ids       bigint[],
+    p_badge_urls      text[]
 ) RETURNS bigint
 LANGUAGE plpgsql
 AS $$
@@ -37,11 +40,19 @@ BEGIN
 
     DELETE FROM challenge_badges
     WHERE challenge_id = v_id
-      AND url <> ALL (p_badges);
+      AND id <> ALL (array_remove(p_badge_ids, NULL));
+
+    UPDATE challenge_badges cb
+    SET url = b.url
+    FROM unnest(p_badge_ids, p_badge_urls) AS b(id, url)
+    WHERE cb.challenge_id = v_id
+      AND cb.id = b.id
+      AND cb.url <> b.url;
 
     INSERT INTO challenge_badges (challenge_id, url)
     SELECT v_id, b.url
-    FROM unnest(p_badges) WITH ORDINALITY AS b(url, orden)
+    FROM unnest(p_badge_ids, p_badge_urls) WITH ORDINALITY AS b(id, url, orden)
+    WHERE b.id IS NULL
     ORDER BY b.orden
     ON CONFLICT (challenge_id, url) DO NOTHING;
 

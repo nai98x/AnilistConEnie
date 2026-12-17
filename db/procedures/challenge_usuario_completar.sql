@@ -1,12 +1,14 @@
 -- Suma un completado al usuario para un challenge (resolviéndolo por su nombre), acumulando la XP, y en
--- la misma transacción le suma esa XP (total y categoría challenges) en xp_usuarios.
+-- la misma transacción le suma esa XP (total y categoría challenges) en xp_usuarios y le registra los
+-- badges obtenidos (p_badges: ids de badges del challenge; los que ya tenía se conservan sin duplicar).
 -- Devuelve la cantidad de completados resultante, o NULL si el challenge no existe o el usuario ya
--- llegó al máximo de completados permitido (en ese caso no se suma XP).
+-- llegó al máximo de completados permitido (en ese caso no se suma XP ni badges).
 CREATE OR REPLACE FUNCTION challenge_usuario_completar(
     p_nombre  text,
     p_user_id bigint,
     p_xp      integer,
-    p_fecha   timestamptz
+    p_fecha   timestamptz,
+    p_badges  bigint[]
 ) RETURNS integer
 LANGUAGE plpgsql
 AS $$
@@ -28,6 +30,14 @@ BEGIN
 
     IF v_completados IS NOT NULL THEN
         PERFORM xp_usuario_add(p_user_id, p_xp, 0, p_xp, 0, 0, 0, 1);
+
+        INSERT INTO challenge_usuario_badges (challenge_id, user_id, badge_id)
+        SELECT cb.challenge_id, p_user_id, cb.id
+        FROM challenge_badges cb
+        JOIN challenges c ON c.id = cb.challenge_id
+        WHERE c.nombre = p_nombre
+          AND cb.id = ANY (p_badges)
+        ON CONFLICT DO NOTHING;
     END IF;
 
     RETURN v_completados;

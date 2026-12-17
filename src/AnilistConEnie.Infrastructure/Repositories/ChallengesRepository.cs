@@ -25,12 +25,12 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure);
     }
 
-    public async Task<int?> SetUsuarioChallenge(string nombre, ulong userId, int xp, DateTimeOffset fecha)
+    public async Task<int?> SetUsuarioChallenge(string nombre, ulong userId, int xp, DateTimeOffset fecha, IReadOnlyList<long> badgeIds)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
         return await connection.QuerySingleOrDefaultAsync<int?>(
             "challenge_usuario_completar",
-            new { p_nombre = nombre, p_user_id = (long)userId, p_xp = xp, p_fecha = fecha },
+            new { p_nombre = nombre, p_user_id = (long)userId, p_xp = xp, p_fecha = fecha, p_badges = badgeIds.ToArray() },
             commandType: CommandType.StoredProcedure);
     }
 
@@ -67,7 +67,8 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
-    public async Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados, IReadOnlyList<string> badges)
+    public async Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados,
+        IReadOnlyList<(long? Id, string Url)> badges)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
         return await connection.QuerySingleOrDefaultAsync<long?>(
@@ -80,8 +81,17 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
                 p_disponible = disponible,
                 p_vencimiento = vencimiento,
                 p_max_completados = maxCompletados,
-                p_badges = badges.ToArray()
+                p_badge_ids = badges.Select(b => b.Id).ToArray(),
+                p_badge_urls = badges.Select(b => b.Url).ToArray()
             },
             commandType: CommandType.StoredProcedure);
+    }
+
+    public async Task<List<AsignacionBadgesChallenge>> AsignarBadgesUnicos()
+    {
+        using var connection = await connectionFactory.OpenConnectionAsync();
+        return (await connection.QueryAsync<AsignacionBadgesChallenge>(
+            "challenge_badges_asignar_unicos",
+            commandType: CommandType.StoredProcedure)).AsList();
     }
 }

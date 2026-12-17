@@ -29,7 +29,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -209,6 +209,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         }
 
         fechaEntradaState.SetFechaEntrada(usuario.Id, fechaUtc);
+        await guildMaintenanceService.ManageFundadores(ctx.Guild!);
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder()
             .WithContent($"Fecha de entrada de {usuario.Username} registrada: {fechaLocal:dd/MM/yyyy HH:mm} ({Formatter.Timestamp(new DateTimeOffset(fechaUtc), TimestampFormat.LongDateTime)})"));

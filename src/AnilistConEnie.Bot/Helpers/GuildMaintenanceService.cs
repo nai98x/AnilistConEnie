@@ -453,15 +453,19 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
             DiscordRole fundadorRole = guild.Roles[config.Roles.Fundador];
             DiscordRole noVerificadoRole = guild.Roles[config.Roles.NoVinculado];
 
-            List<KeyValuePair<ulong, DiscordMember>> miembrosNoFundadores = guild.Members.Where(x => FundadorCalculator.EsFundador(fechaEntradaState.GetFechaEntrada(x.Key, x.Value.JoinedAt), guildCreation) && !x.Value.Roles.Contains(fundadorRole) && !x.Value.Roles.Contains(noVerificadoRole) && !x.Value.IsBot).ToList();
-
-            foreach (KeyValuePair<ulong, DiscordMember> member in miembrosNoFundadores)
+            foreach (DiscordMember member in guild.Members.Values.ToList())
             {
+                bool correspondeRol = FundadorCalculator.EsFundador(fechaEntradaState.GetFechaEntrada(member.Id, member.JoinedAt), guildCreation) && !member.Roles.Contains(noVerificadoRole) && !member.IsBot;
+                bool tieneRol = member.Roles.Contains(fundadorRole);
+
                 try
                 {
-                    await member.Value.GrantRoleAsync(fundadorRole);
+                    if (correspondeRol && !tieneRol)
+                        await member.GrantRoleAsync(fundadorRole);
+                    else if (!correspondeRol && tieneRol)
+                        await member.RevokeRoleAsync(fundadorRole);
                 }
-                catch (Exception ex) { await logService.LogException(guild, ex, "ManageFundadores (grant)"); }
+                catch (Exception ex) { await logService.LogException(guild, ex, "ManageFundadores"); }
             }
         }
         catch (Exception ex) { await logService.LogException(guild, ex, "ManageFundadores"); }

@@ -1,4 +1,5 @@
 using AnilistConEnie.Application.Anilist;
+using AnilistConEnie.Application.Membership;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Services.State;
@@ -94,6 +95,9 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
             DiscordRole desvinculadoRole = guild.Roles[config.Roles.NoVinculado];
             await member.GrantRoleAsync(miembroRole);
             await member.RevokeRoleAsync(desvinculadoRole);
+
+            if (FundadorCalculator.EsFundador(fechaEntradaState.GetFechaEntrada(member.Id, member.JoinedAt), guild.CreationTimestamp))
+                await member.GrantRoleAsync(guild.Roles[config.Roles.Fundador]);
 
             if (prevXp.Total > 0)
             {

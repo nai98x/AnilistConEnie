@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using AnilistConEnie.Application.Anilist;
+using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
@@ -14,6 +15,7 @@ using AnilistConEnie.Domain.Exceptions;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
+using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Commands.ContextChecks;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
@@ -24,7 +26,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("challenges")]
 [Description("Comandos de los challenges del servidor")]
-//[TestCommand]
+[TestCommand]
 public class Challenges(
     IChallengesRepository challengesRepository,
     IUsuariosRepository usuariosRepository,
@@ -44,15 +46,9 @@ public class Challenges(
         [Parameter("Link")] [Description("Link del challenge")] string link,
         [Parameter("Disponible")] [Description("Si el challenge se puede realizar")] bool disponible,
         [Parameter("Vencimiento")] [Description("Vencimiento del challenge (dd/MM/yyyy)")] string? vencimiento = null,
-        [Parameter("Veces")] [Description("Cuantas veces puede completarlo un mismo usuario (por defecto 1)")] int veces = 1)
+        [Parameter("Veces")] [Description("Cuantas veces puede completarlo un mismo usuario (por defecto 1)")] [MinMaxValue(minValue: 1)] int veces = 1)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        if (veces < 1)
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De("El challenge se tiene que poder completar al menos una vez.")));
-            return;
-        }
 
         string dispStr = disponible ? "Disponible" : "No disponible";
         DateTime? fechaVencimiento = null;
@@ -86,17 +82,26 @@ public class Challenges(
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        List<Challenge> challenges = await challengesRepository.GetLista();
-        string desc = challenges.Count == 0
-            ? "(Sin challenges disponibles)"
-            : ChallengeFormatter.ChunkByDisponibilidad(challenges);
+        await ctx.DeferResponseAsync();
 
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder
+        List<Challenge> challenges = await challengesRepository.GetLista();
+
+        (string Id, string Label, IReadOnlyList<DiscordEmbed> Paginas) Tab(string id, string label, string titulo, List<Challenge> lista, DiscordColor color)
         {
-            Title = "Challenges del servidor",
-            Description = desc,
-            Color = DiscordEmojiHelper.GetColor()
-        }));
+            string desc = lista.Count == 0 ? "(Ningún challenge en esta categoría)" : ChallengeFormatter.Lineas(lista);
+            DiscordEmbedBuilder plantilla = new DiscordEmbedBuilder().WithTitle(titulo).WithColor(color);
+            return (id, label, Paginas(desc, plantilla));
+        }
+
+        await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx,
+        [
+            Tab("tiempo-limitado", "Por tiempo limitado", "Challenges por tiempo limitado",
+                challenges.Where(x => x.Disponible && x.Vencimiento is not null).OrderBy(x => x.Vencimiento).ToList(), DiscordColor.Yellow),
+            Tab("sin-limite", "Sin límite de tiempo", "Challenges sin límite de tiempo",
+                challenges.Where(x => x.Disponible && x.Vencimiento is null).ToList(), DiscordColor.Green),
+            Tab("no-disponibles", "No disponibles", "Challenges no disponibles",
+                challenges.Where(x => !x.Disponible).ToList(), DiscordColor.Red)
+        ]);
     }
 
     [Command("ver")]
@@ -135,7 +140,6 @@ public class Challenges(
 
         DiscordEmbedBuilder embedTerminados = new DiscordEmbedBuilder()
             .WithTitle($"Usuarios que completaron el {challenge}")
-            .WithDescription(descTerminados)
             .WithColor(DiscordColor.Green);
 
         List<UsuarioAnilist> participantes;
@@ -149,9 +153,7 @@ public class Challenges(
             return;
         }
 
-        List<UsuarioAnilist> pendientes = participantes
-            .Where(x => completaron.All(y => y.UserId != x.UserId || y.Completados < challengeData.MaxCompletados))
-            .ToList();
+        List<UsuarioAnilist> pendientes = ChallengeProgreso.Pendientes(participantes, completaron, challengeData.MaxCompletados);
 
         string descPendientes = "(Ningún usuario tiene pendiente este challenge)";
         if (pendientes.Count > 0)
@@ -164,7 +166,7 @@ public class Challenges(
             }
         }
 
-        DiscordEmbedBuilder embedPendientes = new DiscordEmbedBuilder().WithDescription(descPendientes);
+        DiscordEmbedBuilder embedPendientes = new();
         if (challengeData.Disponible)
         {
             embedPendientes.WithTitle($"Usuarios que están haciendo el {challenge}");
@@ -176,13 +178,11 @@ public class Challenges(
             embedPendientes.WithColor(DiscordColor.Red);
         }
 
-        Dictionary<string, DiscordEmbed> tabs = new()
-        {
-            { "Completados", embedTerminados.Build() },
-            { "Pendientes", embedPendientes.Build() }
-        };
-
-        await DiscordInteractivity.SwitchTabsAsync(ctx, tabs);
+        await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx,
+        [
+            ("completados", "Completados", Paginas(descTerminados, embedTerminados)),
+            ("pendientes", "Pendientes", Paginas(descPendientes, embedPendientes))
+        ]);
     }
 
     [Command("usuario")]
@@ -215,44 +215,33 @@ public class Challenges(
 
             List<UsuarioChallenge> challengesUsuario = await challengesRepository.GetChallengesUsuario(usuario.Id);
             List<Challenge> todos = await challengesRepository.GetLista();
-            List<Challenge> noCompletados = todos
-                .Where(x => challengesUsuario.All(y => y.Challenge.Nombre != x.Nombre || y.Completados < x.MaxCompletados))
-                .ToList();
+            List<Challenge> noCompletados = ChallengeProgreso.NoCompletados(todos, challengesUsuario);
             List<Challenge> enCurso = await anilistService.ChallengesPostsFromMemberAsync(anilistUserId, noCompletados);
-            List<Challenge> sinPost = noCompletados.Where(x => enCurso.All(y => y.Nombre != x.Nombre)).ToList();
-            List<Challenge> sinPostDisponibles = sinPost.Where(x => x.Disponible).ToList();
-            List<Challenge> sinPostNoDisponibles = sinPost.Where(x => !x.Disponible).ToList();
+            (List<Challenge> sinPostDisponibles, List<Challenge> sinPostNoDisponibles) = ChallengeProgreso.SinPost(noCompletados, enCurso);
 
             string descCompletados = "(Ningún challenge completado)";
             if (challengesUsuario.Count > 0)
             {
-                descCompletados = string.Empty;
-                int xpTotal = 0;
+                long xpTotal = challengesUsuario.Sum(x => (long)x.Xp);
+                descCompletados = $"Total de XP obtenida: **{xpTotal}** {umaPoints}\n\n";
                 foreach (UsuarioChallenge x in challengesUsuario)
                 {
                     string veces = x.Challenge.MaxCompletados > 1 ? $" ({x.Completados}/{x.Challenge.MaxCompletados})" : string.Empty;
                     descCompletados += $"[{x.Challenge.Nombre}]({x.Challenge.Link}){veces} - {x.Xp}\n";
-                    xpTotal += x.Xp;
                 }
-
-                descCompletados += $"\nTotal de XP obtenida: **{xpTotal}** {umaPoints}";
             }
 
-            DiscordEmbed embedCompletados = new DiscordEmbedBuilder()
+            DiscordEmbedBuilder embedCompletados = new DiscordEmbedBuilder()
                 .WithTitle($"Challenges completados por {usuario.DisplayName}")
-                .WithDescription(descCompletados)
-                .WithColor(DiscordEmojiHelper.GetColor())
-                .Build();
+                .WithColor(DiscordEmojiHelper.GetColor());
 
             string descEnCurso = enCurso.Count > 0
                 ? ChallengeFormatter.ChunkIfDisponibles(enCurso, true)
                 : "(Ningún challenge en curso)";
 
-            DiscordEmbed embedEnCurso = new DiscordEmbedBuilder()
+            DiscordEmbedBuilder embedEnCurso = new DiscordEmbedBuilder()
                 .WithTitle($"Challenges en curso por {usuario.DisplayName}")
-                .WithDescription(descEnCurso)
-                .WithColor(DiscordEmojiHelper.GetColor())
-                .Build();
+                .WithColor(DiscordEmojiHelper.GetColor());
 
             string descSinPost = "(Ningún challenge pendiente de hacer el post)";
             if (sinPostDisponibles.Count > 0)
@@ -262,11 +251,9 @@ public class Challenges(
                     descSinPost += $"[{x.Nombre}]({x.Link})\n";
             }
 
-            DiscordEmbed embedSinPost = new DiscordEmbedBuilder()
+            DiscordEmbedBuilder embedSinPost = new DiscordEmbedBuilder()
                 .WithTitle($"Challenges sin posts publicados de {usuario.DisplayName}")
-                .WithDescription(descSinPost)
-                .WithColor(DiscordEmojiHelper.GetColor())
-                .Build();
+                .WithColor(DiscordEmojiHelper.GetColor());
 
             string descNoDisponibles = "**Post realizado:**\n";
             descNoDisponibles += ChallengeFormatter.ChunkIfDisponibles(enCurso, false);
@@ -281,21 +268,17 @@ public class Challenges(
                 descNoDisponibles += "(Ningún challenge no disponible)\n";
             }
 
-            DiscordEmbed embedNoDisponibles = new DiscordEmbedBuilder()
+            DiscordEmbedBuilder embedNoDisponibles = new DiscordEmbedBuilder()
                 .WithTitle($"Challenges no disponibles de {usuario.DisplayName}")
-                .WithDescription(descNoDisponibles)
-                .WithColor(DiscordColor.Red)
-                .Build();
+                .WithColor(DiscordColor.Red);
 
-            Dictionary<string, DiscordEmbed> tabs = new()
-            {
-                { "Completados", embedCompletados },
-                { "En curso", embedEnCurso },
-                { "No inscritos", embedSinPost },
-                { "No disponibles", embedNoDisponibles }
-            };
-
-            await DiscordInteractivity.SwitchTabsAsync(ctx, tabs);
+            await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx,
+            [
+                ("completados", "Completados", Paginas(descCompletados, embedCompletados)),
+                ("en-curso", "En curso", Paginas(descEnCurso, embedEnCurso)),
+                ("no-inscritos", "No inscritos", Paginas(descSinPost, embedSinPost)),
+                ("no-disponibles", "No disponibles", Paginas(descNoDisponibles, embedNoDisponibles))
+            ]);
         }
         catch (AnilistServerErrorException)
         {
@@ -318,7 +301,7 @@ public class Challenges(
         SlashCommandContext ctx,
         [Parameter("Challenge")] [Description("Challenge a elegir")] [SlashAutoCompleteProvider<ChallengesAutoCompleteProvider>] string challenge,
         [Parameter("Usuario")] [Description("Usuario que completo el challenge")] DiscordUser usuario,
-        [Parameter("Xp")] [Description("XP recibida por completarlo")] double xp,
+        [Parameter("Xp")] [Description("XP recibida por completarlo")] [MinMaxValue(minValue: 0)] int xp,
         [Parameter("Imagen")] [Description("URL de la imagen de la placa del challenge")] string imagen1,
         [Parameter("Imagen2")] [Description("URL de la imagen de la placa del challenge")] string? imagen2 = null,
         [Parameter("Imagen3")] [Description("URL de la imagen de la placa del challenge")] string? imagen3 = null)
@@ -326,12 +309,6 @@ public class Challenges(
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
         await ctx.DeferResponseAsync();
-
-        if (xp < 0 || xp != Math.Floor(xp))
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("La xp debe ser un número entero, sin decimales ni signo.")));
-            return;
-        }
 
         if (usuario.IsBot)
         {
@@ -356,7 +333,7 @@ public class Challenges(
             return;
         }
 
-        int? completados = await challengesRepository.SetUsuarioChallenge(challenge, usuario.Id, (int)xp, ctx.Interaction.CreationTimestamp);
+        int? completados = await challengesRepository.SetUsuarioChallenge(challenge, usuario.Id, xp, ctx.Interaction.CreationTimestamp);
         if (completados is null)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No se pudo registrar el challenge `{challenge}` para {usuario.Mention}. Intenta de nuevo.")));
@@ -401,4 +378,9 @@ public class Challenges(
                 () => guildMaintenanceService.SincronizarRango(ctx.Guild, miembro, xpActual.Total));
         }
     }
+
+    private const int LineasPorPagina = 20;
+
+    private static IReadOnlyList<DiscordEmbed> Paginas(string descripcion, DiscordEmbedBuilder plantilla) =>
+        DiscordInteractivity.GenerarPaginasPorLineas(descripcion.TrimEnd('\n'), LineasPorPagina, plantilla);
 }

@@ -5,33 +5,20 @@ using DSharpPlus;
 namespace AnilistConEnie.Bot.Helpers;
 
 /// <summary>
-/// Arma las descripciones de embed de los challenges: los agrupa por disponibilidad y por si tienen
-/// vencimiento, y los lista como links con la fecha de vencimiento cuando corresponde.
+/// Arma las descripciones de embed de los challenges: los lista como links con la fecha de vencimiento
+/// cuando corresponde, opcionalmente agrupados por si tienen vencimiento.
 /// </summary>
 public static class ChallengeFormatter
 {
     /// <summary>
-    /// Lista todos los challenges agrupados en "Por tiempo limitado", "Sin limite de tiempo"
-    /// (disponibles) y "No disponibles".
+    /// Una línea por challenge, como link y con la fecha de vencimiento si está disponible.
     /// </summary>
-    public static string ChunkByDisponibilidad(List<Challenge> challenges)
+    public static string Lineas(IEnumerable<Challenge> challenges)
     {
-        Dictionary<string, List<Challenge>> grupos = [];
-
-        foreach (IGrouping<bool, Challenge> porDisponible in challenges.GroupBy(x => x.Disponible).OrderByDescending(x => x.Key))
-        {
-            if (porDisponible.Key)
-            {
-                foreach (IGrouping<bool, Challenge> porVencimiento in porDisponible.GroupBy(x => x.Vencimiento != null))
-                    grupos.Add(porVencimiento.Key ? "Por tiempo limitado" : "Sin limite de tiempo", porVencimiento.ToList());
-            }
-            else
-            {
-                grupos.Add("No disponibles", porDisponible.ToList());
-            }
-        }
-
-        return BuildDescription(grupos);
+        StringBuilder sb = new();
+        foreach (Challenge x in challenges)
+            AppendLinea(sb, x);
+        return sb.ToString();
     }
 
     /// <summary>
@@ -59,12 +46,7 @@ public static class ChallengeFormatter
             if (challenges.Count > 0)
             {
                 foreach (Challenge x in challenges)
-                {
-                    sb.Append($"[{x.Nombre}]({x.Link})");
-                    if (x.Vencimiento is { } dt && x.Disponible)
-                        sb.Append($" (hasta {Formatter.Bold($"{dt.Day}/{dt.Month}/{dt.Year}")})");
-                    sb.Append('\n');
-                }
+                    AppendLinea(sb, x);
             }
             else
             {
@@ -75,5 +57,13 @@ public static class ChallengeFormatter
         }
 
         return sb.ToString();
+    }
+
+    private static void AppendLinea(StringBuilder sb, Challenge x)
+    {
+        sb.Append($"[{x.Nombre}]({x.Link})");
+        if (x.Vencimiento is { } dt && x.Disponible)
+            sb.Append($" (hasta {Formatter.Bold($"{dt.Day}/{dt.Month}/{dt.Year}")})");
+        sb.Append('\n');
     }
 }

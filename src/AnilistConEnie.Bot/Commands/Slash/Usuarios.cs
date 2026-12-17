@@ -15,6 +15,7 @@ using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
+using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
@@ -80,7 +81,9 @@ public class Usuarios(
         header += month ? "**Cumplen años en el próximo mes:**" : "**Cumplen años próximamente:**";
 
         if (proximos.Count == 0)
-            header += "\n-# (No hay ningún usuario registrado que cumpla años este mes)";
+            header += month
+                ? "\n-# (No hay ningún usuario registrado que cumpla años este mes)"
+                : "\n-# (No hay ningún usuario con cumpleaños registrado)";
 
         await DiscordInteractivity.PaginarContainerV2Async(
             ctx,
@@ -129,8 +132,8 @@ public class Usuarios(
     [Description("Agrega o modifica tu cumpleaños")]
     public async Task SetBirthday(
         SlashCommandContext ctx,
-        [Parameter("Day")] [Description("Dia")] int day,
-        [Parameter("Month")] [Description("Mes")] int month)
+        [Parameter("Day")] [Description("Dia")] [MinMaxValue(1, 31)] int day,
+        [Parameter("Month")] [Description("Mes")] [MinMaxValue(1, 12)] int month)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 

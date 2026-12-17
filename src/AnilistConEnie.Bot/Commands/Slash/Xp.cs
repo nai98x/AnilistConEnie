@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using AnilistConEnie.Application.Charts;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
@@ -26,7 +25,7 @@ using AnilistConEnie.Bot.Extensions;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-//[TestCommand]
+[TestCommand]
 [Command("xp")]
 public class Xp(
     BotConfiguration config,
@@ -139,7 +138,9 @@ public class Xp(
 
         if (rank.Total <= 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No se encontro experiencia para el usuario {member.DisplayName}\n\nEs muy probable que sea debido a un error temporal, intenta ejecutar nuevamente el comando")));
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(member.Id == ctx.User.Id
+                ? "Todavía no tienes experiencia. Se obtiene participando en el servidor."
+                : $"{member.DisplayName} todavía no tiene experiencia.")));
             return;
         }
 
@@ -221,47 +222,7 @@ public class Xp(
         #endregion
 
         #region Historial
-        const int registrosMaximos = 60;
-        DateTime hoy = RelojServidor.Hoy;
-        int yearActual = hoy.Year;
-        DateTime primerDiaUltimoMes = new(hoy.Year, hoy.Month, 1);
-
-        List<UserDailyXp> registrosTrimestrales = chartHistory
-            .Where(x => x.Date.Year < yearActual)
-            .GroupBy(x => new { x.Date.Year, Trimestre = (x.Date.Month - 1) / 3 + 1 })
-            .Select(g => g.OrderBy(x => x.Date).First())
-            .OrderBy(x => x.Date)
-            .ToList();
-
-        List<UserDailyXp> registrosMesesAnteriores = chartHistory
-            .Where(x => x.Date.Year == yearActual && x.Date < primerDiaUltimoMes)
-            .GroupBy(x => x.Date.Month)
-            .Select(g => g.OrderBy(x => x.Date).First())
-            .OrderBy(x => x.Date)
-            .ToList();
-
-        int SemanaDelAnio(DateTime fecha) =>
-            CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(fecha, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Monday);
-
-        List<UserDailyXp> semanasUltimoMes = chartHistory
-            .Where(x => x.Date >= primerDiaUltimoMes)
-            .GroupBy(x => SemanaDelAnio(x.Date))
-            .Select(g =>
-            {
-                if (SemanaDelAnio(hoy) == g.Key)
-                {
-                    UserDailyXp? regHoy = g.FirstOrDefault(x => x.Date.Date == hoy);
-                    if (regHoy != null) return regHoy;
-                }
-                return g.OrderBy(x => x.Date).First();
-            })
-            .OrderBy(x => x.Date)
-            .ToList();
-
-        List<UserDailyXp> resultado = [.. registrosTrimestrales, .. registrosMesesAnteriores, .. semanasUltimoMes];
-        resultado = resultado.OrderBy(x => x.Date).ToList();
-        if (resultado.Count > registrosMaximos)
-            resultado = resultado.Skip(resultado.Count - registrosMaximos).ToList();
+        List<UserDailyXp> resultado = XpHistorialMuestreo.Muestrear(chartHistory, RelojServidor.Hoy, maximo: 60);
 
         UserDailyXp minXpValue = resultado.MinBy(x => x.Xp)!;
         RangoEnum prevRango = RangoXp.RangoAnterior(minXpValue.Xp);

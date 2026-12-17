@@ -201,8 +201,8 @@ public static class DiscordInteractivity
     /// con botones "Anterior"/"Siguiente" si no entra en una sola página (generar las páginas de cada
     /// pestaña con <see cref="GenerarPaginasPorLineas"/>). Los botones de pestaña solo se muestran si hay
     /// más de una; los de paginación solo si la pestaña activa tiene más de una página. Si hay una sola
-    /// pestaña con una sola página, se muestra directo sin botones. Admite entre 1 y 3 pestañas (deja
-    /// lugar para los 2 botones de paginación en la misma fila). Los botones se deshabilitan tras 2
+    /// pestaña con una sola página, se muestra directo sin botones. Admite entre 1 y 5 pestañas; los
+    /// botones de paginación van en una fila aparte, debajo de las pestañas. Los botones se deshabilitan tras 2
     /// minutos de inactividad o al acercarse al límite de vida de la interacción (15 minutos por regla de
     /// Discord). Requiere que la respuesta ya haya sido diferida.
     /// </summary>
@@ -210,7 +210,7 @@ public static class DiscordInteractivity
         CommandContext ctx,
         IReadOnlyList<(string Id, string Label, IReadOnlyList<DiscordEmbed> Paginas)> tabs)
     {
-        if (tabs.Count is 0 or > 3) return;
+        if (tabs.Count is 0 or > 5) return;
 
         string activeTab = tabs[0].Id;
         Dictionary<string, int> paginaPorTab = tabs.ToDictionary(t => t.Id, _ => 0);
@@ -223,19 +223,21 @@ public static class DiscordInteractivity
 
             DiscordWebhookBuilder builder = new DiscordWebhookBuilder().AddEmbed(embed);
 
-            List<DiscordButtonComponent> botones = [];
-            if (tabs.Count > 1)
-                botones.AddRange(tabs.Select(t =>
-                    new DiscordButtonComponent(DiscordButtonStyle.Primary, $"tab-{t.Id}", t.Label, botonesDeshabilitados || t.Id == activeTab)));
+            List<DiscordButtonComponent> botonesTabs = tabs.Count > 1
+                ? tabs.Select(t => new DiscordButtonComponent(DiscordButtonStyle.Primary, $"tab-{t.Id}", t.Label, botonesDeshabilitados || t.Id == activeTab)).ToList()
+                : [];
 
+            List<DiscordButtonComponent> botonesPaginas = [];
             if (totalPaginas > 1)
             {
                 int pagina = paginaPorTab[tab.Id];
-                botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "anterior", "Anterior", botonesDeshabilitados || pagina == 0));
-                botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "siguiente", "Siguiente", botonesDeshabilitados || pagina == totalPaginas - 1));
+                botonesPaginas.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "anterior", "Anterior", botonesDeshabilitados || pagina == 0));
+                botonesPaginas.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "siguiente", "Siguiente", botonesDeshabilitados || pagina == totalPaginas - 1));
             }
 
-            if (botones.Count > 0) builder.AddActionRowComponent(botones);
+            if (botonesTabs.Count > 0) builder.AddActionRowComponent(botonesTabs);
+            if (botonesPaginas.Count > 0) builder.AddActionRowComponent(botonesPaginas);
+
             return builder;
         }
 

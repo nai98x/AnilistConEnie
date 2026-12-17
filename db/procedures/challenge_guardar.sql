@@ -11,6 +11,7 @@ CREATE OR REPLACE FUNCTION challenge_guardar(
     p_disponible      boolean,
     p_vencimiento     timestamptz,
     p_max_completados integer,
+    p_categoria_id    bigint,
     p_badge_ids       bigint[],
     p_badge_urls      text[]
 ) RETURNS bigint
@@ -20,8 +21,8 @@ DECLARE
     v_id bigint;
 BEGIN
     IF p_id IS NULL THEN
-        INSERT INTO challenges (nombre, link, disponible, vencimiento, max_completados)
-        VALUES (p_nombre, p_link, p_disponible, p_vencimiento, p_max_completados)
+        INSERT INTO challenges (nombre, link, disponible, vencimiento, max_completados, categoria_id)
+        VALUES (p_nombre, p_link, p_disponible, p_vencimiento, p_max_completados, p_categoria_id)
         RETURNING id INTO v_id;
     ELSE
         UPDATE challenges
@@ -29,7 +30,8 @@ BEGIN
             link = p_link,
             disponible = p_disponible,
             vencimiento = p_vencimiento,
-            max_completados = p_max_completados
+            max_completados = p_max_completados,
+            categoria_id = p_categoria_id
         WHERE id = p_id
         RETURNING id INTO v_id;
 

@@ -23,5 +23,7 @@ public sealed record ChallengeBorrador
 
     public int MaxCompletados { get; init; } = 1;
 
+    public long? CategoriaId { get; init; }
+
     public IReadOnlyList<BadgeBorrador> Badges { get; init; } = [];
 }

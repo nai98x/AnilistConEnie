@@ -415,7 +415,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
         foreach (Challenge challenge in challenges.Where(x => ChallengePolicy.EstaVencido(x, hoy)))
         {
-            await challengesRepository.Upsert(challenge.Nombre, challenge.Link, false, challenge.Vencimiento, challenge.MaxCompletados);
+            await challengesRepository.Cerrar(challenge.Id);
             cerrados.Add(challenge);
         }
 

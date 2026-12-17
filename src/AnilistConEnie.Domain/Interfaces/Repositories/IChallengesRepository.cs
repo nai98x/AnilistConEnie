@@ -5,7 +5,8 @@ namespace AnilistConEnie.Domain.Interfaces.Repositories;
 public interface IChallengesRepository
 {
     Task<List<Challenge>> GetLista();
-    Task<long> Upsert(string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados);
+    Task<List<ChallengeCategoria>> GetCategorias();
+    Task Cerrar(long id);
 
     /// <summary>
     /// Suma un completado al usuario acumulando la XP del challenge y, en la misma transacción, le suma esa XP
@@ -23,6 +24,6 @@ public interface IChallengesRepository
     /// Un badge con id null es nuevo; uno con id conserva sus asignaciones a usuarios aunque cambie la URL.
     /// Devuelve el id del challenge, o null si el id no corresponde a ningún challenge.
     /// </summary>
-    Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados,
+    Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados, long categoriaId,
         IReadOnlyList<(long? Id, string Url)> badges);
 }

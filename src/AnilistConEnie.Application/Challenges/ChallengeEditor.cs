@@ -23,6 +23,7 @@ public static class ChallengeEditor
         Disponible = challenge.Disponible,
         Vencimiento = challenge.Vencimiento,
         MaxCompletados = challenge.MaxCompletados,
+        CategoriaId = challenge.CategoriaId,
         Badges = [.. badges.Select(b => new BadgeBorrador(b.Id, b.Url))]
     };
 
@@ -41,7 +42,8 @@ public static class ChallengeEditor
     /// un mismo usuario ya completó el challenge (0 si es nuevo o nadie lo completó).
     /// </summary>
     public static List<ProblemaChallenge> Validar(
-        ChallengeBorrador borrador, IEnumerable<Challenge> existentes, int maxCompletadosDeUnUsuario, DateTime hoy)
+        ChallengeBorrador borrador, IEnumerable<Challenge> existentes, IEnumerable<ChallengeCategoria> categorias,
+        int maxCompletadosDeUnUsuario, DateTime hoy)
     {
         List<ProblemaChallenge> problemas = [];
 
@@ -59,6 +61,9 @@ public static class ChallengeEditor
         if (borrador.Badges.Count == 0)
             problemas.Add(ProblemaChallenge.SinBadges);
 
+        if (borrador.CategoriaId is not { } categoriaId || !categorias.Any(c => c.Id == categoriaId))
+            problemas.Add(ProblemaChallenge.SinCategoria);
+
         if (ChallengePolicy.EstaVencido(new Challenge { Disponible = borrador.Disponible, Vencimiento = borrador.Vencimiento }, hoy))
             problemas.Add(ProblemaChallenge.VencimientoPasado);
 
@@ -69,7 +74,8 @@ public static class ChallengeEditor
     }
 
     public static bool EsBloqueante(ProblemaChallenge problema) => problema is
-        ProblemaChallenge.NombreVacio or ProblemaChallenge.NombreRepetido or ProblemaChallenge.LinkInvalido or ProblemaChallenge.SinBadges;
+        ProblemaChallenge.NombreVacio or ProblemaChallenge.NombreRepetido or ProblemaChallenge.LinkInvalido or ProblemaChallenge.SinBadges
+        or ProblemaChallenge.SinCategoria;
 
     public static bool PuedeGuardarse(IEnumerable<ProblemaChallenge> problemas) => !problemas.Any(EsBloqueante);
 
@@ -139,6 +145,7 @@ public static class ChallengeEditor
         || original.Disponible != actual.Disponible
         || original.Vencimiento != actual.Vencimiento
         || original.MaxCompletados != actual.MaxCompletados
+        || original.CategoriaId != actual.CategoriaId
         || !original.Badges.SequenceEqual(actual.Badges);
 
     /// <summary>

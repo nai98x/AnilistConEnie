@@ -39,6 +39,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     private const string BotonAgregarBadges = "challenge-editor-agregar-badges";
     private const string SelectQuitarBadge = "challenge-editor-quitar-badge";
     private const string SelectReemplazarBadge = "challenge-editor-reemplazar-badge";
+    private const string SelectCategoria = "challenge-editor-categoria";
     private const string BotonGuardar = "challenge-editor-guardar";
     private const string BotonDescartar = "challenge-editor-descartar";
     private const string SelectElegirChallenge = "challenge-editor-elegir";
@@ -61,6 +62,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         public required ChallengeBorrador Original { get; init; }
         public required ChallengeBorrador Borrador { get; set; }
         public required List<Challenge> Existentes { get; set; }
+        public required List<ChallengeCategoria> Categorias { get; set; }
         public int UsuariosCompletaron { get; init; }
         public int MaxCompletadosDeUnUsuario { get; init; }
         public string? Aviso { get; set; }
@@ -69,6 +71,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     public async Task EjecutarAsync(SlashCommandContext ctx, bool crear)
     {
         List<Challenge> existentes = await challengesRepository.GetLista();
+        List<ChallengeCategoria> categorias = await challengesRepository.GetCategorias();
 
         Sesion sesion;
         DiscordInteraction ancla;
@@ -91,7 +94,8 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             {
                 Original = nuevo,
                 Borrador = nuevo with { Nombre = Valor(modal.Result, InputNombre), Link = Valor(modal.Result, InputLink) },
-                Existentes = existentes
+                Existentes = existentes,
+                Categorias = categorias
             };
         }
         else
@@ -100,7 +104,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             ancla = ctx.Interaction;
             limite = DateTimeOffset.UtcNow.Add(VidaPanel);
 
-            Challenge? challenge = await ElegirChallengeAsync(ancla, ctx.User, existentes, limite);
+            Challenge? challenge = await ElegirChallengeAsync(ancla, ctx.User, existentes, categorias, limite);
             if (challenge is null) return;
 
             List<ChallengeBadge> badges = await challengesRepository.GetBadges(challenge.Nombre);
@@ -111,6 +115,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                 Original = original,
                 Borrador = original,
                 Existentes = existentes,
+                Categorias = categorias,
                 UsuariosCompletaron = completaron.Count,
                 MaxCompletadosDeUnUsuario = completaron.Count == 0 ? 0 : completaron.Max(x => x.Completados)
             };
@@ -119,7 +124,8 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         await EditarAsync(ancla, sesion, ctx.User, limite);
     }
 
-    private async Task<Challenge?> ElegirChallengeAsync(DiscordInteraction ancla, DiscordUser usuario, List<Challenge> existentes, DateTimeOffset limite)
+    private async Task<Challenge?> ElegirChallengeAsync(
+        DiscordInteraction ancla, DiscordUser usuario, List<Challenge> existentes, List<ChallengeCategoria> categorias, DateTimeOffset limite)
     {
         if (existentes.Count == 0)
         {
@@ -133,7 +139,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
         while (true)
         {
-            DiscordMessage mensaje = await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, pagina, totalPaginas, cerrado: null));
+            DiscordMessage mensaje = await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, cerrado: null));
 
             TimeSpan restante = limite - DateTimeOffset.UtcNow;
             (ComponentInteractionCreatedEventArgs? componente, _) = restante <= TimeSpan.Zero
@@ -142,7 +148,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
             if (componente is null)
             {
-                await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, pagina, totalPaginas, "Se agotó el tiempo para elegir el challenge."));
+                await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, "Se agotó el tiempo para elegir el challenge."));
                 return null;
             }
 
@@ -163,13 +169,14 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                     pagina = Math.Min(totalPaginas - 1, pagina + 1);
                     break;
                 case BotonDescartar:
-                    await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, pagina, totalPaginas, "Edición cancelada."));
+                    await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, "Edición cancelada."));
                     return null;
             }
         }
     }
 
-    private static DiscordWebhookBuilder RenderEleccion(List<Challenge> ordenados, int pagina, int totalPaginas, string? cerrado)
+    private static DiscordWebhookBuilder RenderEleccion(
+        List<Challenge> ordenados, List<ChallengeCategoria> categorias, int pagina, int totalPaginas, string? cerrado)
     {
         string texto = "## Editar challenge\nElige el challenge a editar.";
         if (totalPaginas > 1) texto += $"\n-# Página {pagina + 1}/{totalPaginas} · {ordenados.Count} challenges";
@@ -185,7 +192,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         IEnumerable<DiscordSelectComponentOption> opciones = ordenados
             .Skip(pagina * OpcionesPorSelect)
             .Take(OpcionesPorSelect)
-            .Select(c => new DiscordSelectComponentOption(Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c)));
+            .Select(c => new DiscordSelectComponentOption(Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c, categorias)));
 
         builder.AddActionRowComponent(new DiscordSelectComponent(SelectElegirChallenge, "Elige un challenge…", opciones));
 
@@ -201,12 +208,16 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         return builder;
     }
 
-    private static string DescripcionOpcion(Challenge c) => (c.Disponible, c.Vencimiento) switch
+    private static string DescripcionOpcion(Challenge c, List<ChallengeCategoria> categorias)
     {
-        (true, { } v) => $"Disponible · vence el {v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}",
-        (true, null) => "Disponible · sin límite de tiempo",
-        _ => "No disponible"
-    };
+        string estado = (c.Disponible, c.Vencimiento) switch
+        {
+            (true, { } v) => $"Disponible · vence el {v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}",
+            (true, null) => "Disponible · sin límite de tiempo",
+            _ => "No disponible"
+        };
+        return categorias.Find(x => x.Id == c.CategoriaId) is { } categoria ? $"{categoria.Nombre} · {estado}" : estado;
+    }
 
     private static string Recortar(string texto, int largo) => texto.Length <= largo ? texto : $"{texto[..(largo - 1)]}…";
 
@@ -224,7 +235,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             if (restante <= TimeSpan.Zero) break;
 
             (ComponentInteractionCreatedEventArgs? componente, ModalSubmittedEventArgs? modal) = await DiscordInteractivity.EsperarInteraccionAsync(
-                interactivity, panel, usuario, modalAbierto?.Id, sesion.Borrador.Badges.Count > 0, restante < Inactividad ? restante : Inactividad);
+                interactivity, panel, usuario, modalAbierto?.Id, haySelect: true, restante < Inactividad ? restante : Inactividad);
 
             if (modal is not null)
             {
@@ -274,6 +285,11 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                                            "si solo hay que cambiar la imagen, descarta y usa **Reemplazar imagen**.";
                     }
                     break;
+                case SelectCategoria:
+                    await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+                    if (long.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out long categoriaId))
+                        sesion.Borrador = sesion.Borrador with { CategoriaId = categoriaId };
+                    break;
                 case SelectReemplazarBadge:
                     if (IndiceElegido(componente) is { } reemplazar && reemplazar < sesion.Borrador.Badges.Count)
                         modalAbierto = await AbrirModalAsync(interaccion, TipoModal.ReemplazarBadge, id => ModalReemplazarBadge(id, sesion.Borrador, reemplazar), reemplazar);
@@ -302,11 +318,12 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     }
 
     private static List<ProblemaChallenge> Problemas(Sesion sesion) =>
-        ChallengeEditor.Validar(sesion.Borrador, sesion.Existentes, sesion.MaxCompletadosDeUnUsuario, RelojServidor.Hoy);
+        ChallengeEditor.Validar(sesion.Borrador, sesion.Existentes, sesion.Categorias, sesion.MaxCompletadosDeUnUsuario, RelojServidor.Hoy);
 
     private async Task<bool> GuardarAsync(Sesion sesion)
     {
         sesion.Existentes = await challengesRepository.GetLista();
+        sesion.Categorias = await challengesRepository.GetCategorias();
         if (!ChallengeEditor.PuedeGuardarse(Problemas(sesion)))
         {
             sesion.Aviso = "No se guardó: hay problemas por resolver.";
@@ -314,7 +331,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         }
 
         ChallengeBorrador b = sesion.Borrador;
-        long? id = await challengesRepository.Guardar(b.Id, b.Nombre.Trim(), b.Link.Trim(), b.Disponible, b.Vencimiento, b.MaxCompletados,
+        long? id = await challengesRepository.Guardar(b.Id, b.Nombre.Trim(), b.Link.Trim(), b.Disponible, b.Vencimiento, b.MaxCompletados, b.CategoriaId!.Value,
             [.. b.Badges.Select(x => (x.Id, x.Url))]);
         if (id is null)
         {
@@ -461,7 +478,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         };
 
         string vencimiento = b.Vencimiento is { } v ? v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "Sin límite";
+        string categoria = sesion.Categorias.Find(x => x.Id == b.CategoriaId)?.Nombre ?? "(sin elegir)";
         string datos =
+            $"**Categoría:** {categoria}\n" +
             $"**Post:** {(string.IsNullOrWhiteSpace(b.Link) ? "(sin link)" : b.Link.Trim())}\n" +
             $"**Estado:** {(b.Disponible ? "🟢 Disponible" : "🔴 No disponible")}\n" +
             $"**Vencimiento:** {vencimiento}\n" +
@@ -538,6 +557,13 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             fila2.Add(new DiscordLinkButtonComponent(b.Link.Trim(), "Ver post"));
         builder.AddActionRowComponent(new DiscordActionRowComponent(fila2));
 
+        if (sesion.Categorias.Count > 0)
+        {
+            builder.AddActionRowComponent(new DiscordSelectComponent(SelectCategoria, "Categoría…",
+                sesion.Categorias.Take(OpcionesPorSelect).Select(c => new DiscordSelectComponentOption(
+                    Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), isDefault: c.Id == b.CategoriaId))));
+        }
+
         if (b.Badges.Count > 0)
         {
             builder.AddActionRowComponent(new DiscordSelectComponent(SelectReemplazarBadge, "Reemplazar imagen de…", OpcionesBadges(b)));
@@ -558,6 +584,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         ProblemaChallenge.NombreRepetido => "Ya existe otro challenge con ese nombre.",
         ProblemaChallenge.LinkInvalido => "Falta el link o no es una URL válida (http/https).",
         ProblemaChallenge.SinBadges => "Debe tener al menos un badge.",
+        ProblemaChallenge.SinCategoria => sesion.Categorias.Count == 0
+            ? "No hay categorías cargadas en la base: no se puede guardar."
+            : "Falta elegir la categoría.",
         ProblemaChallenge.LinkNoEsActividad => "El link no parece una actividad de AniList: `/challenges ver` y `/challenges usuario` no podrán encontrar participantes.",
         ProblemaChallenge.VencimientoPasado => "La fecha de vencimiento ya pasó: la tarea diaria lo cerrará.",
         ProblemaChallenge.VecesMenorQueCompletados => $"Hay usuarios que ya lo completaron {sesion.MaxCompletadosDeUnUsuario} veces, más de las que se permitirían.",

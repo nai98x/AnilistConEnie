@@ -16,12 +16,20 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
-    public async Task<long> Upsert(string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados)
+    public async Task<List<ChallengeCategoria>> GetCategorias()
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
-        return await connection.QuerySingleAsync<long>(
-            "challenge_upsert",
-            new { p_nombre = nombre, p_link = link, p_disponible = disponible, p_vencimiento = vencimiento, p_max_completados = maxCompletados },
+        return (await connection.QueryAsync<ChallengeCategoria>(
+            "challenge_categoria_lista",
+            commandType: CommandType.StoredProcedure)).AsList();
+    }
+
+    public async Task Cerrar(long id)
+    {
+        using var connection = await connectionFactory.OpenConnectionAsync();
+        await connection.ExecuteAsync(
+            "challenge_cerrar",
+            new { p_id = id },
             commandType: CommandType.StoredProcedure);
     }
 
@@ -67,7 +75,7 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
-    public async Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados,
+    public async Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados, long categoriaId,
         IReadOnlyList<(long? Id, string Url)> badges)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
@@ -81,6 +89,7 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
                 p_disponible = disponible,
                 p_vencimiento = vencimiento,
                 p_max_completados = maxCompletados,
+                p_categoria_id = categoriaId,
                 p_badge_ids = badges.Select(b => b.Id).ToArray(),
                 p_badge_urls = badges.Select(b => b.Url).ToArray()
             },

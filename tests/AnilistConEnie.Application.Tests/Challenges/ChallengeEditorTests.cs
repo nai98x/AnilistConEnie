@@ -14,8 +14,11 @@ public class ChallengeEditorTests
         Id = id,
         Nombre = "Challenge",
         Link = LinkActividad,
+        CategoriaId = 1,
         Badges = [new BadgeBorrador(1, "https://img/a.png")]
     };
+
+    private static readonly List<ChallengeCategoria> Categorias = [new() { Id = 1, Nombre = "Temáticos", Orden = 1 }];
 
     private static BadgeBorrador B(long? id, string url) => new(id, url);
 
@@ -24,7 +27,7 @@ public class ChallengeEditorTests
     [Fact]
     public void Desde_Challenge_CopiesDataAndBadgeUrlsInOrder()
     {
-        Challenge challenge = new() { Id = 7, Nombre = "c", Link = LinkActividad, Disponible = false, Vencimiento = Hoy, MaxCompletados = 3 };
+        Challenge challenge = new() { Id = 7, Nombre = "c", Link = LinkActividad, Disponible = false, Vencimiento = Hoy, MaxCompletados = 3, CategoriaId = 4 };
         ChallengeBorrador borrador = ChallengeEditor.Desde(challenge, [new ChallengeBadge { Id = 2, Url = "b" }, new ChallengeBadge { Id = 1, Url = "a" }]);
 
         Assert.Equal(7, borrador.Id);
@@ -32,6 +35,7 @@ public class ChallengeEditorTests
         Assert.False(borrador.Disponible);
         Assert.Equal(Hoy, borrador.Vencimiento);
         Assert.Equal(3, borrador.MaxCompletados);
+        Assert.Equal(4, borrador.CategoriaId);
         Assert.Equal([new BadgeBorrador(2, "b"), new BadgeBorrador(1, "a")], borrador.Badges);
     }
 
@@ -54,19 +58,19 @@ public class ChallengeEditorTests
     [Fact]
     public void Validar_ValidDraft_ReturnsNoProblems()
     {
-        Assert.Empty(ChallengeEditor.Validar(Valido(), [], 0, Hoy));
+        Assert.Empty(ChallengeEditor.Validar(Valido(), [], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_BlankName_ReturnsNombreVacio()
     {
-        Assert.Contains(ProblemaChallenge.NombreVacio, ChallengeEditor.Validar(Valido() with { Nombre = "  " }, [], 0, Hoy));
+        Assert.Contains(ProblemaChallenge.NombreVacio, ChallengeEditor.Validar(Valido() with { Nombre = "  " }, [], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_NameUsedByOtherChallengeIgnoringCase_ReturnsNombreRepetido()
     {
-        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido(id: 1), [Existente(2, "CHALLENGE")], 0, Hoy);
+        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido(id: 1), [Existente(2, "CHALLENGE")], Categorias, 0, Hoy);
 
         Assert.Contains(ProblemaChallenge.NombreRepetido, problemas);
     }
@@ -74,19 +78,19 @@ public class ChallengeEditorTests
     [Fact]
     public void Validar_NameOfSameChallenge_IsNotRepeated()
     {
-        Assert.DoesNotContain(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(id: 1), [Existente(1, "Challenge")], 0, Hoy));
+        Assert.DoesNotContain(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(id: 1), [Existente(1, "Challenge")], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_NewDraftWithExistingName_ReturnsNombreRepetido()
     {
-        Assert.Contains(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(), [Existente(1, "Challenge")], 0, Hoy));
+        Assert.Contains(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(), [Existente(1, "Challenge")], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_LinkNotHttp_ReturnsLinkInvalido()
     {
-        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido() with { Link = "anilist.co/activity/1" }, [], 0, Hoy);
+        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido() with { Link = "anilist.co/activity/1" }, [], Categorias, 0, Hoy);
 
         Assert.Contains(ProblemaChallenge.LinkInvalido, problemas);
         Assert.DoesNotContain(ProblemaChallenge.LinkNoEsActividad, problemas);
@@ -95,19 +99,19 @@ public class ChallengeEditorTests
     [Fact]
     public void Validar_LinkWithoutActivityId_ReturnsLinkNoEsActividad()
     {
-        Assert.Contains(ProblemaChallenge.LinkNoEsActividad, ChallengeEditor.Validar(Valido() with { Link = "https://anilist.co/forum" }, [], 0, Hoy));
+        Assert.Contains(ProblemaChallenge.LinkNoEsActividad, ChallengeEditor.Validar(Valido() with { Link = "https://anilist.co/forum" }, [], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_NoBadges_ReturnsSinBadges()
     {
-        Assert.Contains(ProblemaChallenge.SinBadges, ChallengeEditor.Validar(Valido() with { Badges = [] }, [], 0, Hoy));
+        Assert.Contains(ProblemaChallenge.SinBadges, ChallengeEditor.Validar(Valido() with { Badges = [] }, [], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_AvailableWithPastDate_ReturnsVencimientoPasado()
     {
-        Assert.Contains(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(Valido() with { Vencimiento = Hoy.AddDays(-1) }, [], 0, Hoy));
+        Assert.Contains(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(Valido() with { Vencimiento = Hoy.AddDays(-1) }, [], Categorias, 0, Hoy));
     }
 
     [Fact]
@@ -115,13 +119,13 @@ public class ChallengeEditorTests
     {
         ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(-1) };
 
-        Assert.DoesNotContain(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(borrador, [], 0, Hoy));
+        Assert.DoesNotContain(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(borrador, [], Categorias, 0, Hoy));
     }
 
     [Fact]
     public void Validar_TimesBelowAlreadyCompleted_ReturnsVecesMenorQueCompletados()
     {
-        Assert.Contains(ProblemaChallenge.VecesMenorQueCompletados, ChallengeEditor.Validar(Valido() with { MaxCompletados = 1 }, [], 2, Hoy));
+        Assert.Contains(ProblemaChallenge.VecesMenorQueCompletados, ChallengeEditor.Validar(Valido() with { MaxCompletados = 1 }, [], Categorias, 2, Hoy));
     }
 
     [Theory]
@@ -296,6 +300,29 @@ public class ChallengeEditorTests
     public void ReemplazarBadge_InvalidIndex_ReturnsIndiceInvalido()
     {
         Assert.Equal(ResultadoReemplazoBadge.IndiceInvalido, ChallengeEditor.ReemplazarBadge(Valido(), 5, "https://img/x.png").Resultado);
+    }
+
+    [Fact]
+    public void Validar_NoCategory_ReturnsBlockingProblem()
+    {
+        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido() with { CategoriaId = null }, [], Categorias, 0, Hoy);
+
+        Assert.Contains(ProblemaChallenge.SinCategoria, problemas);
+        Assert.False(ChallengeEditor.PuedeGuardarse(problemas));
+    }
+
+    [Fact]
+    public void Validar_CategoryNoLongerExists_ReturnsNoCategoryProblem()
+    {
+        Assert.Contains(ProblemaChallenge.SinCategoria, ChallengeEditor.Validar(Valido() with { CategoriaId = 99 }, [], Categorias, 0, Hoy));
+    }
+
+    [Fact]
+    public void HayCambios_CategoryChanged_ReturnsTrue()
+    {
+        ChallengeBorrador original = Valido(id: 1);
+
+        Assert.True(ChallengeEditor.HayCambios(original, original with { CategoriaId = 2 }));
     }
 
     [Fact]

@@ -13,4 +13,6 @@ public class Challenge
     public DateTime? Vencimiento { get; set; }
 
     public int MaxCompletados { get; set; } = 1;
+
+    public long CategoriaId { get; set; }
 }

@@ -6,6 +6,7 @@ public enum ProblemaChallenge
     NombreRepetido,
     LinkInvalido,
     SinBadges,
+    SinCategoria,
     LinkNoEsActividad,
     VencimientoPasado,
     VecesMenorQueCompletados

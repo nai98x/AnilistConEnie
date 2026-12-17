@@ -209,10 +209,13 @@ public class Challenges(
         {
             DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
                 .WithTitle($"Badges del {challenge}")
-                .WithDescription(Formatter.Bold(x.Nombre))
                 .WithImageUrl(x.Url)
                 .WithColor(DiscordColor.Blurple);
-            if (badges.Count > 1) embed.WithFooter($"Badge {i + 1}/{badges.Count}");
+            if (badges.Count > 1)
+            {
+                embed.WithDescription(Formatter.Bold(x.Nombre));
+                embed.WithFooter($"Badge {i + 1}/{badges.Count}");
+            }
             return embed.Build();
         }).ToList();
     }

@@ -15,4 +15,12 @@ public interface IChallengesRepository
     Task<int?> SetUsuarioChallenge(string nombre, ulong userId, int xp, DateTimeOffset fecha);
     Task<List<ChallengeCompletado>> GetListaUsuariosCompletaron(string nombre);
     Task<List<UsuarioChallenge>> GetChallengesUsuario(ulong userId);
+    Task<List<ChallengeBadge>> GetBadges(string challenge);
+
+    /// <summary>
+    /// Agrega el badge al challenge o, si ya tiene uno con ese nombre, actualiza su URL. Devuelve false si
+    /// el challenge no existe.
+    /// </summary>
+    Task<bool> GuardarBadge(string challenge, string nombre, string url);
+    Task<bool> QuitarBadge(string challenge, string nombre);
 }

@@ -86,30 +86,4 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             },
             commandType: CommandType.StoredProcedure);
     }
-
-    public async Task<List<ChallengeBadgesPendientes>> GetChallengesConBadgesPendientes()
-    {
-        using var connection = await connectionFactory.OpenConnectionAsync();
-        return (await connection.QueryAsync<ChallengeBadgesPendientes>(
-            "challenge_badges_pendientes",
-            commandType: CommandType.StoredProcedure)).AsList();
-    }
-
-    public async Task<List<UsuarioSinBadges>> GetUsuariosSinBadges(string challenge)
-    {
-        using var connection = await connectionFactory.OpenConnectionAsync();
-        return (await connection.QueryAsync<UsuarioSinBadges>(
-            "challenge_usuarios_sin_badges",
-            new { p_challenge = challenge },
-            commandType: CommandType.StoredProcedure)).AsList();
-    }
-
-    public async Task<int> AsignarBadgesUsuario(string challenge, ulong userId, IReadOnlyList<long> badgeIds)
-    {
-        using var connection = await connectionFactory.OpenConnectionAsync();
-        return await connection.QuerySingleAsync<int>(
-            "challenge_usuario_badges_asignar",
-            new { p_challenge = challenge, p_user_id = (long)userId, p_badges = badgeIds.ToArray() },
-            commandType: CommandType.StoredProcedure);
-    }
 }

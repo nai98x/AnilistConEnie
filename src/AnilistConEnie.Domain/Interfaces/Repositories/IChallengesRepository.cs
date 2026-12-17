@@ -25,13 +25,4 @@ public interface IChallengesRepository
     /// </summary>
     Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados,
         IReadOnlyList<(long? Id, string Url)> badges);
-
-    Task<List<ChallengeBadgesPendientes>> GetChallengesConBadgesPendientes();
-    Task<List<UsuarioSinBadges>> GetUsuariosSinBadges(string challenge);
-
-    /// <summary>
-    /// Registra los badges al usuario que completó el challenge (ignora los de otro challenge y los que ya
-    /// tenía). Devuelve cuántos se registraron.
-    /// </summary>
-    Task<int> AsignarBadgesUsuario(string challenge, ulong userId, IReadOnlyList<long> badgeIds);
 }

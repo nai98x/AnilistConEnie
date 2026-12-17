@@ -29,7 +29,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, AsignacionBadgesPanel asignacionBadgesPanel, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -94,10 +94,6 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
 
         await ctx.EditResponseAsync(builder);
     }
-
-    [Command("challenges_badges_asignar")]
-    [Description("Asigna, usuario por usuario, los badges de un challenge a quienes lo completaron sin badges")]
-    public Task ChallengesBadgesAsignar(SlashCommandContext ctx) => asignacionBadgesPanel.EjecutarAsync(ctx);
 
     [Command("reiniciar")]
     [Description("Reinicia el bot")]

@@ -413,9 +413,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
     private static DiscordModalBuilder ModalVeces(string id, ChallengeBorrador b) => new DiscordModalBuilder()
         .WithCustomId(id)
-        .WithTitle("Veces completable")
+        .WithTitle("Veces por usuario")
         .AddTextInput(new DiscordTextInputComponent(InputVeces, "1", b.MaxCompletados.ToString(CultureInfo.InvariantCulture), true, DiscordTextInputStyle.Short, 1, 3),
-            "Cuántas veces puede completarlo un usuario");
+            "Cuántas veces puede completarlo un usuario", "Usa 1 si el challenge se hace una sola vez.");
 
     private static DiscordModalBuilder ModalBadges(string id, ChallengeBorrador b)
     {
@@ -453,7 +453,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             $"**Post:** {(string.IsNullOrWhiteSpace(b.Link) ? "(sin link)" : b.Link.Trim())}\n" +
             $"**Estado:** {(b.Disponible ? "🟢 Disponible" : "🔴 No disponible")}\n" +
             $"**Vencimiento:** {vencimiento}\n" +
-            $"**Completable:** {b.MaxCompletados} {(b.MaxCompletados == 1 ? "vez" : "veces")}";
+            $"**Veces por usuario:** {b.MaxCompletados} {(b.MaxCompletados == 1 ? "(se completa una sola vez)" : "(se puede repetir)")}";
         if (!esNuevo) datos += $"\n**Completado por:** {sesion.UsuariosCompletaron} usuario(s)";
 
         List<DiscordComponent> componentes =
@@ -507,7 +507,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonNombreLink, "Nombre y link"),
             new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVencimiento, "Vencimiento"),
             new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonQuitarLimite, "Quitar límite", b.Vencimiento is null),
-            new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVeces, "Veces"));
+            new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVeces, "Veces por usuario"));
 
         string textoEstado = ChallengeEditor.AccionEstado(b, RelojServidor.Hoy) switch
         {

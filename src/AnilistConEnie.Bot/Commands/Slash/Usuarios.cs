@@ -13,6 +13,7 @@ using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces.Repositories;
+using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
@@ -209,8 +210,6 @@ public class Usuarios(
 
         DiscordGuild guild = ctx.Guild!;
         DateTimeOffset guildCreation = RelojServidor.EnHoraLocal(guild.CreationTimestamp.UtcDateTime);
-        DateTimeOffset finFundacion = guildCreation + FundadorCalculator.VentanaFundacion;
-        CultureInfo es = CultureInfo.GetCultureInfo("es");
         DiscordRole noVerificadoRole = guild.Roles[config.Roles.NoVinculado];
 
         List<DiscordMember> miembrosFundadores = guild.Members.Values
@@ -226,8 +225,7 @@ public class Usuarios(
             miembrosFundadores,
             porPagina: 7,
             header: "# Miembros fundadores del servidor\n" +
-                    $"Personas que entraron al server en sus primeras 24 horas (del {guildCreation.ToString("d 'de' MMMM 'a las' HH:mm", es)} al {finFundacion.ToString("d 'de' MMMM 'a las' HH:mm", es)}).\n" +
-                    "-# Horarios en hora de Argentina (UTC-3).",
+                    "Personas que entraron al server en sus primeras 24 horas.",
             renderItem: miembro =>
             {
                 DateTimeOffset entrada = fechaEntradaState.GetFechaEntrada(miembro.Id, miembro.JoinedAt);
@@ -235,7 +233,7 @@ public class Usuarios(
                 DiscordRole rango = rangoRoles.GetRoleByXp(guild, xp);
                 return new DiscordSectionComponent(
                     text: $"### {miembro.DisplayName}\n" +
-                          $"Entró el {entrada.ToString("d 'de' MMMM 'a las' HH:mm", es)}\n" +
+                          $"Entró el {Formatter.Timestamp(entrada, TimestampFormat.LongDateTime)}\n" +
                           $"{xp.ToSpanish()} {umaPoints} - {rango.Mention}",
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },

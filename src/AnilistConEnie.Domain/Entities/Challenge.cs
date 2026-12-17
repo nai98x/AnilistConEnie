@@ -2,6 +2,8 @@ namespace AnilistConEnie.Domain.Entities;
 
 public class Challenge
 {
+    public long Id { get; set; }
+
     public string Nombre { get; set; } = string.Empty;
 
     public string Link { get; set; } = string.Empty;

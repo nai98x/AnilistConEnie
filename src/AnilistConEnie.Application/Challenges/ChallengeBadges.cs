@@ -3,16 +3,10 @@ using AnilistConEnie.Domain.Entities;
 namespace AnilistConEnie.Application.Challenges;
 
 /// <summary>
-/// Reglas de los badges de un challenge: cuántos puede tener y cuáles se le otorgan a quien lo completa.
+/// Reglas de los badges de un challenge al completarlo: cuáles se le otorgan a quien lo completa.
 /// </summary>
 public static class ChallengeBadges
 {
-    public static bool AlcanzoMaximo(IReadOnlyCollection<ChallengeBadge> existentes, int maximo) =>
-        existentes.Count >= maximo;
-
-    public static bool EstaCargado(IEnumerable<ChallengeBadge> existentes, string url) =>
-        existentes.Any(b => b.Url == url);
-
     /// <summary>
     /// Etiqueta con la que se identifica un badge cuando hay que elegir entre varios: su posición (1-based).
     /// </summary>

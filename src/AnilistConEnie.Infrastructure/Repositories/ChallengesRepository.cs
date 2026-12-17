@@ -67,22 +67,21 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
-    public async Task<bool> AgregarBadge(string challenge, string url)
+    public async Task<long?> Guardar(long? id, string nombre, string link, bool disponible, DateTime? vencimiento, int maxCompletados, IReadOnlyList<string> badges)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
-        long? id = await connection.QuerySingleOrDefaultAsync<long?>(
-            "challenge_badge_agregar",
-            new { p_challenge = challenge, p_url = url },
-            commandType: CommandType.StoredProcedure);
-        return id is not null;
-    }
-
-    public async Task<bool> QuitarBadge(string challenge, long badgeId)
-    {
-        using var connection = await connectionFactory.OpenConnectionAsync();
-        return await connection.QuerySingleAsync<bool>(
-            "challenge_badge_quitar",
-            new { p_challenge = challenge, p_id = badgeId },
+        return await connection.QuerySingleOrDefaultAsync<long?>(
+            "challenge_guardar",
+            new
+            {
+                p_id = id,
+                p_nombre = nombre,
+                p_link = link,
+                p_disponible = disponible,
+                p_vencimiento = vencimiento,
+                p_max_completados = maxCompletados,
+                p_badges = badges.ToArray()
+            },
             commandType: CommandType.StoredProcedure);
     }
 }

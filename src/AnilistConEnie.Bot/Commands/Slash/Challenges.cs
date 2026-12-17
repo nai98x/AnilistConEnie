@@ -5,6 +5,7 @@ using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
+using AnilistConEnie.Bot.Commands.Framework.Choices;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
@@ -39,47 +40,19 @@ public class Challenges(
     DiscordBotService discordBotService,
     DiscordLogService logService,
     InteractivityExtension interactivity,
+    ChallengeEditorPanel challengeEditorPanel,
     BotConfiguration config)
 {
-    private const int MaxBadgesPorChallenge = 9;
-
     [Command("set")]
-    [Description("Agrega o modifica un challenge (Staff)")]
+    [Description("Crea un challenge o edita uno existente (Staff)")]
     [RequireKamiSama]
     public async Task Set(
         SlashCommandContext ctx,
-        [Parameter("Nombre")] [Description("Nombre del challenge")] string nombre,
-        [Parameter("Link")] [Description("Link del challenge")] string link,
-        [Parameter("Disponible")] [Description("Si el challenge se puede realizar")] bool disponible,
-        [Parameter("Vencimiento")] [Description("Vencimiento del challenge (dd/MM/yyyy)")] string? vencimiento = null,
-        [Parameter("Veces")] [Description("Cuantas veces puede completarlo un mismo usuario (por defecto 1)")] [MinMaxValue(minValue: 1)] int veces = 1)
+        [Parameter("Modo")] [Description("Crear un challenge nuevo o editar uno existente")] ModoChallengeSet modo)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        string dispStr = disponible ? "Disponible" : "No disponible";
-        DateTime? fechaVencimiento = null;
-
-        if (!string.IsNullOrEmpty(vencimiento))
-        {
-            if (!DateTime.TryParseExact(vencimiento, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fchVnc))
-            {
-                await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"Fecha `{vencimiento}` invalida (debe ser dd/MM/yyyy)")));
-                return;
-            }
-
-            fechaVencimiento = new DateTime(fchVnc.Year, fchVnc.Month, fchVnc.Day, 5, 0, 0, DateTimeKind.Utc);
-        }
-
-        await challengesRepository.Upsert(nombre, link, disponible, fechaVencimiento, veces);
-
-        string vecesStr = veces > 1 ? $" (completable {veces} veces)" : string.Empty;
-
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder
-        {
-            Title = "Nuevo challenge creado",
-            Description = $"[{nombre}]({link}) ({dispStr}){vecesStr}",
-            Color = DiscordColor.Green
-        }));
+        await challengeEditorPanel.EjecutarAsync(ctx, modo == ModoChallengeSet.Crear);
     }
 
     [Command("lista")]
@@ -443,76 +416,6 @@ public class Challenges(
         await resultado.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
         return ChallengeBadges.Elegidos(badges, resultado.Result.Values);
-    }
-
-    [Command("badge-agregar")]
-    [Description("Agrega un badge a un challenge (Staff)")]
-    [RequireKamiSama]
-    public async Task BadgeAgregar(
-        SlashCommandContext ctx,
-        [Parameter("Challenge")] [Description("Challenge a elegir")] [SlashAutoCompleteProvider<ChallengesAutoCompleteProvider>] string challenge,
-        [Parameter("Url")] [Description("URL de la imagen del badge")] string url)
-    {
-        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"La URL {Formatter.InlineCode(url)} no es válida (debe empezar con http:// o https://).")));
-            return;
-        }
-
-        List<ChallengeBadge> existentes = await challengesRepository.GetBadges(challenge);
-        if (ChallengeBadges.EstaCargado(existentes, url))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El challenge `{challenge}` ya tiene ese badge cargado.")));
-            return;
-        }
-
-        if (ChallengeBadges.AlcanzoMaximo(existentes, MaxBadgesPorChallenge))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El challenge `{challenge}` ya tiene el máximo de {MaxBadgesPorChallenge} badges.")));
-            return;
-        }
-
-        if (!await challengesRepository.AgregarBadge(challenge, url))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"No existe el challenge `{challenge}`")));
-            return;
-        }
-
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle("Badge agregado")
-            .WithDescription($"`{challenge}` ({existentes.Count + 1} badge(s) en total)")
-            .WithImageUrl(url)
-            .WithColor(DiscordColor.Green)));
-    }
-
-    [Command("badge-quitar")]
-    [Description("Quita un badge de un challenge (Staff)")]
-    [RequireKamiSama]
-    public async Task BadgeQuitar(
-        SlashCommandContext ctx,
-        [Parameter("Challenge")] [Description("Challenge a elegir")] [SlashAutoCompleteProvider<ChallengesAutoCompleteProvider>] string challenge,
-        [Parameter("Badge")] [Description("Badge a quitar")] [SlashAutoCompleteProvider<ChallengeBadgesAutoCompleteProvider>] string badge)
-    {
-        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        List<ChallengeBadge> badges = await challengesRepository.GetBadges(challenge);
-        ChallengeBadge? elegido = long.TryParse(badge, NumberStyles.None, CultureInfo.InvariantCulture, out long badgeId)
-            ? badges.Find(x => x.Id == badgeId)
-            : null;
-
-        if (elegido is null || !await challengesRepository.QuitarBadge(challenge, elegido.Id))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"No se encontró ese badge en el challenge `{challenge}`. Elígelo de la lista de sugerencias.")));
-            return;
-        }
-
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle("Badge quitado")
-            .WithDescription($"`{challenge}` ({badges.Count - 1} badge(s) restantes)")
-            .WithImageUrl(elegido.Url)
-            .WithColor(DiscordColor.Green)));
     }
 
     private const int LineasPorPagina = 20;

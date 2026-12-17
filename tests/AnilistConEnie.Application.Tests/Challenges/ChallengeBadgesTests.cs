@@ -8,30 +8,6 @@ public class ChallengeBadgesTests
     private static ChallengeBadge B(string nombre) => new() { Url = $"https://img/{nombre}.png" };
 
     [Fact]
-    public void AlcanzoMaximo_BelowMax_ReturnsFalse()
-    {
-        Assert.False(ChallengeBadges.AlcanzoMaximo([B("a")], 2));
-    }
-
-    [Fact]
-    public void AlcanzoMaximo_AtMax_ReturnsTrue()
-    {
-        Assert.True(ChallengeBadges.AlcanzoMaximo([B("a"), B("b")], 2));
-    }
-
-    [Fact]
-    public void EstaCargado_SameUrl_ReturnsTrue()
-    {
-        Assert.True(ChallengeBadges.EstaCargado([B("a"), B("b")], "https://img/b.png"));
-    }
-
-    [Fact]
-    public void EstaCargado_OtherUrl_ReturnsFalse()
-    {
-        Assert.False(ChallengeBadges.EstaCargado([B("a")], "https://img/c.png"));
-    }
-
-    [Fact]
     public void Etiqueta_FirstIndex_IsOneBased()
     {
         Assert.Equal("Badge 1", ChallengeBadges.Etiqueta(0));

@@ -1,0 +1,281 @@
+using AnilistConEnie.Application.Challenges;
+using AnilistConEnie.Domain.Entities;
+
+namespace AnilistConEnie.Application.Tests.Challenges;
+
+public class ChallengeEditorTests
+{
+    private static readonly DateTime Hoy = new(2026, 6, 25);
+
+    private const string LinkActividad = "https://anilist.co/activity/123456";
+
+    private static ChallengeBorrador Valido(long? id = null) => new()
+    {
+        Id = id,
+        Nombre = "Challenge",
+        Link = LinkActividad,
+        Badges = ["https://img/a.png"]
+    };
+
+    private static Challenge Existente(long id, string nombre) => new() { Id = id, Nombre = nombre, Link = LinkActividad };
+
+    [Fact]
+    public void Desde_Challenge_CopiesDataAndBadgeUrlsInOrder()
+    {
+        Challenge challenge = new() { Id = 7, Nombre = "c", Link = LinkActividad, Disponible = false, Vencimiento = Hoy, MaxCompletados = 3 };
+        ChallengeBorrador borrador = ChallengeEditor.Desde(challenge, [new ChallengeBadge { Id = 2, Url = "b" }, new ChallengeBadge { Id = 1, Url = "a" }]);
+
+        Assert.Equal(7, borrador.Id);
+        Assert.Equal("c", borrador.Nombre);
+        Assert.False(borrador.Disponible);
+        Assert.Equal(Hoy, borrador.Vencimiento);
+        Assert.Equal(3, borrador.MaxCompletados);
+        Assert.Equal(["b", "a"], borrador.Badges);
+    }
+
+    [Fact]
+    public void OrdenParaElegir_MixedChallenges_AvailableByDueDateThenUnavailableByName()
+    {
+        List<Challenge> challenges =
+        [
+            new() { Nombre = "z cerrado", Disponible = false, Vencimiento = Hoy.AddDays(-30) },
+            new() { Nombre = "sin limite", Disponible = true },
+            new() { Nombre = "vence lejos", Disponible = true, Vencimiento = Hoy.AddDays(20) },
+            new() { Nombre = "A cerrado", Disponible = false },
+            new() { Nombre = "vence pronto", Disponible = true, Vencimiento = Hoy.AddDays(2) }
+        ];
+
+        Assert.Equal(["vence pronto", "vence lejos", "sin limite", "A cerrado", "z cerrado"],
+            ChallengeEditor.OrdenParaElegir(challenges).Select(c => c.Nombre));
+    }
+
+    [Fact]
+    public void Validar_ValidDraft_ReturnsNoProblems()
+    {
+        Assert.Empty(ChallengeEditor.Validar(Valido(), [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_BlankName_ReturnsNombreVacio()
+    {
+        Assert.Contains(ProblemaChallenge.NombreVacio, ChallengeEditor.Validar(Valido() with { Nombre = "  " }, [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_NameUsedByOtherChallengeIgnoringCase_ReturnsNombreRepetido()
+    {
+        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido(id: 1), [Existente(2, "CHALLENGE")], 0, Hoy);
+
+        Assert.Contains(ProblemaChallenge.NombreRepetido, problemas);
+    }
+
+    [Fact]
+    public void Validar_NameOfSameChallenge_IsNotRepeated()
+    {
+        Assert.DoesNotContain(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(id: 1), [Existente(1, "Challenge")], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_NewDraftWithExistingName_ReturnsNombreRepetido()
+    {
+        Assert.Contains(ProblemaChallenge.NombreRepetido, ChallengeEditor.Validar(Valido(), [Existente(1, "Challenge")], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_LinkNotHttp_ReturnsLinkInvalido()
+    {
+        List<ProblemaChallenge> problemas = ChallengeEditor.Validar(Valido() with { Link = "anilist.co/activity/1" }, [], 0, Hoy);
+
+        Assert.Contains(ProblemaChallenge.LinkInvalido, problemas);
+        Assert.DoesNotContain(ProblemaChallenge.LinkNoEsActividad, problemas);
+    }
+
+    [Fact]
+    public void Validar_LinkWithoutActivityId_ReturnsLinkNoEsActividad()
+    {
+        Assert.Contains(ProblemaChallenge.LinkNoEsActividad, ChallengeEditor.Validar(Valido() with { Link = "https://anilist.co/forum" }, [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_NoBadges_ReturnsSinBadges()
+    {
+        Assert.Contains(ProblemaChallenge.SinBadges, ChallengeEditor.Validar(Valido() with { Badges = [] }, [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_AvailableWithPastDate_ReturnsVencimientoPasado()
+    {
+        Assert.Contains(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(Valido() with { Vencimiento = Hoy.AddDays(-1) }, [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_ClosedWithPastDate_IsNotVencimientoPasado()
+    {
+        ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(-1) };
+
+        Assert.DoesNotContain(ProblemaChallenge.VencimientoPasado, ChallengeEditor.Validar(borrador, [], 0, Hoy));
+    }
+
+    [Fact]
+    public void Validar_TimesBelowAlreadyCompleted_ReturnsVecesMenorQueCompletados()
+    {
+        Assert.Contains(ProblemaChallenge.VecesMenorQueCompletados, ChallengeEditor.Validar(Valido() with { MaxCompletados = 1 }, [], 2, Hoy));
+    }
+
+    [Theory]
+    [InlineData(ProblemaChallenge.NombreVacio, true)]
+    [InlineData(ProblemaChallenge.NombreRepetido, true)]
+    [InlineData(ProblemaChallenge.LinkInvalido, true)]
+    [InlineData(ProblemaChallenge.SinBadges, true)]
+    [InlineData(ProblemaChallenge.LinkNoEsActividad, false)]
+    [InlineData(ProblemaChallenge.VencimientoPasado, false)]
+    [InlineData(ProblemaChallenge.VecesMenorQueCompletados, false)]
+    public void EsBloqueante_EachProblem_ReturnsExpected(ProblemaChallenge problema, bool esperado)
+    {
+        Assert.Equal(esperado, ChallengeEditor.EsBloqueante(problema));
+    }
+
+    [Fact]
+    public void PuedeGuardarse_OnlyWarnings_ReturnsTrue()
+    {
+        Assert.True(ChallengeEditor.PuedeGuardarse([ProblemaChallenge.LinkNoEsActividad, ProblemaChallenge.VencimientoPasado]));
+    }
+
+    [Fact]
+    public void PuedeGuardarse_AnyBlocking_ReturnsFalse()
+    {
+        Assert.False(ChallengeEditor.PuedeGuardarse([ProblemaChallenge.LinkNoEsActividad, ProblemaChallenge.SinBadges]));
+    }
+
+    [Fact]
+    public void AccionEstado_AvailableWithDate_ReturnsDarPorVencido()
+    {
+        Assert.Equal(AccionEstadoChallenge.DarPorVencido, ChallengeEditor.AccionEstado(Valido() with { Vencimiento = Hoy.AddDays(5) }, Hoy));
+    }
+
+    [Fact]
+    public void AccionEstado_AvailableWithoutDate_ReturnsMarcarNoDisponible()
+    {
+        Assert.Equal(AccionEstadoChallenge.MarcarNoDisponible, ChallengeEditor.AccionEstado(Valido(), Hoy));
+    }
+
+    [Fact]
+    public void AccionEstado_ClosedWithoutDate_ReturnsReabrir()
+    {
+        Assert.Equal(AccionEstadoChallenge.Reabrir, ChallengeEditor.AccionEstado(Valido() with { Disponible = false }, Hoy));
+    }
+
+    [Fact]
+    public void AccionEstado_ClosedWithFutureDate_ReturnsReabrir()
+    {
+        ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(5) };
+
+        Assert.Equal(AccionEstadoChallenge.Reabrir, ChallengeEditor.AccionEstado(borrador, Hoy));
+    }
+
+    [Fact]
+    public void AccionEstado_ClosedWithPastDate_ReturnsReabrirConFechaNueva()
+    {
+        ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(-1) };
+
+        Assert.Equal(AccionEstadoChallenge.ReabrirConFechaNueva, ChallengeEditor.AccionEstado(borrador, Hoy));
+    }
+
+    [Fact]
+    public void AgregarBadges_MixedInput_AddsValidOnesAndCountsTheRest()
+    {
+        ChallengeBorrador borrador = Valido() with { Badges = ["https://img/a.png"] };
+
+        ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(borrador,
+            ["https://img/b.png", " ", "no-url", "https://img/a.png", "https://img/c.png", "https://img/d.png"], 3);
+
+        Assert.Equal(["https://img/a.png", "https://img/b.png", "https://img/c.png"], resultado.Borrador.Badges);
+        Assert.Equal(2, resultado.Agregadas);
+        Assert.Equal(1, resultado.Invalidas);
+        Assert.Equal(1, resultado.Repetidas);
+        Assert.Equal(1, resultado.Excedidas);
+    }
+
+    [Fact]
+    public void AgregarBadges_SameUrlTwiceInInput_AddsItOnce()
+    {
+        ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(Valido() with { Badges = [] }, ["https://img/x.png", "https://img/x.png"], 9);
+
+        Assert.Equal(["https://img/x.png"], resultado.Borrador.Badges);
+        Assert.Equal(1, resultado.Repetidas);
+    }
+
+    [Fact]
+    public void QuitarBadge_ValidIndex_RemovesIt()
+    {
+        ChallengeBorrador borrador = Valido() with { Badges = ["a", "b", "c"] };
+
+        Assert.Equal(["a", "c"], ChallengeEditor.QuitarBadge(borrador, 1).Badges);
+    }
+
+    [Fact]
+    public void QuitarBadge_InvalidIndex_ReturnsSameDraft()
+    {
+        ChallengeBorrador borrador = Valido() with { Badges = ["a"] };
+
+        Assert.Same(borrador, ChallengeEditor.QuitarBadge(borrador, 3));
+    }
+
+    [Fact]
+    public void HayCambios_EqualContentInDifferentLists_ReturnsFalse()
+    {
+        ChallengeBorrador original = Valido() with { Badges = ["a", "b"] };
+
+        Assert.False(ChallengeEditor.HayCambios(original, original with { Badges = ["a", "b"] }));
+    }
+
+    [Fact]
+    public void HayCambios_BadgeOrderChanged_ReturnsTrue()
+    {
+        ChallengeBorrador original = Valido() with { Badges = ["a", "b"] };
+
+        Assert.True(ChallengeEditor.HayCambios(original, original with { Badges = ["b", "a"] }));
+    }
+
+    [Fact]
+    public void HayCambios_FieldChanged_ReturnsTrue()
+    {
+        ChallengeBorrador original = Valido();
+
+        Assert.True(ChallengeEditor.HayCambios(original, original with { MaxCompletados = 2 }));
+    }
+
+    [Fact]
+    public void TryParsearVencimiento_Empty_ReturnsTrueWithoutDate()
+    {
+        Assert.True(ChallengeEditor.TryParsearVencimiento("  ", out DateTime? vencimiento));
+        Assert.Null(vencimiento);
+    }
+
+    [Theory]
+    [InlineData("05/03/2027")]
+    [InlineData("5/3/2027")]
+    public void TryParsearVencimiento_ValidFormats_ReturnsDateAtFiveUtc(string texto)
+    {
+        Assert.True(ChallengeEditor.TryParsearVencimiento(texto, out DateTime? vencimiento));
+        Assert.Equal(new DateTime(2027, 3, 5, 5, 0, 0, DateTimeKind.Utc), vencimiento);
+        Assert.Equal(DateTimeKind.Utc, vencimiento!.Value.Kind);
+    }
+
+    [Fact]
+    public void TryParsearVencimiento_InvalidDate_ReturnsFalse()
+    {
+        Assert.False(ChallengeEditor.TryParsearVencimiento("31/02/2027", out _));
+    }
+
+    [Theory]
+    [InlineData("3", true)]
+    [InlineData(" 1 ", true)]
+    [InlineData("0", false)]
+    [InlineData("-2", false)]
+    [InlineData("dos", false)]
+    public void TryParsearVeces_Input_ReturnsExpected(string texto, bool esperado)
+    {
+        Assert.Equal(esperado, ChallengeEditor.TryParsearVeces(texto, out _));
+    }
+}

@@ -7,12 +7,16 @@ namespace AnilistConEnie.Application.Challenges;
 /// </summary>
 public static class ChallengeBadges
 {
+    public static bool AlcanzoMaximo(IReadOnlyCollection<ChallengeBadge> existentes, int maximo) =>
+        existentes.Count >= maximo;
+
+    public static bool EstaCargado(IEnumerable<ChallengeBadge> existentes, string url) =>
+        existentes.Any(b => b.Url == url);
+
     /// <summary>
-    /// Si se puede guardar el badge: reemplazar uno existente (mismo nombre) siempre se puede; agregar uno
-    /// nuevo, solo mientras el challenge no haya llegado al máximo.
+    /// Etiqueta con la que se identifica un badge cuando hay que elegir entre varios: su posición (1-based).
     /// </summary>
-    public static bool PuedeGuardar(IReadOnlyCollection<ChallengeBadge> existentes, string nombre, int maximo) =>
-        existentes.Any(b => b.Nombre == nombre) || existentes.Count < maximo;
+    public static string Etiqueta(int indice) => $"Badge {indice + 1}";
 
     /// <summary>
     /// Con más de un badge, quien completa el challenge no necesariamente los obtuvo todos y hay que elegir.

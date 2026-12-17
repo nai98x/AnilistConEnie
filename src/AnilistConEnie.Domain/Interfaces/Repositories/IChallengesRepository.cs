@@ -18,9 +18,8 @@ public interface IChallengesRepository
     Task<List<ChallengeBadge>> GetBadges(string challenge);
 
     /// <summary>
-    /// Agrega el badge al challenge o, si ya tiene uno con ese nombre, actualiza su URL. Devuelve false si
-    /// el challenge no existe.
+    /// Agrega el badge al challenge. Devuelve false si el challenge no existe o ya tiene un badge con esa URL.
     /// </summary>
-    Task<bool> GuardarBadge(string challenge, string nombre, string url);
-    Task<bool> QuitarBadge(string challenge, string nombre);
+    Task<bool> AgregarBadge(string challenge, string url);
+    Task<bool> QuitarBadge(string challenge, long badgeId);
 }

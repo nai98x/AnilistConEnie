@@ -1,3 +1,5 @@
+using System.Globalization;
+using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Commands.Processors.SlashCommands;
@@ -8,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 
 /// <summary>
-/// Autocompleta los badges del challenge elegido en la opción "challenge" del mismo comando.
+/// Autocompleta los badges (por posición y URL) del challenge elegido en la opción "challenge" del mismo comando.
 /// </summary>
 public class ChallengeBadgesAutoCompleteProvider : IAutoCompleteProvider
 {
@@ -25,10 +27,17 @@ public class ChallengeBadgesAutoCompleteProvider : IAutoCompleteProvider
         string valor = context.UserInput?.ToLowerInvariant() ?? string.Empty;
 
         return badges
-            .Where(x => x.Nombre.ToLowerInvariant().Contains(valor))
+            .Select((x, i) => (Etiqueta: Recortar($"{ChallengeBadges.Etiqueta(i)}: {x.Url}"), x.Id))
+            .Where(x => x.Etiqueta.ToLowerInvariant().Contains(valor))
             .Take(25)
-            .Select(x => new DiscordAutoCompleteChoice(x.Nombre, x.Nombre));
+            .Select(x => new DiscordAutoCompleteChoice(x.Etiqueta, x.Id.ToString(CultureInfo.InvariantCulture)))
+            .ToList();
     }
+
+    private const int LargoMaximoEtiqueta = 100;
+
+    private static string Recortar(string texto) =>
+        texto.Length <= LargoMaximoEtiqueta ? texto : $"{texto[..(LargoMaximoEtiqueta - 1)]}…";
 
     private static string? BuscarOpcion(IEnumerable<DiscordInteractionDataOption>? opciones, string nombre)
     {

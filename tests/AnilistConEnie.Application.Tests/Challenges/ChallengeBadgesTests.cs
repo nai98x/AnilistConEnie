@@ -5,30 +5,36 @@ namespace AnilistConEnie.Application.Tests.Challenges;
 
 public class ChallengeBadgesTests
 {
-    private static ChallengeBadge B(string nombre) => new() { Nombre = nombre, Url = $"https://img/{nombre}.png" };
+    private static ChallengeBadge B(string nombre) => new() { Url = $"https://img/{nombre}.png" };
 
     [Fact]
-    public void PuedeGuardar_BelowMax_ReturnsTrue()
+    public void AlcanzoMaximo_BelowMax_ReturnsFalse()
     {
-        Assert.True(ChallengeBadges.PuedeGuardar([B("a")], "b", 2));
+        Assert.False(ChallengeBadges.AlcanzoMaximo([B("a")], 2));
     }
 
     [Fact]
-    public void PuedeGuardar_NewNameAtMax_ReturnsFalse()
+    public void AlcanzoMaximo_AtMax_ReturnsTrue()
     {
-        Assert.False(ChallengeBadges.PuedeGuardar([B("a"), B("b")], "c", 2));
+        Assert.True(ChallengeBadges.AlcanzoMaximo([B("a"), B("b")], 2));
     }
 
     [Fact]
-    public void PuedeGuardar_ExistingNameAtMax_ReturnsTrue()
+    public void EstaCargado_SameUrl_ReturnsTrue()
     {
-        Assert.True(ChallengeBadges.PuedeGuardar([B("a"), B("b")], "b", 2));
+        Assert.True(ChallengeBadges.EstaCargado([B("a"), B("b")], "https://img/b.png"));
     }
 
     [Fact]
-    public void PuedeGuardar_NameDiffersOnlyInCase_CountsAsNew()
+    public void EstaCargado_OtherUrl_ReturnsFalse()
     {
-        Assert.False(ChallengeBadges.PuedeGuardar([B("oro")], "Oro", 1));
+        Assert.False(ChallengeBadges.EstaCargado([B("a")], "https://img/c.png"));
+    }
+
+    [Fact]
+    public void Etiqueta_FirstIndex_IsOneBased()
+    {
+        Assert.Equal("Badge 1", ChallengeBadges.Etiqueta(0));
     }
 
     [Fact]
@@ -54,7 +60,7 @@ public class ChallengeBadgesTests
     {
         List<ChallengeBadge> badges = [B("a"), B("b"), B("c")];
 
-        Assert.Equal(["a", "c"], ChallengeBadges.Elegidos(badges, ["2", "0"]).Select(x => x.Nombre));
+        Assert.Equal(["https://img/a.png", "https://img/c.png"], ChallengeBadges.Elegidos(badges, ["2", "0"]).Select(x => x.Url));
     }
 
     [Fact]
@@ -62,7 +68,7 @@ public class ChallengeBadgesTests
     {
         List<ChallengeBadge> badges = [B("a"), B("b")];
 
-        Assert.Equal(["b"], ChallengeBadges.Elegidos(badges, ["1", "1"]).Select(x => x.Nombre));
+        Assert.Equal(["https://img/b.png"], ChallengeBadges.Elegidos(badges, ["1", "1"]).Select(x => x.Url));
     }
 
     [Fact]
@@ -70,7 +76,7 @@ public class ChallengeBadgesTests
     {
         List<ChallengeBadge> badges = [B("a"), B("b")];
 
-        Assert.Equal(["a"], ChallengeBadges.Elegidos(badges, ["x", "-1", "2", "0"]).Select(x => x.Nombre));
+        Assert.Equal(["https://img/a.png"], ChallengeBadges.Elegidos(badges, ["x", "-1", "2", "0"]).Select(x => x.Url));
     }
 
     [Fact]

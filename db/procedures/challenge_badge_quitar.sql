@@ -1,7 +1,7 @@
--- Quita un badge (por nombre) de un challenge (por nombre). Devuelve si existía.
+-- Quita un badge (por id) de un challenge (por nombre). Devuelve si existía.
 CREATE OR REPLACE FUNCTION challenge_badge_quitar(
     p_challenge text,
-    p_nombre    text
+    p_id        bigint
 ) RETURNS boolean
 LANGUAGE sql
 AS $$
@@ -10,7 +10,7 @@ AS $$
         USING challenges c
         WHERE c.id = cb.challenge_id
           AND c.nombre = p_challenge
-          AND cb.nombre = p_nombre
+          AND cb.id = p_id
         RETURNING cb.id
     )
     SELECT EXISTS (SELECT 1 FROM borrado);

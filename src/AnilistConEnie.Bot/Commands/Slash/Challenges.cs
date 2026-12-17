@@ -211,11 +211,7 @@ public class Challenges(
                 .WithTitle($"Badges del {challenge}")
                 .WithImageUrl(x.Url)
                 .WithColor(DiscordColor.Blurple);
-            if (badges.Count > 1)
-            {
-                embed.WithDescription(Formatter.Bold(x.Nombre));
-                embed.WithFooter($"Badge {i + 1}/{badges.Count}");
-            }
+            if (badges.Count > 1) embed.WithFooter($"{ChallengeBadges.Etiqueta(i)}/{badges.Count}");
             return embed.Build();
         }).ToList();
     }
@@ -430,11 +426,11 @@ public class Challenges(
                 .WithDescription($"Selecciona los badges del `{challenge}` que le corresponden a {usuario.Mention}.")
                 .WithColor(DiscordColor.Blurple));
 
-        foreach (ChallengeBadge badge in badges)
-            builder.AddEmbed(new DiscordEmbedBuilder().WithTitle(badge.Nombre).WithImageUrl(badge.Url).WithColor(DiscordColor.Blurple));
+        for (int i = 0; i < badges.Count; i++)
+            builder.AddEmbed(new DiscordEmbedBuilder().WithTitle(ChallengeBadges.Etiqueta(i)).WithImageUrl(badges[i].Url).WithColor(DiscordColor.Blurple));
 
         builder.AddActionRowComponent(new DiscordSelectComponent(customId, "Badges obtenidos",
-            badges.Select((x, i) => new DiscordSelectComponentOption(x.Nombre, i.ToString(CultureInfo.InvariantCulture))),
+            badges.Select((_, i) => new DiscordSelectComponentOption(ChallengeBadges.Etiqueta(i), i.ToString(CultureInfo.InvariantCulture))),
             minOptions: 1, maxOptions: badges.Count));
 
         DiscordMessage mensaje = await ctx.EditResponseAsync(builder);
@@ -450,17 +446,14 @@ public class Challenges(
     }
 
     [Command("badge-agregar")]
-    [Description("Agrega o modifica un badge de un challenge (Staff)")]
+    [Description("Agrega un badge a un challenge (Staff)")]
     [RequireKamiSama]
     public async Task BadgeAgregar(
         SlashCommandContext ctx,
         [Parameter("Challenge")] [Description("Challenge a elegir")] [SlashAutoCompleteProvider<ChallengesAutoCompleteProvider>] string challenge,
-        [Parameter("Nombre")] [Description("Nombre del badge (si ya existe, se reemplaza su imagen)")] [MinMaxLength(minLength: 1, maxLength: 100)] string nombre,
         [Parameter("Url")] [Description("URL de la imagen del badge")] string url)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        nombre = nombre.Trim();
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
@@ -469,23 +462,27 @@ public class Challenges(
         }
 
         List<ChallengeBadge> existentes = await challengesRepository.GetBadges(challenge);
-        if (!ChallengeBadges.PuedeGuardar(existentes, nombre, MaxBadgesPorChallenge))
+        if (ChallengeBadges.EstaCargado(existentes, url))
+        {
+            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El challenge `{challenge}` ya tiene ese badge cargado.")));
+            return;
+        }
+
+        if (ChallengeBadges.AlcanzoMaximo(existentes, MaxBadgesPorChallenge))
         {
             await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El challenge `{challenge}` ya tiene el máximo de {MaxBadgesPorChallenge} badges.")));
             return;
         }
 
-        if (!await challengesRepository.GuardarBadge(challenge, nombre, url))
+        if (!await challengesRepository.AgregarBadge(challenge, url))
         {
             await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"No existe el challenge `{challenge}`")));
             return;
         }
 
-        bool reemplazado = existentes.Any(x => x.Nombre == nombre);
-
         await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle(reemplazado ? "Badge actualizado" : "Badge agregado")
-            .WithDescription($"{Formatter.Bold(nombre)} del `{challenge}`")
+            .WithTitle("Badge agregado")
+            .WithDescription($"`{challenge}` ({existentes.Count + 1} badge(s) en total)")
             .WithImageUrl(url)
             .WithColor(DiscordColor.Green)));
     }
@@ -500,15 +497,21 @@ public class Challenges(
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        if (!await challengesRepository.QuitarBadge(challenge, badge))
+        List<ChallengeBadge> badges = await challengesRepository.GetBadges(challenge);
+        ChallengeBadge? elegido = long.TryParse(badge, NumberStyles.None, CultureInfo.InvariantCulture, out long badgeId)
+            ? badges.Find(x => x.Id == badgeId)
+            : null;
+
+        if (elegido is null || !await challengesRepository.QuitarBadge(challenge, elegido.Id))
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El challenge `{challenge}` no tiene un badge llamado `{badge}`")));
+            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"No se encontró ese badge en el challenge `{challenge}`. Elígelo de la lista de sugerencias.")));
             return;
         }
 
         await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithTitle("Badge quitado")
-            .WithDescription($"{Formatter.Bold(badge)} del `{challenge}`")
+            .WithDescription($"`{challenge}` ({badges.Count - 1} badge(s) restantes)")
+            .WithImageUrl(elegido.Url)
             .WithColor(DiscordColor.Green)));
     }
 

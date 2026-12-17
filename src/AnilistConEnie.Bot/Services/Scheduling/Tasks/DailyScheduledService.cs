@@ -40,7 +40,7 @@ public class DailyScheduledService(
         hackedAccountState.PruneStale();
 
         await Paso(guild, "nuevos usuarios", () => guildMaintenanceService.ManageNewUsuarios(guild));
-        await Paso(guild, "challenges vencidos", guildMaintenanceService.ManageChallenges);
+        await Paso(guild, "challenges vencidos", () => guildMaintenanceService.ManageChallenges(guild));
         await Paso(guild, "usuarios activos", () => guildMaintenanceService.ManageUsuariosActivos(guild));
         await Paso(guild, "historial de XP", () => guildMaintenanceService.ManageXpUserHistory(guild));
         await Paso(guild, "purga de mensajes diarios", () => mensajesDiariosRepository.Purgar(

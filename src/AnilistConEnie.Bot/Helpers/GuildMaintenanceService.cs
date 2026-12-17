@@ -1,3 +1,4 @@
+using System.Globalization;
 using AnilistConEnie.Application.Actividad;
 using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Application.Helpers;
@@ -406,16 +407,28 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
         }
     }
 
-    public async Task ManageChallenges()
+    public async Task ManageChallenges(DiscordGuild guild)
     {
         List<Challenge> challenges = await challengesRepository.GetLista();
         DateTime hoy = RelojServidor.Hoy;
-        IEnumerable<Challenge> challengesObsoletos = challenges.Where(x => ChallengePolicy.EstaVencido(x, hoy));
+        List<Challenge> cerrados = [];
 
-        foreach (Challenge challenge in challengesObsoletos)
+        foreach (Challenge challenge in challenges.Where(x => ChallengePolicy.EstaVencido(x, hoy)))
         {
             await challengesRepository.Upsert(challenge.Nombre, challenge.Link, false, challenge.Vencimiento, challenge.MaxCompletados);
+            cerrados.Add(challenge);
         }
+
+        if (cerrados.Count == 0) return;
+
+        string lista = string.Join('\n', cerrados.Select(c =>
+            $"- [{c.Nombre}]({c.Link}) (vencimiento: {c.Vencimiento!.Value.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)})"));
+
+        await guild.Channels[config.Channels.Moderacion].SendMessageAsync(new DiscordEmbedBuilder()
+            .WithTitle(cerrados.Count == 1 ? "Challenge cerrado automáticamente" : "Challenges cerrados automáticamente")
+            .WithDescription($"{lista}\n\nSi alguno debe seguir abierto, se puede extender con `/challenges set` (modo Editar): " +
+                             "elegir el challenge, tocar **Reabrir (nueva fecha)** y guardar.")
+            .WithColor(DiscordColor.Orange));
     }
 
     public async Task ManageXpUserHistory(DiscordGuild guild)

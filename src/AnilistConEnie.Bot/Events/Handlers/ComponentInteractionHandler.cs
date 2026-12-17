@@ -170,7 +170,8 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
         {
             await repartoXpService.ResolverAsync(args);
         }
-        else if (!args.Interaction.Data.CustomId.StartsWith("modal-"))
+        else if (!args.Interaction.Data.CustomId.StartsWith("modal-")
+                 && !args.Interaction.Data.CustomId.StartsWith(ChallengeEditorPanel.PrefijoComponentes))
         {
             if (args.Interaction.Data.ComponentType is not DiscordComponentType.Button)
                 await args.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);

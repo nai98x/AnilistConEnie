@@ -391,7 +391,7 @@ public class Challenges(
 
     private async Task<List<ChallengeBadge>?> ElegirBadgesAsync(SlashCommandContext ctx, string challenge, DiscordUser usuario, List<ChallengeBadge> badges)
     {
-        const string customId = "challenge-badges";
+        const string customId = $"{ChallengeEditorPanel.PrefijoComponentes}badges";
 
         DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
             .AddEmbed(new DiscordEmbedBuilder()

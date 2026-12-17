@@ -19,6 +19,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 {
     public const int MaxBadgesPorChallenge = 9;
 
+    // Los componentes de challenges responden su propia interacción: el handler global no debe diferirlos.
+    public const string PrefijoComponentes = "challenge-";
+
     private const int CamposBadgesPorModal = 5;
 
     private const int OpcionesPorSelect = 25;

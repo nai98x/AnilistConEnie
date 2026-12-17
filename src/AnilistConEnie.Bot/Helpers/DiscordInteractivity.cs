@@ -1,3 +1,4 @@
+using System.Globalization;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
 using AnilistConEnie.Domain.Entities.Anilist;
@@ -219,6 +220,15 @@ public static class DiscordInteractivity
         for (int i = 0; i < lineas.Length; i += lineasPorPagina)
             paginas.Add(string.Join('\n', lineas.Skip(i).Take(lineasPorPagina)));
 
+        return GenerarPaginas(paginas, plantilla);
+    }
+
+    /// <summary>
+    /// Un embed por página a partir de <paramref name="plantilla"/>, con "Página x/n" en el pie si hay más de una.
+    /// </summary>
+    public static IReadOnlyList<DiscordEmbed> GenerarPaginas(IReadOnlyList<string> textos, DiscordEmbedBuilder plantilla)
+    {
+        List<string> paginas = [.. textos];
         if (paginas.Count == 0) paginas.Add(string.Empty);
 
         DiscordEmbed baseEmbed = plantilla.Build();
@@ -321,6 +331,105 @@ public static class DiscordInteractivity
         }
 
         await ctx.EditResponseAsync(Build(botonesDeshabilitados: true));
+    }
+
+    /// <summary>
+    /// Pestañas sobre un container de Components V2: cada pestaña tiene su encabezado y sus items, paginados
+    /// de forma independiente con los botones de <see cref="BotonesNavegacion"/>. Los items por página se
+    /// recortan para no pasar el límite de componentes del mensaje. Una pestaña sin items muestra
+    /// <see cref="TabV2.Vacio"/>. Admite entre 1 y 5 pestañas; los botones se deshabilitan tras 3 minutos de
+    /// inactividad o al acercarse al límite de vida de la interacción. Requiere que la respuesta ya haya sido
+    /// diferida.
+    /// </summary>
+    public static async Task SwitchTabsContainerV2Async(CommandContext ctx, IReadOnlyList<TabV2> tabs, int porPagina)
+    {
+        if (tabs.Count is 0 or > 5) return;
+
+        // Container, encabezado, separador, fila de pestañas y fila de navegación.
+        int overhead = 3 + (tabs.Count > 1 ? 1 + tabs.Count : 0) + 1 + BotonesNavegacion(false, false).Length;
+
+        List<List<DiscordComponent>>[] paginas = [.. tabs.Select(t =>
+        {
+            int costo = t.Items.Count == 0 ? 1 : t.Items.Max(ContarComponentes);
+            int tamanio = Math.Max(1, Math.Min(porPagina, (LimiteComponentesV2 - overhead) / costo));
+            return t.Items.Chunk(tamanio).Select(c => c.ToList()).DefaultIfEmpty([]).ToList();
+        })];
+
+        int activa = 0;
+        int[] paginaPorTab = new int[tabs.Count];
+
+        DiscordWebhookBuilder Build(bool inactivo)
+        {
+            TabV2 tab = tabs[activa];
+            int total = paginas[activa].Count;
+            int pagina = paginaPorTab[activa];
+
+            string encabezado = tab.Encabezado + (total > 1 ? $"\n-# Página {pagina + 1}/{total}" : string.Empty);
+            List<DiscordComponent> componentes =
+            [
+                new DiscordTextDisplayComponent(encabezado),
+                new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Large)
+            ];
+            if (tab.Items.Count == 0) componentes.Add(new DiscordTextDisplayComponent(tab.Vacio));
+            else componentes.AddRange(paginas[activa][pagina]);
+
+            DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
+                .EnableV2Components()
+                .AddContainerComponent(new DiscordContainerComponent(componentes, color: tab.Color));
+
+            if (tabs.Count > 1)
+            {
+                builder.AddActionRowComponent(tabs.Select((t, i) =>
+                    new DiscordButtonComponent(DiscordButtonStyle.Primary, $"tab-{i}", t.Label, inactivo || i == activa)));
+            }
+
+            if (total > 1)
+                builder.AddActionRowComponent(BotonesNavegacion(inactivo || pagina == 0, inactivo || pagina == total - 1));
+
+            return builder;
+        }
+
+        if (tabs.Count == 1 && paginas[0].Count == 1)
+        {
+            await ctx.EditResponseAsync(Build(inactivo: false));
+            return;
+        }
+
+        InteractivityExtension interactivity = ctx.ServiceProvider.GetRequiredService<InteractivityExtension>();
+
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMinutes(14);
+        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(3);
+
+        while (true)
+        {
+            DiscordMessage message = await ctx.EditResponseAsync(Build(inactivo: false));
+
+            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+            if (remaining <= TimeSpan.Zero) break;
+
+            TimeSpan waitFor = remaining < inactivityTimeout ? remaining : inactivityTimeout;
+
+            InteractivityResult<ComponentInteractionCreatedEventArgs> response =
+                await interactivity.WaitForButtonAsync(message, ctx.User, waitFor).EsperandoUsuario();
+
+            if (response.TimedOut) break;
+
+            await response.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+
+            string id = response.Result.Id;
+            if (id.StartsWith("tab-", StringComparison.Ordinal)
+                && int.TryParse(id["tab-".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int t)
+                && t < tabs.Count)
+            {
+                activa = t;
+            }
+            else
+            {
+                paginaPorTab[activa] = NuevaPagina(id, paginaPorTab[activa], paginas[activa].Count);
+            }
+        }
+
+        await ctx.EditResponseAsync(Build(inactivo: true));
     }
 
     /// <summary>
@@ -459,3 +568,5 @@ public static class DiscordInteractivity
         _ => 1
     };
 }
+
+public sealed record TabV2(string Id, string Label, string Encabezado, IReadOnlyList<DiscordComponent> Items, string Vacio, DiscordColor Color);

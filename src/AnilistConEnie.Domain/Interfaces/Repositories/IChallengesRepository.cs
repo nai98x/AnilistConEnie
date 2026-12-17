@@ -18,6 +18,8 @@ public interface IChallengesRepository
     Task<List<ChallengeCompletado>> GetListaUsuariosCompletaron(string nombre);
     Task<List<UsuarioChallenge>> GetChallengesUsuario(ulong userId);
     Task<List<ChallengeBadge>> GetBadges(string challenge);
+    Task<List<UsuarioBadge>> GetBadgesUsuario(ulong userId);
+    Task<List<ChallengeBadgePrincipal>> GetBadgesPrincipales();
 
     /// <summary>
     /// Crea (id null) o actualiza el challenge junto con su lista completa de badges, en una sola transacción.

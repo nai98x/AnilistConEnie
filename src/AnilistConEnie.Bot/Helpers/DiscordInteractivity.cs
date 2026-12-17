@@ -15,6 +15,40 @@ namespace AnilistConEnie.Bot.Helpers;
 public static class DiscordInteractivity
 {
     /// <summary>
+    /// Espera a la vez un botón y (si <paramref name="haySelect"/>) un select de <paramref name="mensaje"/>, y
+    /// (si <paramref name="modalId"/> no es null) el envío de ese modal, todos de <paramref name="usuario"/>.
+    /// Devuelve lo primero que llegue; ambos null si se agota <paramref name="espera"/>. No responde la
+    /// interacción recibida.
+    /// </summary>
+    public static async Task<(ComponentInteractionCreatedEventArgs? Componente, ModalSubmittedEventArgs? Modal)> EsperarInteraccionAsync(
+        InteractivityExtension interactivity, DiscordMessage mensaje, DiscordUser usuario, string? modalId, bool haySelect, TimeSpan espera)
+    {
+        using CancellationTokenSource cts = new(espera);
+        bool DelUsuario(ComponentInteractionCreatedEventArgs e) => e.User.Id == usuario.Id;
+
+        Task<InteractivityResult<ComponentInteractionCreatedEventArgs>> boton = interactivity.WaitForButtonAsync(mensaje, DelUsuario, cts.Token);
+        Task<InteractivityResult<ComponentInteractionCreatedEventArgs>>? select = haySelect
+            ? interactivity.WaitForSelectAsync(mensaje, DelUsuario, cts.Token)
+            : null;
+        Task<InteractivityResult<ModalSubmittedEventArgs>>? modal = modalId is null
+            ? null
+            : interactivity.WaitForModalAsync(modalId, usuario, cts.Token);
+
+        List<Task> tareas = [boton];
+        if (select is not null) tareas.Add(select);
+        if (modal is not null) tareas.Add(modal);
+
+        await Task.WhenAny(tareas).EsperandoUsuario();
+        await cts.CancelAsync();
+        await Task.WhenAll(tareas);
+
+        if (modal is not null && !modal.Result.TimedOut) return (null, modal.Result.Result);
+        if (!boton.Result.TimedOut) return (boton.Result.Result, null);
+        if (select is not null && !select.Result.TimedOut) return (select.Result.Result, null);
+        return (null, null);
+    }
+
+    /// <summary>
     /// Muestra un mensaje de confirmación (botones "Si"/"No") como followup y devuelve la respuesta del
     /// usuario. Devuelve <c>false</c> si se agota el tiempo de espera. Requiere que la interacción ya
     /// haya sido diferida.

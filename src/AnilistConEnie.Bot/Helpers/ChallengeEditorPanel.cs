@@ -138,7 +138,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             TimeSpan restante = limite - DateTimeOffset.UtcNow;
             (ComponentInteractionCreatedEventArgs? componente, _) = restante <= TimeSpan.Zero
                 ? (null, null)
-                : await EsperarAsync(mensaje, usuario, null, haySelect: true, restante < Inactividad ? restante : Inactividad);
+                : await DiscordInteractivity.EsperarInteraccionAsync(interactivity, mensaje, usuario, null, haySelect: true, restante < Inactividad ? restante : Inactividad);
 
             if (componente is null)
             {
@@ -223,8 +223,8 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             TimeSpan restante = limite - DateTimeOffset.UtcNow;
             if (restante <= TimeSpan.Zero) break;
 
-            (ComponentInteractionCreatedEventArgs? componente, ModalSubmittedEventArgs? modal) = await EsperarAsync(
-                panel, usuario, modalAbierto?.Id, sesion.Borrador.Badges.Count > 0, restante < Inactividad ? restante : Inactividad);
+            (ComponentInteractionCreatedEventArgs? componente, ModalSubmittedEventArgs? modal) = await DiscordInteractivity.EsperarInteraccionAsync(
+                interactivity, panel, usuario, modalAbierto?.Id, sesion.Borrador.Badges.Count > 0, restante < Inactividad ? restante : Inactividad);
 
             if (modal is not null)
             {
@@ -326,33 +326,6 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         return true;
     }
 
-    private async Task<(ComponentInteractionCreatedEventArgs?, ModalSubmittedEventArgs?)> EsperarAsync(
-        DiscordMessage panel, DiscordUser usuario, string? modalId, bool haySelect, TimeSpan espera)
-    {
-        using CancellationTokenSource cts = new(espera);
-        bool DelUsuario(ComponentInteractionCreatedEventArgs e) => e.User.Id == usuario.Id;
-
-        Task<InteractivityResult<ComponentInteractionCreatedEventArgs>> boton = interactivity.WaitForButtonAsync(panel, DelUsuario, cts.Token);
-        Task<InteractivityResult<ComponentInteractionCreatedEventArgs>>? select = haySelect
-            ? interactivity.WaitForSelectAsync(panel, DelUsuario, cts.Token)
-            : null;
-        Task<InteractivityResult<ModalSubmittedEventArgs>>? modal = modalId is null
-            ? null
-            : interactivity.WaitForModalAsync(modalId, usuario, cts.Token);
-
-        List<Task> tareas = [boton];
-        if (select is not null) tareas.Add(select);
-        if (modal is not null) tareas.Add(modal);
-
-        await Task.WhenAny(tareas).EsperandoUsuario();
-        await cts.CancelAsync();
-        await Task.WhenAll(tareas);
-
-        if (modal is not null && !modal.Result.TimedOut) return (null, modal.Result.Result);
-        if (!boton.Result.TimedOut) return (boton.Result.Result, null);
-        if (select is not null && !select.Result.TimedOut) return (select.Result.Result, null);
-        return (null, null);
-    }
 
     private static async Task<(string, TipoModal, int)> AbrirModalAsync(DiscordInteraction interaccion, TipoModal tipo, Func<string, DiscordModalBuilder> modal, int indice = -1)
     {

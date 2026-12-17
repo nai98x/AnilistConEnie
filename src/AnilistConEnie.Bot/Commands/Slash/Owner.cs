@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using AnilistConEnie.Application.Actividad;
-using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
@@ -30,7 +29,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, IChallengesRepository challengesRepository, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, AsignacionBadgesPanel asignacionBadgesPanel, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -96,33 +95,9 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         await ctx.EditResponseAsync(builder);
     }
 
-    [Command("challenges_badges_unicos")]
-    [Description("Asigna su badge a todos los que completaron un challenge de un solo badge")]
-    public async Task ChallengesBadgesUnicos(SlashCommandContext ctx)
-    {
-        await ctx.DeferEphemeralAsync();
-
-        AsignacionBadgesResumen resumen = AsignacionBadgesResumen.De(await challengesRepository.AsignarBadgesUnicos());
-
-        static string Lineas(IReadOnlyList<AsignacionBadgesChallenge> lista, Func<AsignacionBadgesChallenge, string> detalle, string vacio) =>
-            lista.Count == 0 ? vacio : string.Join('\n', lista.Select(x => $"- {x.Nombre}: {detalle(x)}"));
-
-        string asignados = $"Se asignaron **{resumen.TotalAsignados}** badge(s) nuevos en {resumen.UnBadge.Count} challenge(s) de un solo badge.\n\n" +
-            Lineas(resumen.UnBadge, x => $"{x.Asignados} nuevo(s) de {x.Usuarios} usuario(s)", "(Ningún challenge completado tiene un solo badge)");
-        string varios = Lineas(resumen.VariosBadges, x => $"{x.Badges} badges, {x.Usuarios} usuario(s)", "(Ningún challenge completado tiene varios badges)");
-        string sinBadges = Lineas(resumen.SinBadges, x => $"{x.Usuarios} usuario(s)", "(Todos los challenges completados tienen badges)");
-
-        const int lineasPorPagina = 20;
-        IReadOnlyList<DiscordEmbed> Paginas(string texto, string titulo, DiscordColor color) =>
-            DiscordInteractivity.GenerarPaginasPorLineas(texto, lineasPorPagina, new DiscordEmbedBuilder().WithTitle(titulo).WithColor(color));
-
-        await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx,
-        [
-            ("asignados", "Un badge", Paginas(asignados, "Badges asignados automáticamente", DiscordColor.Green)),
-            ("varios", $"Varios badges ({resumen.VariosBadges.Count})", Paginas(varios, "Challenges con varios badges (sin asignar)", DiscordColor.Yellow)),
-            ("sin-badges", $"Sin badges ({resumen.SinBadges.Count})", Paginas(sinBadges, "Challenges completados sin badges cargados", DiscordColor.Red))
-        ]);
-    }
+    [Command("challenges_badges_asignar")]
+    [Description("Asigna, usuario por usuario, los badges de un challenge a quienes lo completaron sin badges")]
+    public Task ChallengesBadgesAsignar(SlashCommandContext ctx) => asignacionBadgesPanel.EjecutarAsync(ctx);
 
     [Command("reiniciar")]
     [Description("Reinicia el bot")]

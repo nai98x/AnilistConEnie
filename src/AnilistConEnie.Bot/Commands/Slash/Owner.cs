@@ -3,7 +3,9 @@ using System.Diagnostics;
 using System.Globalization;
 using AnilistConEnie.Application.Actividad;
 using AnilistConEnie.Application.Helpers;
+using AnilistConEnie.Application.Xp;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
+using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
@@ -19,6 +21,7 @@ using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.ContextChecks;
 using DSharpPlus.Commands.Processors.SlashCommands;
+using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
 using DSharpPlus.Exceptions;
 using Microsoft.Extensions.Hosting;
@@ -29,7 +32,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -189,7 +192,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
     {
         await ctx.DeferEphemeralAsync();
 
-        if (!DateTime.TryParseExact(fecha.Trim(), ["dd/MM/yyyy HH:mm", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaLocal))
+        if (!TryParseHoraLocal(fecha, out DateTime fechaLocal))
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Fecha `{fecha}` invalida (debe ser dd/MM/yyyy HH:mm)")));
             return;
@@ -213,6 +216,89 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder()
             .WithContent($"Fecha de entrada de {usuario.Username} registrada: {fechaLocal:dd/MM/yyyy HH:mm} ({Formatter.Timestamp(new DateTimeOffset(fechaUtc), TimestampFormat.LongDateTime)})"));
+    }
+
+    [Command("xp_multiplicador_crear")]
+    [Description("Multiplica la XP por mensaje entre dos fechas (hora de Argentina). El extra va a 'otros'")]
+    public async Task CrearMultiplicadorXp(
+        SlashCommandContext ctx,
+        [Parameter("Multiplicador")] [Description("Por cuánto se multiplica la XP por mensaje (ej: 1.5, 2, 3)")] double multiplicador,
+        [Parameter("Desde")] [Description("Inicio en hora de Argentina (dd/MM/yyyy HH:mm)")] string desde,
+        [Parameter("Hasta")] [Description("Fin en hora de Argentina (dd/MM/yyyy HH:mm)")] string hasta)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        if (!TryParseHoraLocal(desde, out DateTime desdeLocal) || !TryParseHoraLocal(hasta, out DateTime hastaLocal))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Fecha inválida: el formato es dd/MM/yyyy HH:mm.")));
+            return;
+        }
+
+        decimal valor = Math.Round((decimal)multiplicador, 2);
+        DateTime desdeUtc = RelojServidor.DesdeHoraLocal(desdeLocal);
+        DateTime hastaUtc = RelojServidor.DesdeHoraLocal(hastaLocal);
+        DateTime ahoraUtc = DateTime.UtcNow;
+
+        string? error = XpMultiplicador.Validar(valor, desdeUtc, hastaUtc, ahoraUtc);
+        if (error is not null)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(error)));
+            return;
+        }
+
+        List<MultiplicadorXp> superpuestos = (await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc))
+            .Where(x => XpMultiplicador.SeSuperpone(x, desdeUtc, hastaUtc))
+            .ToList();
+        long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc);
+
+        string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc }, ahoraUtc) +
+                      "\n\nLa XP extra por mensaje se suma a la categoría **otros**.";
+        if (superpuestos.Count > 0)
+            desc += "\n\n⚠️ Se superpone con otros multiplicadores (mientras coincidan rige el mayor):\n" +
+                    string.Join("\n", superpuestos.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Multiplicador de XP creado")
+            .WithDescription(desc)
+            .WithColor(DiscordColor.Green)));
+    }
+
+    [Command("xp_multiplicador_lista")]
+    [Description("Lista los multiplicadores de XP por mensaje vigentes y programados")]
+    public async Task ListaMultiplicadoresXp(SlashCommandContext ctx)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        DateTime ahoraUtc = DateTime.UtcNow;
+        List<MultiplicadorXp> multiplicadores = await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc);
+        MultiplicadorXp? vigente = XpMultiplicador.Vigente(multiplicadores, ahoraUtc);
+
+        string desc = multiplicadores.Count == 0
+            ? "No hay multiplicadores vigentes ni programados."
+            : $"{Formatter.Bold("Ahora rige:")} {(vigente is null ? "ninguno (x1)" : $"x{FormatearMultiplicador(vigente.Multiplicador)} (#{vigente.Id})")}\n\n" +
+              string.Join("\n", multiplicadores.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Multiplicadores de XP por mensaje")
+            .WithDescription(desc)
+            .WithColor(DiscordEmojiHelper.GetColor())));
+    }
+
+    [Command("xp_multiplicador_borrar")]
+    [Description("Borra un multiplicador de XP; si está vigente, termina en el momento")]
+    public async Task BorrarMultiplicadorXp(
+        SlashCommandContext ctx,
+        [Parameter("Multiplicador")] [Description("El multiplicador a borrar")] [SlashAutoCompleteProvider<XpMultiplicadoresAutoCompleteProvider>] long id)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        if (!await xpMultiplicadoresRepository.Borrar(id))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No existe el multiplicador #{id}.")));
+            return;
+        }
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent($"Multiplicador #{id} borrado."));
     }
 
     [Command("rol_activo_comunidad")]
@@ -403,4 +489,20 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         }
     }
 
+    private static bool TryParseHoraLocal(string valor, out DateTime local) =>
+        DateTime.TryParseExact(valor.Trim(), ["dd/MM/yyyy HH:mm", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out local);
+
+    private static string FormatearMultiplicador(decimal multiplicador) => multiplicador.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string DescribirMultiplicadorXp(MultiplicadorXp multiplicador, DateTime ahoraUtc)
+    {
+        DateTimeOffset desde = new(multiplicador.Desde, TimeSpan.Zero);
+        DateTimeOffset hasta = new(multiplicador.Hasta, TimeSpan.Zero);
+        string estado = multiplicador.Desde <= ahoraUtc
+            ? $"🟢 termina {Formatter.Timestamp(hasta, TimestampFormat.RelativeTime)}"
+            : $"⏳ empieza {Formatter.Timestamp(desde, TimestampFormat.RelativeTime)}";
+
+        return $"{Formatter.Bold($"#{multiplicador.Id} · x{FormatearMultiplicador(multiplicador.Multiplicador)}")} · " +
+               $"{Formatter.Timestamp(desde, TimestampFormat.ShortDateTime)} → {Formatter.Timestamp(hasta, TimestampFormat.ShortDateTime)} ({estado})";
+    }
 }

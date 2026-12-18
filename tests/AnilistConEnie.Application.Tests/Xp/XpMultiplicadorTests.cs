@@ -1,0 +1,110 @@
+using AnilistConEnie.Application.Xp;
+using AnilistConEnie.Domain.Entities;
+
+namespace AnilistConEnie.Application.Tests.Xp;
+
+public class XpMultiplicadorTests
+{
+    private static readonly DateTime Ahora = new(2026, 12, 10, 15, 0, 0, DateTimeKind.Utc);
+
+    private static MultiplicadorXp Multiplicador(decimal valor, DateTime desde, DateTime hasta, long id = 1) =>
+        new() { Id = id, Multiplicador = valor, Desde = desde, Hasta = hasta };
+
+    [Fact]
+    public void Vigente_NoMultipliers_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.Vigente([], Ahora));
+    }
+
+    [Fact]
+    public void Vigente_OnlyFutureOrPast_ReturnsNull()
+    {
+        List<MultiplicadorXp> lista =
+        [
+            Multiplicador(2m, Ahora.AddHours(1), Ahora.AddHours(2)),
+            Multiplicador(3m, Ahora.AddHours(-2), Ahora.AddHours(-1))
+        ];
+
+        Assert.Null(XpMultiplicador.Vigente(lista, Ahora));
+    }
+
+    [Fact]
+    public void Vigente_StartInclusiveEndExclusive_RespectsBounds()
+    {
+        MultiplicadorXp empiezaAhora = Multiplicador(2m, Ahora, Ahora.AddHours(1));
+        MultiplicadorXp terminaAhora = Multiplicador(3m, Ahora.AddHours(-1), Ahora);
+
+        Assert.Same(empiezaAhora, XpMultiplicador.Vigente([empiezaAhora, terminaAhora], Ahora));
+    }
+
+    [Fact]
+    public void Vigente_Overlapping_ReturnsHighest()
+    {
+        MultiplicadorXp mes = Multiplicador(1.5m, Ahora.AddDays(-5), Ahora.AddDays(5), 1);
+        MultiplicadorXp finde = Multiplicador(3m, Ahora.AddHours(-1), Ahora.AddHours(1), 2);
+
+        Assert.Same(finde, XpMultiplicador.Vigente([mes, finde], Ahora));
+    }
+
+    [Theory]
+    [InlineData(20, 2.0, 20)]
+    [InlineData(20, 3.0, 40)]
+    [InlineData(15, 1.5, 8)]
+    [InlineData(10, 1.25, 3)]
+    [InlineData(0, 2.0, 0)]
+    public void Extra_Multiplier_ReturnsRoundedExtraOverBase(int xpMensaje, double multiplicador, int esperado)
+    {
+        Assert.Equal(esperado, XpMultiplicador.Extra(xpMensaje, (decimal)multiplicador));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(0.5)]
+    public void Extra_MultiplierNotAboveOne_ReturnsZero(double multiplicador)
+    {
+        Assert.Equal(0, XpMultiplicador.Extra(20, (decimal)multiplicador));
+    }
+
+    [Fact]
+    public void SeSuperpone_IntersectingRanges_ReturnsTrue()
+    {
+        MultiplicadorXp existente = Multiplicador(2m, Ahora, Ahora.AddDays(5));
+
+        Assert.True(XpMultiplicador.SeSuperpone(existente, Ahora.AddDays(4), Ahora.AddDays(10)));
+    }
+
+    [Fact]
+    public void SeSuperpone_ContiguousRanges_ReturnsFalse()
+    {
+        MultiplicadorXp existente = Multiplicador(2m, Ahora, Ahora.AddDays(5));
+
+        Assert.False(XpMultiplicador.SeSuperpone(existente, Ahora.AddDays(5), Ahora.AddDays(10)));
+    }
+
+    [Fact]
+    public void Validar_ValidRange_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.Validar(2m, Ahora.AddHours(-1), Ahora.AddHours(1), Ahora));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(0.5)]
+    [InlineData(100.5)]
+    public void Validar_MultiplierOutOfRange_ReturnsError(double multiplicador)
+    {
+        Assert.NotNull(XpMultiplicador.Validar((decimal)multiplicador, Ahora, Ahora.AddHours(1), Ahora));
+    }
+
+    [Fact]
+    public void Validar_EndNotAfterStart_ReturnsError()
+    {
+        Assert.NotNull(XpMultiplicador.Validar(2m, Ahora.AddHours(2), Ahora.AddHours(2), Ahora));
+    }
+
+    [Fact]
+    public void Validar_EndAlreadyPassed_ReturnsError()
+    {
+        Assert.NotNull(XpMultiplicador.Validar(2m, Ahora.AddHours(-2), Ahora.AddHours(-1), Ahora));
+    }
+}

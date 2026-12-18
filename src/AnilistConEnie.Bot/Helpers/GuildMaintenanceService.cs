@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings)
+public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings)
 {
     private static readonly TimeSpan EsperaCargaMiembros = TimeSpan.FromSeconds(60);
 
@@ -108,11 +108,17 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
             XpAccrual accrual = XpReward.Accrue(member.PremiumSince != null, Random.Shared, xpSettings.MinPorMensaje, xpSettings.MaxPorMensaje, xpSettings.MinBooster, xpSettings.MaxBooster);
 
+            DateTime ahoraUtc = DateTime.UtcNow;
+            MultiplicadorXp? multiplicador = XpMultiplicador.Vigente(await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc), ahoraUtc);
+            int extraMultiplicador = multiplicador is null ? 0 : XpMultiplicador.Extra(accrual.TotalGranted, multiplicador.Multiplicador);
+            long totalOtorgado = accrual.TotalGranted + extraMultiplicador;
+
             DiscordRole roleBefore = rangoRoles.GetRoleByXpActual(guild, member);
-            UserXp memberXp = await xpUsuariosRepository.AddRemove(userId, new UserXpDelta { Total = accrual.TotalGranted, Booster = accrual.BoosterXp });
+            UserXp memberXp = await xpUsuariosRepository.AddRemove(userId, new UserXpDelta { Total = totalOtorgado, Booster = accrual.BoosterXp, Otros = extraMultiplicador });
             Telemetria.RegistrarXp(accrual.BaseXp, OrigenXp.Mensaje);
             Telemetria.RegistrarXp(accrual.BoosterXp, OrigenXp.Booster);
-            long xpAntes = memberXp.Total - accrual.TotalGranted;
+            Telemetria.RegistrarXp(extraMultiplicador, OrigenXp.Multiplicador);
+            long xpAntes = memberXp.Total - totalOtorgado;
             DiscordRole roleAfter = rangoRoles.GetRoleByXp(guild, memberXp.Total);
 
             (bool habilitado, ulong usuarioId) debug = xpState.GetDebugXp();
@@ -125,9 +131,10 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                     .WithAuthor(member.DisplayName, iconUrl: member.AvatarUrlPreferido())
                     .WithTitle("🐛 Debug XP · por mensaje")
                     .WithColor(subioRango ? DiscordColor.Gold : new DiscordColor("#5865F2"))
-                    .AddField("XP ganada", $"**+{accrual.TotalGranted}** XP", true)
+                    .AddField("XP ganada", $"**+{totalOtorgado}** XP", true)
                     .AddField("XP base", $"+{accrual.BaseXp}", true)
                     .AddField("XP booster", esBooster ? $"+{accrual.BoosterXp} 🚀" : "—", true)
+                    .AddField("Multiplicador", multiplicador is null ? "—" : $"x{multiplicador.Multiplicador.ToString("0.##", CultureInfo.InvariantCulture)} → +{extraMultiplicador} (otros)", true)
                     .AddField("XP total", $"{xpAntes:N0} → **{memberXp.Total:N0}**", true)
                     .AddField("Booster acumulado", $"{memberXp.Booster:N0}", true)
                     .AddField("¿Boostea?", esBooster ? "Sí 💎" : "No", true)

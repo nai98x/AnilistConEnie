@@ -22,6 +22,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IMensajesDiariosRepository, MensajesDiariosRepository>();
         services.AddSingleton<IChallengesRepository, ChallengesRepository>();
         services.AddSingleton<ITriggersRepository, TriggersRepository>();
+        services.AddSingleton<IXpMultiplicadoresRepository, XpMultiplicadoresRepository>();
         services.AddSingleton<IPremiosRepository, PremiosRepository>();
         services.AddSingleton<IAnilistBaneadosRepository, AnilistBaneadosRepository>();
         services.AddSingleton<IAnilistApprovalRepository, AnilistApprovalRepository>();

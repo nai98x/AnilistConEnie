@@ -10,7 +10,8 @@ public enum OrigenXp
     Mensaje,
     Booster,
     Reparto,
-    Admin
+    Admin,
+    Multiplicador
 }
 
 // Spans raíz de lo que dispara el bot (comandos, eventos de Discord, tareas programadas): las llamadas
@@ -67,6 +68,7 @@ public static class Telemetria
                 OrigenXp.Mensaje => "mensaje",
                 OrigenXp.Booster => "booster",
                 OrigenXp.Reparto => "reparto",
+                OrigenXp.Multiplicador => "multiplicador",
                 _ => "admin"
             }),
             new KeyValuePair<string, object?>("operation", operacion == XpOperation.Add ? "add" : "remove"));

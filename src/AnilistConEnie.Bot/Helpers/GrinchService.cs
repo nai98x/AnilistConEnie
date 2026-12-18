@@ -143,6 +143,7 @@ public class GrinchService(BotConfiguration config, GrinchSettings grinchSetting
         DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
             .WithTitle("NUEVO GRINCH")
             .WithDescription($"El grinch del día de hoy es {member.Mention}")
+            .WithFooter("Robarás y ganarás más experiencia que los demás... ¿pero a qué precio?")
             .WithColor(DiscordColor.Green);
 
         if (!string.IsNullOrWhiteSpace(grinchSettings.ImagenUrl))

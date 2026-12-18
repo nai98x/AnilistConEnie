@@ -19,6 +19,6 @@ public class GrinchEventosAutoCompleteProvider : IAutoCompleteProvider
         return eventos
             .Take(25)
             .Select(x => new DiscordAutoCompleteChoice(
-                $"#{x.Id} · x{x.Multiplicador.ToString("0.##", CultureInfo.InvariantCulture)} · {x.Desde:dd/MM/yyyy} → {x.Hasta:dd/MM/yyyy}", x.Id));
+                $"#{x.Id} · x{x.Multiplicador.ToString("0.##", CultureInfo.InvariantCulture)} · {x.Desde:dd/MM/yyyy} → {x.Hasta:dd/MM/yyyy}", x.Id.ToString(CultureInfo.InvariantCulture)));
     }
 }

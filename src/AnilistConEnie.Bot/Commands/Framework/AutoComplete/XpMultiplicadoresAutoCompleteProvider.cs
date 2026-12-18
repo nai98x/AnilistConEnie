@@ -18,7 +18,7 @@ public class XpMultiplicadoresAutoCompleteProvider : IAutoCompleteProvider
 
         return multiplicadores
             .Take(25)
-            .Select(x => new DiscordAutoCompleteChoice(Describir(x), x.Id));
+            .Select(x => new DiscordAutoCompleteChoice(Describir(x), x.Id.ToString(CultureInfo.InvariantCulture)));
     }
 
     private static string Describir(MultiplicadorXp multiplicador) =>

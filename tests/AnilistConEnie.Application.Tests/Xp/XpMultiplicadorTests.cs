@@ -46,6 +46,26 @@ public class XpMultiplicadorTests
         Assert.Same(finde, XpMultiplicador.Vigente([mes, finde], Ahora));
     }
 
+    [Fact]
+    public void Efectivo_NothingActive_ReturnsOne()
+    {
+        Assert.Equal(1m, XpMultiplicador.Efectivo(null, null));
+    }
+
+    [Fact]
+    public void Efectivo_OnlyMultiplier_ReturnsMultiplier()
+    {
+        Assert.Equal(3m, XpMultiplicador.Efectivo(Multiplicador(3m, Ahora, Ahora.AddDays(1)), null));
+    }
+
+    [Theory]
+    [InlineData(6.0)]
+    [InlineData(2.0)]
+    public void Efectivo_GrinchWithMultiplier_GrinchOverridesWithoutStacking(double grinch)
+    {
+        Assert.Equal((decimal)grinch, XpMultiplicador.Efectivo(Multiplicador(3m, Ahora, Ahora.AddDays(1)), (decimal)grinch));
+    }
+
     [Theory]
     [InlineData(20, 2.0, 20)]
     [InlineData(20, 3.0, 40)]

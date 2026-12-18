@@ -139,6 +139,22 @@ public record SubirImagenSettings
     }
 }
 
+public record GrinchSettings
+{
+    public required int TamanoPool { get; init; }
+    public required string ImagenUrl { get; init; }
+
+    public static GrinchSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Grinch");
+        return new GrinchSettings
+        {
+            TamanoPool = section.RequireInt("TamanoPool"),
+            ImagenUrl = section["ImagenUrl"] ?? string.Empty,
+        };
+    }
+}
+
 public record TraduccionSettings
 {
     public required string Url { get; init; }
@@ -274,6 +290,7 @@ public static class BehaviorSettingsExtensions
             .AddSingleton(MensajesDiariosSettings.FromConfiguration(configuration))
             .AddSingleton(ConfesionesSettings.FromConfiguration(configuration))
             .AddSingleton(SubirImagenSettings.FromConfiguration(configuration))
+            .AddSingleton(GrinchSettings.FromConfiguration(configuration))
             .AddSingleton(TraduccionSettings.FromConfiguration(configuration))
             .AddSingleton(GatewaySettings.FromConfiguration(configuration))
             .AddSingleton(VinculacionAnilistSettings.FromConfiguration(configuration));

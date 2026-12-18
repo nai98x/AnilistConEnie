@@ -33,6 +33,7 @@ public static class BotServiceExtensions
         services.AddSingleton<AnilistService>();
         services.AddSingleton<VinculacionAnilistWeb>();
         services.AddSingleton<GuildMaintenanceService>();
+        services.AddSingleton<GrinchService>();
         services.AddSingleton<FunService>();
         services.AddSingleton<RepartoXpService>();
         services.AddSingleton<ChallengeEditorPanel>();

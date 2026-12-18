@@ -57,6 +57,7 @@ public class BotConfiguration
         public required ulong KamiSama { get; init; }
         public required ulong Colaborador { get; init; }
         public required ulong Cumple { get; init; }
+        public required ulong Grinch { get; init; }
         public required ulong GeneroMasculino { get; init; }
         public required ulong GeneroFemenino { get; init; }
         public required ulong OtrosPais { get; init; }
@@ -161,6 +162,7 @@ public class BotConfiguration
                 KamiSama = RequireUlong(roles, "KamiSama"),
                 Colaborador = RequireUlong(roles, "Colaborador"),
                 Cumple = RequireUlong(roles, "Cumple"),
+                Grinch = RequireUlong(roles, "Grinch"),
                 GeneroMasculino = RequireUlong(roles, "GeneroMasculino"),
                 GeneroFemenino = RequireUlong(roles, "GeneroFemenino"),
                 OtrosPais = RequireUlong(roles, "OtrosPais"),

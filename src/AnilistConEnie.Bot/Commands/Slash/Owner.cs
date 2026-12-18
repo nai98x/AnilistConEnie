@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using AnilistConEnie.Application.Actividad;
+using AnilistConEnie.Application.Grinch;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Application.Xp;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
@@ -32,7 +33,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -301,6 +302,97 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent($"Multiplicador #{id} borrado."));
     }
 
+    [Command("grinch_crear")]
+    [Description("Crea un evento grinch: cada día entre las fechas se elige un GRINCH con su multiplicador de XP")]
+    public async Task CrearGrinch(
+        SlashCommandContext ctx,
+        [Parameter("Multiplicador")] [Description("Multiplicador de XP por mensaje del grinch; reemplaza al vigente (ej: 6)")] double multiplicador,
+        [Parameter("Desde")] [Description("Primer día del evento (dd/MM/yyyy)")] string desde,
+        [Parameter("Hasta")] [Description("Último día del evento, incluido (dd/MM/yyyy)")] string hasta)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        if (!TryParseDia(desde, out DateOnly desdeDia) || !TryParseDia(hasta, out DateOnly hastaDia))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Fecha inválida: el formato es dd/MM/yyyy.")));
+            return;
+        }
+
+        decimal valor = Math.Round((decimal)multiplicador, 2);
+        DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
+
+        string? error = GrinchPolicy.Validar(valor, desdeDia, hastaDia, hoy);
+        if (error is not null)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(error)));
+            return;
+        }
+
+        GrinchEvento? superpuesto = (await grinchRepository.ObtenerEventosNoTerminados(hoy))
+            .FirstOrDefault(x => GrinchPolicy.SeSuperpone(x, desdeDia, hastaDia));
+        if (superpuesto is not null)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(
+                $"Se superpone con el evento grinch {DescribirGrinchEvento(superpuesto)}: solo puede haber un grinch por día.")));
+            return;
+        }
+
+        long id = await grinchRepository.CrearEvento(valor, desdeDia, hastaDia);
+        GrinchEvento evento = new() { Id = id, Multiplicador = valor, Desde = desdeDia, Hasta = hastaDia };
+
+        string desc = $"{DescribirGrinchEvento(evento)}\n\n" +
+                      "Cada día a las 00:00 (hora de Argentina) se elige un GRINCH entre los que más escribieron el día anterior, " +
+                      "sin repetir dentro del evento. Durante su día su multiplicador reemplaza al vigente y el extra va a **otros**.";
+        if (desdeDia == hoy)
+            desc += "\n\nEmpieza hoy: el grinch de hoy se elige en el próximo minuto.";
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Evento grinch creado")
+            .WithDescription(desc)
+            .WithColor(DiscordColor.Green)));
+    }
+
+    [Command("grinch_lista")]
+    [Description("Lista los eventos grinch en curso y programados, con los grinches ya elegidos")]
+    public async Task ListaGrinch(SlashCommandContext ctx)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        List<GrinchEvento> eventos = await grinchRepository.ObtenerEventosNoTerminados(DateOnly.FromDateTime(RelojServidor.Hoy));
+        List<string> bloques = [];
+        foreach (GrinchEvento evento in eventos)
+        {
+            List<GrinchDiario> grinches = await grinchRepository.ObtenerDelEvento(evento.Id);
+            string elegidos = grinches.Count == 0
+                ? "Sin grinches elegidos todavía."
+                : string.Join("\n", grinches.Select(g => $"- {g.Fecha:dd/MM/yyyy}: <@{g.UserId}>"));
+            bloques.Add($"{DescribirGrinchEvento(evento)}\n{elegidos}");
+        }
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Eventos grinch")
+            .WithDescription(bloques.Count == 0 ? "No hay eventos grinch en curso ni programados." : string.Join("\n\n", bloques))
+            .WithColor(DiscordColor.Green)));
+    }
+
+    [Command("grinch_borrar")]
+    [Description("Borra un evento grinch; si tiene un grinch activo, le devuelve el nickname y le saca el rol")]
+    public async Task BorrarGrinch(
+        SlashCommandContext ctx,
+        [Parameter("Evento")] [Description("El evento grinch a borrar")] [SlashAutoCompleteProvider<GrinchEventosAutoCompleteProvider>] long id)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        await grinchService.FinalizarEvento(ctx.Guild!, id);
+        if (!await grinchRepository.BorrarEvento(id))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No existe el evento grinch #{id}.")));
+            return;
+        }
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent($"Evento grinch #{id} borrado."));
+    }
+
     [Command("rol_activo_comunidad")]
     [Description("Muestra si un usuario tiene el rol activo en la comunidad y cómo va con cada condición")]
     public async Task RolActivoComunidadUsuario(
@@ -491,6 +583,13 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
 
     private static bool TryParseHoraLocal(string valor, out DateTime local) =>
         DateTime.TryParseExact(valor.Trim(), ["dd/MM/yyyy HH:mm", "dd/MM/yyyy HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out local);
+
+    private static bool TryParseDia(string valor, out DateOnly dia) =>
+        DateOnly.TryParseExact(valor.Trim(), "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out dia);
+
+    private static string DescribirGrinchEvento(GrinchEvento evento) =>
+        $"{Formatter.Bold($"#{evento.Id} · x{FormatearMultiplicador(evento.Multiplicador)}")} · " +
+        $"{evento.Desde.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} → {evento.Hasta.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}";
 
     private static string FormatearMultiplicador(decimal multiplicador) => multiplicador.ToString("0.##", CultureInfo.InvariantCulture);
 

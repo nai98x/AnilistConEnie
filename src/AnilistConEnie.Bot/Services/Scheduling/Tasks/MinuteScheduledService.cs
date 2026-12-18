@@ -16,6 +16,7 @@ public class MinuteScheduledService(
     BotConfiguration config,
     DiscordBotService discordBotService,
     GuildMaintenanceService guildMaintenanceService,
+    GrinchService grinchService,
     SondaAnilist sondaAnilist)
     : CronBackgroundService(scopeFactory, discordBotService, logger)
 {
@@ -31,6 +32,7 @@ public class MinuteScheduledService(
 
         await guildMaintenanceService.ManageInvitesRole(guild);
         await guildMaintenanceService.ManagePermanentUsernames(guild);
+        await grinchService.ManageGrinch(guild);
         await guildMaintenanceService.ManageRolActivoEnComunidad(guild);
     }
 }

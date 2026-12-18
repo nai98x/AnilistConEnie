@@ -16,6 +16,10 @@ public static class XpMultiplicador
             .Where(m => m.Desde <= ahoraUtc && ahoraUtc < m.Hasta)
             .MaxBy(m => m.Multiplicador);
 
+    /// <summary>El del grinch reemplaza al vigente durante su día: no se multiplican entre sí.</summary>
+    public static decimal Efectivo(MultiplicadorXp? vigente, decimal? grinch) =>
+        grinch ?? vigente?.Multiplicador ?? 1m;
+
     public static int Extra(int xpMensaje, decimal multiplicador) =>
         multiplicador <= 1 ? 0 : (int)Math.Round(xpMensaje * (multiplicador - 1), MidpointRounding.AwayFromZero);
 

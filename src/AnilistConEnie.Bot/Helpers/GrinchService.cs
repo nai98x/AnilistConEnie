@@ -138,19 +138,24 @@ public class GrinchService(BotConfiguration config, GrinchSettings grinchSetting
         }
     }
 
+    public DiscordEmbedBuilder Anuncio(DiscordMember member)
+    {
+        DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
+            .WithTitle("NUEVO GRINCH")
+            .WithDescription($"El grinch del día de hoy es {member.Mention}")
+            .WithColor(DiscordColor.Green);
+
+        if (!string.IsNullOrWhiteSpace(grinchSettings.ImagenUrl))
+            embed.WithImageUrl(grinchSettings.ImagenUrl);
+
+        return embed;
+    }
+
     private async Task Anunciar(DiscordGuild guild, DiscordMember member)
     {
         try
         {
-            DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
-                .WithTitle("NUEVO GRINCH")
-                .WithDescription($"El grinch del día de hoy es {member.Mention}")
-                .WithColor(DiscordColor.Green);
-
-            if (!string.IsNullOrWhiteSpace(grinchSettings.ImagenUrl))
-                embed.WithImageUrl(grinchSettings.ImagenUrl);
-
-            await guild.Channels[config.Channels.General].SendMessageAsync(embed);
+            await guild.Channels[config.Channels.General].SendMessageAsync(Anuncio(member));
         }
         catch (Exception ex) { await logService.LogException(guild, ex, $"Anuncio del grinch {member.Id}"); }
     }

@@ -40,6 +40,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
     public async Task TestCommand(SlashCommandContext ctx)
     {
         await ctx.DeferEphemeralAsync();
+        await discordBotService.Playroom.SendMessageAsync(grinchService.Anuncio(ctx.Member!));
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test"));
     }
 

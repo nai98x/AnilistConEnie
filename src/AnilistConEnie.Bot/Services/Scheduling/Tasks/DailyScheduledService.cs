@@ -42,6 +42,7 @@ public class DailyScheduledService(
         await Paso(guild, "nuevos usuarios", () => guildMaintenanceService.ManageNewUsuarios(guild));
         await Paso(guild, "challenges vencidos", () => guildMaintenanceService.ManageChallenges(guild));
         await Paso(guild, "usuarios activos", () => guildMaintenanceService.ManageUsuariosActivos(guild));
+        await Paso(guild, "colores por rango", () => guildMaintenanceService.ManageColoresRango(guild));
         await Paso(guild, "historial de XP", () => guildMaintenanceService.ManageXpUserHistory(guild));
         await Paso(guild, "purga de mensajes diarios", () => mensajesDiariosRepository.Purgar(
             RetencionMensajes.FechaMinima(DateOnly.FromDateTime(RelojServidor.Hoy), mensajesDiariosSettings.DiasRetencion)));

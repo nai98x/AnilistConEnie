@@ -417,6 +417,31 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
         }
     }
 
+    public async Task ManageColoresRango(DiscordGuild guild)
+    {
+        // En debug la XP no se acumula: comparar contra esa base le quitaría colores merecidos.
+        if (discordBotService.Debug) return;
+
+        Dictionary<ulong, RangoEnum> rangoPorColor = config.Roles.ColoresRango.ToDictionary(c => c.RoleId, c => Enum.Parse<RangoEnum>(c.Rango));
+        Dictionary<ulong, UserXp> xpPorUsuario = await xpUsuariosRepository.ObtenerXpPorUsuario();
+
+        foreach (DiscordMember member in guild.Members.Values.Where(x => !x.IsBot).ToList())
+        {
+            long xp = xpPorUsuario.TryGetValue(member.Id, out UserXp? memberXp) ? memberXp.Total : 0;
+            HashSet<ulong> noMerecidos = [.. ColoresRango.NoMerecidos(member.Roles.Select(x => x.Id), rangoPorColor, xp)];
+
+            foreach (DiscordRole color in member.Roles.Where(x => noMerecidos.Contains(x.Id)).ToList())
+            {
+                try
+                {
+                    await member.RevokeRoleAsync(color, "Color no desbloqueado por su rango de XP");
+                    logger.LogInformation("Color {Color} quitado a {UserId} (XP {Xp})", color.Name, member.Id, xp);
+                }
+                catch (Exception ex) { await logService.LogException(guild, ex, $"ManageColoresRango ({member.Id})"); }
+            }
+        }
+    }
+
     public async Task ManageChallenges(DiscordGuild guild)
     {
         List<Challenge> challenges = await challengesRepository.GetLista();

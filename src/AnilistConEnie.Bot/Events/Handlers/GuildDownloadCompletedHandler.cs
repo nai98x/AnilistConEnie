@@ -100,6 +100,7 @@ public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, 
         await Paso("Rol activo en comunidad", () => guildMaintenanceService.ManageRolActivoEnComunidad(guild));
         await Paso("Cuentas sin vincular", () => guildMaintenanceService.ManageUnlinkedAccounts(client));
         await Paso("Fundadores", () => guildMaintenanceService.ManageFundadores(guild));
+        await Paso("Colores por rango", () => guildMaintenanceService.ManageColoresRango(guild));
 
         discordBotService.SetInicializado();
         sw.Stop();

@@ -65,6 +65,7 @@ public record XpSettings
     public required int MinBooster { get; init; }
     public required int MaxBooster { get; init; }
     public required int CooldownSegundos { get; init; }
+    public required int MinimoPalabras { get; init; }
 
     public static XpSettings FromConfiguration(IConfiguration configuration)
     {
@@ -76,6 +77,7 @@ public record XpSettings
             MinBooster = section.RequireInt("MinBooster"),
             MaxBooster = section.RequireInt("MaxBooster"),
             CooldownSegundos = section.RequireInt("CooldownSegundos"),
+            MinimoPalabras = section.RequireInt("MinimoPalabras"),
         };
     }
 }

@@ -23,6 +23,7 @@ public class MessageCreatedHandler(
     HackedAccountState hackedAccountState,
     TriggersState triggersState,
     BotConfiguration config,
+    XpSettings xpSettings,
     DiscordLogService logService,
     GuildMaintenanceService guildMaintenanceService,
     IIntercambiosRepostRepository intercambiosRepostRepository,
@@ -62,7 +63,7 @@ public class MessageCreatedHandler(
 
         Telemetria.RegistrarMensaje(args.Author.IsBot, cuentaComoActividad, canal.Name);
 
-        if (cuentaComoActividad)
+        if (cuentaComoActividad && ContenidoMensaje.AlcanzaMinimoPalabras(args.Message.Content, xpSettings.MinimoPalabras))
             await guildMaintenanceService.GrantXpPorMensaje(args.Guild, args.Author.Id);
         #endregion
 

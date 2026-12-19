@@ -1,4 +1,5 @@
 using AnilistConEnie.Bot.Configuration;
+using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
@@ -44,7 +45,7 @@ public class MessageReactionAddedHandler(
                     .WithTitle("Confesión revelada")
                     .WithColor(DiscordColor.Green)
                     .WithDescription($"**{reactorName}** te sacó la ficha **{confessionUser.DisplayName}** {emote}")
-                    .WithAuthor(name: confessionUser.DisplayName, iconUrl: confessionUser.AvatarUrl)
+                    .WithAuthor(name: confessionUser.DisplayName, iconUrl: confessionUser.AvatarUrlPreferido())
                 );
             }
         }

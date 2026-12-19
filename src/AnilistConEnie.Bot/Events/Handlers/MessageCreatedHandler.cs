@@ -1,6 +1,7 @@
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Application.Triggers;
 using AnilistConEnie.Bot.Configuration;
+using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
 using AnilistConEnie.Bot.Services;
@@ -139,7 +140,7 @@ public class MessageCreatedHandler(
             DiscordMessageBuilder messageBuilder = new DiscordMessageBuilder().WithContent($"{args.Message.JumpLink}");
             DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
                 .WithDescription(args.Message.Content)
-                .WithAuthor(autor?.DisplayName, iconUrl: autor?.GuildAvatarUrl ?? autor?.AvatarUrl)
+                .WithAuthor(autor?.DisplayName, iconUrl: autor?.AvatarUrlPreferido())
                 .WithColor(DiscordColor.Green);
 
             if (images.Count > 0)

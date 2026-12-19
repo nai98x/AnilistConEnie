@@ -115,7 +115,7 @@ public class Fun(
         DiscordMember elegido = candidatos[Random.Shared.Next(candidatos.Count)];
         DiscordMember ctxMiembro = await ctx.Guild!.GetMemberAsync(usuario.Id);
 
-        byte[] imagen = await GenerarImagenShipAsync(usuario.GetAvatarUrl(MediaFormat.Png, 512), elegido.GetAvatarUrl(MediaFormat.Png, 512));
+        byte[] imagen = await GenerarImagenShipAsync(usuario.AvatarUrlPreferido(ctx.Guild, MediaFormat.Png, 512), elegido.AvatarUrlPreferido(MediaFormat.Png, 512));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
         {
@@ -147,7 +147,7 @@ public class Fun(
         DiscordMember elegido1 = candidatos[indice1];
         DiscordMember elegido2 = candidatos[indice2];
 
-        byte[] imagen = await GenerarImagenShipAsync(elegido1.GetAvatarUrl(MediaFormat.Png, 512), elegido2.GetAvatarUrl(MediaFormat.Png, 512));
+        byte[] imagen = await GenerarImagenShipAsync(elegido1.AvatarUrlPreferido(MediaFormat.Png, 512), elegido2.AvatarUrlPreferido(MediaFormat.Png, 512));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
         {
@@ -199,7 +199,7 @@ public class Fun(
             }
         }
 
-        byte[] imagen = await GenerarImagenShipAsync(usuario.GetAvatarUrl(MediaFormat.Png, 512), match.GetAvatarUrl(MediaFormat.Png, 512));
+        byte[] imagen = await GenerarImagenShipAsync(usuario.AvatarUrlPreferido(ctx.Guild, MediaFormat.Png, 512), match.AvatarUrlPreferido(MediaFormat.Png, 512));
 
         string enamorado = ctx.Guild.Members.TryGetValue(usuario.Id, out DiscordMember? enamoradoMember) ? enamoradoMember.DisplayName : usuario.Username;
 
@@ -657,7 +657,7 @@ public class Fun(
             .WithTitle($"El Florida Man de {nombre}")
             .WithDescription($"### {titular}\n\n{Formatter.MaskedUrl("Leer la noticia", new Uri(elegido.Url))}")
             .WithFooter($"{fecha.ToString("d 'de' MMMM 'de' yyyy", new CultureInfo("es-ES"))} · {elegido.Source}")
-            .WithThumbnail(miembro?.AvatarUrlPreferido() ?? usuario.GetAvatarUrl(MediaFormat.Png, 512));
+            .WithThumbnail(usuario.AvatarUrlPreferido(ctx.Guild));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(embed));
     }

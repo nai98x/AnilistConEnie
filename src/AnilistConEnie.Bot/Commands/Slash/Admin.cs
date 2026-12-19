@@ -450,7 +450,7 @@ public class Admin(
             .WithTitle("Experiencia transferida")
             .WithColor(DiscordColor.Green)
             .WithDescription($"{desc}\n\n### {destino.Mention} queda con {resultado.Total} xp.")
-            .WithThumbnail(destino.AvatarUrl)));
+            .WithThumbnail(destino.AvatarUrlPreferido(ctx.Guild))));
     }
 
     [Command("repartir_intercambio")]

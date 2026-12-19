@@ -550,7 +550,7 @@ public class Xp(
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithTitle("Beneficios desbloqueados")
             .WithDescription(string.IsNullOrEmpty(desc) ? "Sin beneficios desbloqueados" : desc)
-            .WithAuthor(member.DisplayName, iconUrl: member.AvatarUrl)
+            .WithAuthor(member.DisplayName, iconUrl: member.AvatarUrlPreferido())
             .WithColor(DiscordColor.Blurple)));
     }
 }

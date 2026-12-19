@@ -1,6 +1,7 @@
 using System.Globalization;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Configuration;
+using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Domain.Entities;
 using DSharpPlus;
 using DSharpPlus.Commands;
@@ -42,7 +43,7 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
                 Title = "Un miembro entró al servidor",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
                 {
-                    IconUrl = member.AvatarUrl,
+                    IconUrl = member.AvatarUrlPreferido(),
                     Name = member.DisplayName
                 },
                 Description =
@@ -75,7 +76,7 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
                     : "Un miembro vinculó su cuenta de AniList",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
                 {
-                    IconUrl = member.AvatarUrl,
+                    IconUrl = member.AvatarUrlPreferido(),
                     Name = member.DisplayName
                 },
                 Description =
@@ -109,7 +110,7 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
                 Title = "Un miembro se ha ido del servidor",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
                 {
-                    IconUrl = member.AvatarUrl,
+                    IconUrl = member.AvatarUrlPreferido(),
                     Name = member.DisplayName
                 },
                 Description =
@@ -197,7 +198,7 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
                 Title = "Comando ejecutado",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
                 {
-                    IconUrl = ctx.User.AvatarUrl,
+                    IconUrl = ctx.User.AvatarUrlPreferido(ctx.Guild),
                     Name = ctx.User.Username
                 },
                 Description =

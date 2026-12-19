@@ -244,7 +244,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                                 .WithDescription($"Todos mandenle saluditos a {userBday.Mention}")
                                 .WithImageUrl("https://media.discordapp.net/attachments/867856756901937202/1055623590235607070/3434c4b692a5176c13079980e94dd6df.gif")
                                 .WithColor(DiscordColor.Blurple)
-                                .WithThumbnail(userBday.AvatarUrl)
+                                .WithThumbnail(userBday.AvatarUrlPreferido())
                         );
                     }
                 }
@@ -296,7 +296,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                         .WithTitle("¡Aniversario en el servidor!")
                         .WithDescription($"{member.Mention} cumple **{yearsInServer} año(s)** en el servidor hoy.\n\nEntró el {Formatter.Timestamp(joinedAt, TimestampFormat.LongDateTime)}")
                         .WithColor(DiscordColor.Gold)
-                        .WithThumbnail(member.AvatarUrl)
+                        .WithThumbnail(member.AvatarUrlPreferido())
                         .WithImageUrl("https://i.pinimg.com/originals/58/ee/7c/58ee7cf98c50002d1af055a407ae4d62.gif"));
                 }
                 catch (Exception ex)

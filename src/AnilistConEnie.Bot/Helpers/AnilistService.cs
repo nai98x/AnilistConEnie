@@ -41,7 +41,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
             {
                 Url = anilistUser.SiteUrl,
                 Name = anilistUser.Name,
-                IconUrl = user.AvatarUrl
+                IconUrl = member.AvatarUrlPreferido()
             }
         };
 

@@ -1,6 +1,7 @@
 using AnilistConEnie.Application.Grinch;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Configuration;
+using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Entities;
@@ -142,7 +143,8 @@ public class GrinchService(BotConfiguration config, GrinchSettings grinchSetting
     {
         DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
             .WithTitle("NUEVO GRINCH")
-            .WithDescription($"El grinch del día de hoy es {member.Mention}")
+            .WithDescription($"El grinch del día de hoy es **{member.GlobalName ?? member.Username}** ({member.Mention})")
+            .WithThumbnail(member.AvatarUrlPreferido())
             .WithFooter("Robarás y ganarás más experiencia que los demás... ¿pero a qué precio?")
             .WithColor(DiscordColor.Green);
 

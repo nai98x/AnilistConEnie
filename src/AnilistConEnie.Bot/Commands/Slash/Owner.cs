@@ -157,7 +157,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         await ctx.DeleteResponseAsync();
     }
     
-    [Command("setpermanentusername")]
+    [Command("permanent_username_set")]
     [Description("Set permanent username")]
     public async Task SetPermanentUsername(
         SlashCommandContext ctx, 
@@ -165,23 +165,34 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         [Parameter("Username")] [Description("El nickname")] string username)
     {
         await ctx.DeferEphemeralAsync();
-        permanentUsernameState.SetPermanentUsername(member.Id, username);
+        permanentUsernameState.SetPermanentUsername(member.Id, username, member.Nickname);
 
         await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
             .WithContent($"El usuario {member.Username} ahora tiene el nickname permanente '{username}'")
             .AsEphemeral());
     }
 
-    [Command("removepermanentusername")]
+    [Command("permanent_username_remove")]
     [Description("Remove permanent username")]
     public async Task RemovePermanentUsername(
         SlashCommandContext ctx,
         [Parameter("Usuario")] [Description("El usuario del que quieres que tenga el nickname permanente")] DiscordMember member)
     {
         await ctx.DeferEphemeralAsync();
-        permanentUsernameState.RemovePermanentUsername(member.Id);
+        if (!permanentUsernameState.TryRemovePermanentUsername(member.Id, out PermanentUsername? permanentUsername))
+        {
+            await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
+                .WithContent($"El usuario {member.Username} no tiene un nickname permanente")
+                .AsEphemeral());
+            return;
+        }
+
+        if (member.Nickname != permanentUsername.NicknameAnterior)
+            await member.ModifyAsync(x => x.Nickname = permanentUsername.NicknameAnterior ?? string.Empty);
+
+        string restaurado = permanentUsername.NicknameAnterior is null ? "se le quitó el nickname" : $"se le restableció '{permanentUsername.NicknameAnterior}'";
         await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
-            .WithContent($"El usuario {member.Username} ya no tiene el nickname permanente")
+            .WithContent($"El usuario {member.Username} ya no tiene el nickname permanente: {restaurado}")
             .AsEphemeral());
     }
     

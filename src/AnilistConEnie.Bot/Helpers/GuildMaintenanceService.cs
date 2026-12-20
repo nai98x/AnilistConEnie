@@ -79,17 +79,17 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
     public async Task ManagePermanentUsernames(DiscordGuild guild)
     {
-        IReadOnlyDictionary<ulong, string> usernames = permanentUsernameState.GetPermanentUsernames();
-        foreach (KeyValuePair<ulong, string> username in usernames)
+        IReadOnlyDictionary<ulong, PermanentUsername> usernames = permanentUsernameState.GetPermanentUsernames();
+        foreach (KeyValuePair<ulong, PermanentUsername> username in usernames)
         {
             try
             {
                 if (!guild.Members.TryGetValue(username.Key, out DiscordMember? member))
                     continue;
 
-                if (member.DisplayName != username.Value)
+                if (member.DisplayName != username.Value.Username)
                 {
-                    await member.ModifyAsync(x => x.Nickname = username.Value);
+                    await member.ModifyAsync(x => x.Nickname = username.Value.Username);
                 }
             }
             catch (Exception ex) { await logService.LogException(guild, ex, "ManagePermanentUsernames"); }

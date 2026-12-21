@@ -45,7 +45,7 @@ public static class BadgesUsuario
     /// <summary>
     /// Imagen del badge (125 px de ancho) en markdown de AniList.
     /// </summary>
-    public static string CodigoAnilist(UsuarioBadge badge) => $"img125({badge.Url})";
+    public static string CodigoAnilist(string url) => $"img125({url})";
 
     /// <summary>
     /// Texto para pegar en AniList, centrado (<c>~~~</c>): cada categoría como título
@@ -76,7 +76,7 @@ public static class BadgesUsuario
         foreach (GrupoBadges grupo in grupos)
         {
             string titulo = $"# <a>__{grupo.Categoria}__</a>\n";
-            List<string> codigos = [.. grupo.Badges.Select(CodigoAnilist)];
+            List<string> codigos = [.. grupo.Badges.Select(b => CodigoAnilist(b.Url))];
             string bloque = titulo + Spoiler(codigos);
             string separador = actual.Length > 0 ? "\n\n" : string.Empty;
 

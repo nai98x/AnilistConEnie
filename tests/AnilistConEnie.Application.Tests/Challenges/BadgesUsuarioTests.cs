@@ -65,10 +65,10 @@ public class BadgesUsuarioTests
     }
 
     [Fact]
-    public void CodigoAnilist_Badge_ReturnsImageMarkup()
+    public void CodigoAnilist_Url_ReturnsImageMarkup()
     {
         Assert.Equal("img125(https://i.imgur.com/a.png)",
-            BadgesUsuario.CodigoAnilist(B("c", 10, 7, url: "https://i.imgur.com/a.png")));
+            BadgesUsuario.CodigoAnilist("https://i.imgur.com/a.png"));
     }
 
     [Fact]

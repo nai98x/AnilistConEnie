@@ -370,7 +370,8 @@ public class Challenges(
             });
 
         foreach (ChallengeBadge badge in badges)
-            builder.AddEmbed(new DiscordEmbedBuilder { Color = DiscordColor.Blurple, ImageUrl = badge.Url });
+            builder.AddEmbed(new DiscordEmbedBuilder { Color = DiscordColor.Blurple, ImageUrl = badge.Url }
+                .WithFooter(BadgesUsuario.CodigoAnilist(badge.Url)));
 
         await ctx.FollowupAsync(builder);
 

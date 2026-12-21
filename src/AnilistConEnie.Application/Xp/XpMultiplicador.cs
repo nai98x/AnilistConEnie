@@ -1,15 +1,22 @@
 using AnilistConEnie.Domain.Entities;
+using AnilistConEnie.Domain.Enum;
 
 namespace AnilistConEnie.Application.Xp;
 
 /// <summary>
 /// Multiplicador temporal de la XP por mensaje. La XP normal del mensaje no cambia: lo que el
 /// multiplicador agrega encima se acredita aparte, en la categoría "otros". Si hay varios vigentes a la
-/// vez rige el mayor; no se acumulan.
+/// vez rige el mayor; no se acumulan. Solo alcanza a quienes llegaron a <see cref="RangoMinimo"/>
+/// y tienen la antigüedad mínima en el servidor, también el del grinch.
 /// </summary>
 public static class XpMultiplicador
 {
     public const decimal Maximo = 100m;
+
+    public const RangoEnum RangoMinimo = RangoEnum.Tama;
+
+    public static bool Corresponde(RangoEnum rango, DateTimeOffset fechaEntrada, DateTimeOffset ahora, int antiguedadMinimaMeses) =>
+        rango >= RangoMinimo && fechaEntrada <= ahora.AddMonths(-antiguedadMinimaMeses);
 
     public static MultiplicadorXp? Vigente(IEnumerable<MultiplicadorXp> multiplicadores, DateTime ahoraUtc) =>
         multiplicadores

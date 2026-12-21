@@ -1,14 +1,16 @@
 using AnilistConEnie.Application.Grinch;
 using AnilistConEnie.Application.Helpers;
+using AnilistConEnie.Application.Xp;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
+using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Entities;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-public class GrinchService(BotConfiguration config, GrinchSettings grinchSettings, DiscordLogService logService, IGrinchRepository grinchRepository, IMensajesDiariosRepository mensajesDiariosRepository)
+public class GrinchService(BotConfiguration config, GrinchSettings grinchSettings, XpSettings xpSettings, RangoRoles rangoRoles, FechaEntradaState fechaEntradaState, DiscordLogService logService, IGrinchRepository grinchRepository, IMensajesDiariosRepository mensajesDiariosRepository)
 {
     private DateOnly? _diaSinCandidatos;
 
@@ -74,7 +76,7 @@ public class GrinchService(BotConfiguration config, GrinchSettings grinchSetting
         if (elegido is null)
         {
             _diaSinCandidatos = hoy;
-            await logService.GrabarLogGeneralWarning(guild, $"No hay candidatos para el grinch del {hoy:dd/MM/yyyy}: ayer no escribió nadie que no haya sido grinch en el evento #{evento.Id}.");
+            await logService.GrabarLogGeneralWarning(guild, $"No hay candidatos para el grinch del {hoy:dd/MM/yyyy}: ayer no escribió nadie de rango {XpMultiplicador.RangoMinimo} o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor que no haya sido grinch en el evento #{evento.Id}.");
             return null;
         }
 
@@ -93,8 +95,10 @@ public class GrinchService(BotConfiguration config, GrinchSettings grinchSetting
     }
 
     // El bot no puede cambiarle el nickname ni los roles a quien está a su altura o por encima (ni al dueño).
-    private static bool PuedeSerGrinch(DiscordGuild guild, DiscordMember member) =>
-        !member.IsBot && member.Hierarchy < guild.CurrentMember.Hierarchy;
+    private bool PuedeSerGrinch(DiscordGuild guild, DiscordMember member) =>
+        !member.IsBot && member.Hierarchy < guild.CurrentMember.Hierarchy &&
+        XpMultiplicador.Corresponde(rangoRoles.RangoForRole(rangoRoles.GetRoleByXpActual(guild, member).Id),
+            fechaEntradaState.GetFechaEntrada(member.Id, member.JoinedAt), DateTimeOffset.UtcNow, xpSettings.MultiplicadorAntiguedadMinimaMeses);
 
     private async Task Aplicar(DiscordGuild guild, DiscordMember member)
     {

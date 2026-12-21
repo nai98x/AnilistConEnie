@@ -1,5 +1,6 @@
 using AnilistConEnie.Application.Xp;
 using AnilistConEnie.Domain.Entities;
+using AnilistConEnie.Domain.Enum;
 
 namespace AnilistConEnie.Application.Tests.Xp;
 
@@ -9,6 +10,27 @@ public class XpMultiplicadorTests
 
     private static MultiplicadorXp Multiplicador(decimal valor, DateTime desde, DateTime hasta, long id = 1) =>
         new() { Id = id, Multiplicador = valor, Desde = desde, Hasta = hasta };
+
+    [Theory]
+    [InlineData(RangoEnum.Miembro, false)]
+    [InlineData(RangoEnum.Tama, true)]
+    [InlineData(RangoEnum.Teiou, true)]
+    public void Corresponde_EnoughSeniority_DependsOnRank(RangoEnum rango, bool esperado)
+    {
+        Assert.Equal(esperado, XpMultiplicador.Corresponde(rango, Ahora.AddYears(-1), Ahora, 1));
+    }
+
+    [Fact]
+    public void Corresponde_ExactlyMinimumSeniority_ReturnsTrue()
+    {
+        Assert.True(XpMultiplicador.Corresponde(RangoEnum.Tama, Ahora.AddMonths(-1), Ahora, 1));
+    }
+
+    [Fact]
+    public void Corresponde_JustUnderMinimumSeniority_ReturnsFalse()
+    {
+        Assert.False(XpMultiplicador.Corresponde(RangoEnum.Teiou, Ahora.AddMonths(-1).AddSeconds(1), Ahora, 1));
+    }
 
     [Fact]
     public void Vigente_NoMultipliers_ReturnsNull()

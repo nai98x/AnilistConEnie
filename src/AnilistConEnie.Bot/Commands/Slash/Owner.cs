@@ -33,7 +33,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -270,7 +270,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc);
 
         string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc }, ahoraUtc) +
-                      "\n\nLa XP extra por mensaje se suma a la categoría **otros**.";
+                      $"\n\nSolo alcanza a quienes tengan rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor. La XP extra por mensaje se suma a la categoría **otros**.";
         if (superpuestos.Count > 0)
             desc += "\n\n⚠️ Se superpone con otros multiplicadores (mientras coincidan rige el mayor):\n" +
                     string.Join("\n", superpuestos.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
@@ -358,7 +358,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         GrinchEvento evento = new() { Id = id, Multiplicador = valor, Desde = desdeDia, Hasta = hastaDia };
 
         string desc = $"{DescribirGrinchEvento(evento)}\n\n" +
-                      "Cada día a las 00:00 (hora de Argentina) se elige un GRINCH entre los que más escribieron el día anterior, " +
+                      $"Cada día a las 00:00 (hora de Argentina) se elige un GRINCH entre los de rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor que más escribieron el día anterior, " +
                       "sin repetir dentro del evento. Durante su día su multiplicador reemplaza al vigente y el extra va a **otros**.";
         if (desdeDia == hoy)
             desc += "\n\nEmpieza hoy: el grinch de hoy se elige en el próximo minuto.";

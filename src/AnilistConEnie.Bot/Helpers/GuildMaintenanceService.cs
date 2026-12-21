@@ -108,15 +108,17 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
             XpAccrual accrual = XpReward.Accrue(member.PremiumSince != null, Random.Shared, xpSettings.MinPorMensaje, xpSettings.MaxPorMensaje, xpSettings.MinBooster, xpSettings.MaxBooster);
 
-            GrinchDiario? grinch = await grinchRepository.Obtener(DateOnly.FromDateTime(RelojServidor.Hoy));
+            DiscordRole roleBefore = rangoRoles.GetRoleByXpActual(guild, member);
+            bool alcanzaMultiplicador = XpMultiplicador.Corresponde(rangoRoles.RangoForRole(roleBefore.Id),
+                fechaEntradaState.GetFechaEntrada(member.Id, member.JoinedAt), DateTimeOffset.UtcNow, xpSettings.MultiplicadorAntiguedadMinimaMeses);
+            GrinchDiario? grinch = alcanzaMultiplicador ? await grinchRepository.Obtener(DateOnly.FromDateTime(RelojServidor.Hoy)) : null;
             decimal? multiplicadorGrinch = grinch is { Finalizado: false } && grinch.UserId == (long)userId ? grinch.Multiplicador : null;
             DateTime ahoraUtc = DateTime.UtcNow;
-            MultiplicadorXp? vigente = multiplicadorGrinch is null ? XpMultiplicador.Vigente(await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc), ahoraUtc) : null;
+            MultiplicadorXp? vigente = alcanzaMultiplicador && multiplicadorGrinch is null ? XpMultiplicador.Vigente(await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc), ahoraUtc) : null;
             decimal multiplicador = XpMultiplicador.Efectivo(vigente, multiplicadorGrinch);
             int extraMultiplicador = XpMultiplicador.Extra(accrual.TotalGranted, multiplicador);
             long totalOtorgado = accrual.TotalGranted + extraMultiplicador;
 
-            DiscordRole roleBefore = rangoRoles.GetRoleByXpActual(guild, member);
             UserXp memberXp = await xpUsuariosRepository.AddRemove(userId, new UserXpDelta { Total = totalOtorgado, Booster = accrual.BoosterXp, Otros = extraMultiplicador });
             Telemetria.RegistrarXp(accrual.BaseXp, OrigenXp.Mensaje);
             Telemetria.RegistrarXp(accrual.BoosterXp, OrigenXp.Booster);

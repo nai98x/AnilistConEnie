@@ -29,6 +29,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("xp")]
 public class Xp(
     BotConfiguration config,
+    XpSettings xpSettings,
     RangoRoles rangoRoles,
     XpChartService xpChartService,
     IChartRenderer chartRenderer,
@@ -533,7 +534,6 @@ public class Xp(
         await ctx.DeferResponseAsync();
 
         DiscordMember member = ctx.Member!;
-        DiscordEmoji tenshiEmote = DiscordEmoji.FromGuildEmote(ctx.Client, config.Emotes.Guild.Tenshi);
         string desc = string.Empty;
 
         foreach (RangoEnum rango in Enum.GetValues<RangoEnum>())
@@ -545,7 +545,7 @@ public class Xp(
         }
 
         if (member.PremiumSince != null)
-            desc += $"### 😇 Tenshi:\n- Emotes exclusivos `{tenshiEmote}`\n- 1 a 3 de XP extra por mensaje\n\n";
+            desc += $"### 😇 Tenshi:\n{RangoBeneficios.ItemsTenshi(ctx.Client, config, xpSettings)}\n\n";
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithTitle("Beneficios desbloqueados")

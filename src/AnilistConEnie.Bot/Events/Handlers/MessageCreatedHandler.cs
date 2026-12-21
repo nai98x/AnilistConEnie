@@ -26,6 +26,7 @@ public class MessageCreatedHandler(
     XpSettings xpSettings,
     DiscordLogService logService,
     GuildMaintenanceService guildMaintenanceService,
+    BoostService boostService,
     IIntercambiosRepostRepository intercambiosRepostRepository,
     IMensajesDiariosRepository mensajesDiariosRepository)
 {
@@ -76,6 +77,11 @@ public class MessageCreatedHandler(
             }
             catch (Exception ex) { await logService.LogException(args.Guild, ex, "Conteo de mensajes diarios"); }
         }
+        #endregion
+
+        #region Anuncio de boosts
+        if (!discordBotService.Debug && BoostService.EsMensajeDeBoost(args.Message))
+            await boostService.Anunciar(client, args.Guild, args.Author.Id);
         #endregion
 
         #region YepMode

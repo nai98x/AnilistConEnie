@@ -5,7 +5,7 @@ using DSharpPlus.Entities;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-/// <summary>Beneficios que desbloquea cada rango del servidor.</summary>
+/// <summary>Beneficios que desbloquea cada rango del servidor, y los de boostearlo (Tenshi).</summary>
 public static class RangoBeneficios
 {
     public static string? Emoji(RangoEnum rango) => rango switch
@@ -27,6 +27,9 @@ public static class RangoBeneficios
         RangoEnum.Teiou => $"- Escribir en {guild.Channels[config.Channels.Teiou].Mention}\n- Comando {Formatter.InlineCode("/teiou nickname")}\n- Color holográfico",
         _ => null,
     };
+
+    public static string ItemsTenshi(DiscordClient client, BotConfiguration config, XpSettings xpSettings) =>
+        $"- Emotes exclusivos `{DiscordEmoji.FromGuildEmote(client, config.Emotes.Guild.Tenshi)}`\n- {xpSettings.MinBooster} a {xpSettings.MaxBooster} de XP extra por mensaje";
 
     private static int CantidadColores(BotConfiguration config, RangoEnum rango) =>
         config.Roles.ColoresRango.Count(c => c.Rango == rango.ToString());

@@ -91,6 +91,7 @@ public class BotConfiguration
         {
             public required ulong UmaPoints { get; init; }
             public required ulong Worrysad { get; init; }
+            public required ulong Worrylove { get; init; }
             public required ulong GatoVanguard { get; init; }
             public required ulong LoreaEste { get; init; }
         }
@@ -185,6 +186,7 @@ public class BotConfiguration
                 {
                     UmaPoints = RequireEmoteBot(emotesBot, "UmaPoints"),
                     Worrysad = RequireEmoteBot(emotesBot, "Worrysad"),
+                    Worrylove = RequireEmoteBot(emotesBot, "Worrylove"),
                     GatoVanguard = RequireEmoteBot(emotesBot, "GatoVanguard"),
                     LoreaEste = RequireEmoteBot(emotesBot, "LoreaEste"),
                 },

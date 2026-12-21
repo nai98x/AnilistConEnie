@@ -33,15 +33,20 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
     public async Task TestCommand(SlashCommandContext ctx)
     {
         await ctx.DeferEphemeralAsync();
-        await discordBotService.Playroom.SendMessageAsync(grinchService.Anuncio(ctx.Member!));
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Test"));
+        await discordBotService.Playroom.SendMessageAsync(await boostService.Anuncio(ctx.Client, ctx.Member!));
+
+        DiscordGuild guild = ctx.Guild!;
+        bool avisaBoosts = guild.SystemChannelId is not null && !guild.SystemChannelFlags.HasFlag(DiscordSystemChannelFlags.SuppressPremiumSubscriptions);
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(avisaBoosts
+            ? $"✅ Mensajes de boost de Discord activados en <#{guild.SystemChannelId}>: los boosts se van a anunciar."
+            : "⚠️ Los mensajes de boost de Discord están desactivados en los ajustes del servidor: sin ellos el bot no se entera de los boosts."));
     }
 
     [Command("testv2")]

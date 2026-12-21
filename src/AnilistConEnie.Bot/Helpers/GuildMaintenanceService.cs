@@ -487,7 +487,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                 
                 DiscordMember memberNew = await guild.GetMemberAsync(member.Key, true);
                 if (memberNew.Roles.Contains(noVerificadoRole) && !memberNew.Roles.Contains(miembroRole))
-                    await member.Value.RemoveAsync("Kick automatico - 24hs sin vincular");
+                    await member.Value.RemoveAsync($"Kick automatico - {limpiezaSettings.GraciaNoVinculadoDias} días sin vincular");
             }
             catch (Exception ex) { await logService.LogException(guild, ex, "ManageUnlinkedAccounts"); }
         }

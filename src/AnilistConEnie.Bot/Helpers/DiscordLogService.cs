@@ -265,6 +265,9 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
             logger.LogInformation("Comando ejecutado [{Tipo}]: {Comando} - Usuario: {Usuario} - Canal: {Canal}",
                 tipo, ctx.Command.FullName, ctx.User.Username, ctx.Channel.Name);
 
+            bool debug = BotEnvironment.EsDebug;
+            if (debug) return;
+
             DiscordChannel channelInfo = ctx.Guild.Channels[config.Channels.LogChannelInfo];
             await channelInfo.SendMessageAsync(new DiscordEmbedBuilder
             {

@@ -22,7 +22,7 @@ public class BotConfiguration
         public required ulong Sugerencias { get; init; }
         public required ulong LogChannelInfo { get; init; }
         public required ulong LogChannelError { get; init; }
-        public required ulong LogChannelPuerta { get; init; }
+        public required ulong LogChannelMiembros { get; init; }
         public required ulong Perfiles { get; init; }
         public required ulong Playroom { get; init; }
         public required ulong Moderacion { get; init; }
@@ -138,7 +138,7 @@ public class BotConfiguration
                 Colores = RequireUlong(channels, "Colores"),
                 Teiou = RequireUlong(channels, "Teiou"),
                 Colaboradores = RequireUlong(channels, "Colaboradores"),
-                LogChannelPuerta = RequireUlong(channels, "LogChannelPuerta"),
+                LogChannelMiembros = RequireUlong(channels, "LogChannelMiembros"),
                 Intercambios = new ChannelConfiguration.IntercambiosChannelConfiguration
                 {
                     Reviews = RequireUlong(intercambios, "Reviews"),

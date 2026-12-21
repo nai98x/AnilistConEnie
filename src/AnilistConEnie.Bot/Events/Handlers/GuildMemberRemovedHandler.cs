@@ -47,7 +47,7 @@ public class GuildMemberRemovedHandler(DiscordBotService discordBotService, BotC
             }
             #endregion
 
-            #region Mensaje puerta
+            #region Log de miembros
             UsuarioAnilist? usuario = await usuariosRepository.GetPerfil(args.Member.Id);
             if (usuario != null)
             {

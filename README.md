@@ -55,7 +55,7 @@ las de adentro.
 | **Slash commands** | `Bot/Commands/Slash/*.cs` — `Admin`, `Anilist`, `Challenges`, `Fun`, `Owner`, `Premios`, `Teiou`, `Triggers`, `Usuarios`, `Xp`. Se autoregistran vía `AddDiscoveredSlashCommands` (`Bot/Extensions/CommandsExtensionExtensions.cs`). |
 | **Otros comandos** | `Bot/Commands/Text/` y `Bot/Commands/ContextMenu/`, con sus propios `AddDiscovered*`. |
 | **Infra de comandos** | `Bot/Commands/Framework/` — `Checks/`, `Attributes/`, `Choices/`, `AutoComplete/` y `CommandErrorHandler.cs`. |
-| **Handlers de eventos** | `Bot/Events/Handlers/*` (`Message*`, `GuildMember*`, `ComponentInteraction`, `MessageReactionAdded`, `Session*`, `GuildDownloadCompleted`, `Zombied`). Se registran y configuran en `Bot/Events/EventHandlerRegistrar.cs` (resolución diferida vía `ServiceProvider` para evitar el ciclo de dependencias en el arranque). |
+| **Handlers de eventos** | `Bot/Events/Handlers/*` (`Message*`, `GuildMember*`, `GuildAuditLogCreated`, `ComponentInteraction`, `MessageReactionAdded`, `Session*`, `GuildDownloadCompleted`, `Zombied`). Se registran y configuran en `Bot/Events/EventHandlerRegistrar.cs` (resolución diferida vía `ServiceProvider` para evitar el ciclo de dependencias en el arranque). |
 | **Tareas programadas** | `Bot/Services/Scheduling/CronBackgroundService.cs` y `Tasks/*` (`Minute`, `Hourly`, `Daily`, `Backup`), como hosted services. |
 | **Estado en memoria** | `Bot/Services/State/*` (`XpState`, `TriggersState`, `ConfessionsState`, `HackedAccountState`, etc.). |
 | **Helpers / servicios del Bot** | `Bot/Helpers/*` (`AnilistService`, `GuildMaintenanceService`, `DiscordLogService`, `RangoRoles`, `DiscordInteractivity`, …). |

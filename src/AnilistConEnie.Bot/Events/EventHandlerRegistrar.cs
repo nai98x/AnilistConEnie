@@ -18,6 +18,7 @@ public static class EventHandlerRegistrar
         services.AddSingleton<ComponentInteractionHandler>();
         services.AddSingleton<GuildMemberAddedHandler>();
         services.AddSingleton<GuildMemberRemovedHandler>();
+        services.AddSingleton<GuildAuditLogCreatedHandler>();
         services.AddSingleton<SessionCreatedHandler>();
         services.AddSingleton<SessionResumedHandler>();
         services.AddSingleton<ZombiedHandler>();
@@ -39,6 +40,7 @@ public static class EventHandlerRegistrar
             .HandleComponentInteractionCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<ComponentInteractionHandler>().Handle(c, e)))
             .HandleGuildMemberAdded((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildMemberAddedHandler>().Handle(c, e)))
             .HandleGuildMemberRemoved((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildMemberRemovedHandler>().Handle(c, e)))
+            .HandleGuildAuditLogCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildAuditLogCreatedHandler>().Handle(c, e)))
             .HandleSessionCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<SessionCreatedHandler>().Handle(c, e)))
             .HandleSessionResumed((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<SessionResumedHandler>().Handle(c, e)))
             .HandleZombied((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<ZombiedHandler>().Handle(c, e)));

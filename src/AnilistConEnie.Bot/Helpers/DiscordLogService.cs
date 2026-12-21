@@ -36,9 +36,9 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
     {
         try
         {
-            DiscordChannel channelPuerta = guild.Channels[config.Channels.LogChannelPuerta];
+            DiscordChannel channelMiembros = guild.Channels[config.Channels.LogChannelMiembros];
 
-            await channelPuerta.SendMessageAsync(new DiscordEmbedBuilder
+            await channelMiembros.SendMessageAsync(new DiscordEmbedBuilder
             {
                 Title = "Un miembro entró al servidor",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
@@ -67,9 +67,9 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
     {
         try
         {
-            DiscordChannel channelPuerta = guild.Channels[config.Channels.LogChannelPuerta];
+            DiscordChannel channelMiembros = guild.Channels[config.Channels.LogChannelMiembros];
 
-            await channelPuerta.SendMessageAsync(new DiscordEmbedBuilder
+            await channelMiembros.SendMessageAsync(new DiscordEmbedBuilder
             {
                 Title = aprobadaManualmente
                     ? "Un miembro vinculó su cuenta de AniList [aprobada manualmente]"
@@ -103,9 +103,9 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
             nfi.NumberDecimalSeparator = ",";
             nfi.NumberGroupSeparator = ".";
             nfi.NumberDecimalDigits = 0;
-            DiscordChannel channelPuerta = guild.Channels[config.Channels.LogChannelPuerta];
+            DiscordChannel channelMiembros = guild.Channels[config.Channels.LogChannelMiembros];
 
-            await channelPuerta.SendMessageAsync(new DiscordEmbedBuilder
+            await channelMiembros.SendMessageAsync(new DiscordEmbedBuilder
             {
                 Title = "Un miembro se ha ido del servidor",
                 Author = new DiscordEmbedBuilder.EmbedAuthor()
@@ -130,6 +130,35 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
         {
             await GrabarLogGeneralError(guild, $"Error al grabar log de usuario que se fue de AniList: {ex.Message}\n\n{Formatter.BlockCode(ex.StackTrace ?? string.Empty)}");
         }
+    }
+
+    public async Task GrabarLogModeracion(DiscordGuild guild, DiscordUser objetivo, DiscordUser responsable, AccionModeracion accion, string? motivo)
+    {
+        DiscordChannel channelMiembros = guild.Channels[config.Channels.LogChannelMiembros];
+
+        IEnumerable<string> lineas =
+        [
+            objetivo.Mention,
+            $"- Responsable: {responsable.Mention}",
+            .. accion.Detalles.Select(x => $"- {x}"),
+            .. string.IsNullOrWhiteSpace(motivo) ? Array.Empty<string>() : [$"- Motivo: {motivo}"]
+        ];
+
+        await channelMiembros.SendMessageAsync(new DiscordEmbedBuilder
+        {
+            Title = accion.Titulo,
+            Author = new DiscordEmbedBuilder.EmbedAuthor()
+            {
+                IconUrl = objetivo.AvatarUrlPreferido(guild),
+                Name = (objetivo as DiscordMember)?.DisplayName ?? objetivo.GlobalName ?? objetivo.Username
+            },
+            Description = string.Join("\n", lineas),
+            Footer = new DiscordEmbedBuilder.EmbedFooter()
+            {
+                Text = $"ID: {objetivo.Id}"
+            },
+            Color = accion.Color
+        });
     }
 
     public async Task GrabarLogGeneralError(DiscordGuild guild, string descripcion, Exception? excepcion = null)

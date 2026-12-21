@@ -40,4 +40,15 @@ public class RangoJerarquiaTests
     {
         Assert.Equal(esperado, RangoJerarquia.EsDescenso(anterior, nuevo));
     }
+
+    [Theory]
+    [InlineData(RangoEnum.Casual, RangoEnum.Kouhai, true)]
+    [InlineData(RangoEnum.Miembro, RangoEnum.Tama, true)]
+    [InlineData(RangoEnum.Kouhai, RangoEnum.Casual, false)]
+    [InlineData(RangoEnum.Tama, RangoEnum.Miembro, false)]
+    [InlineData(RangoEnum.Senpai, RangoEnum.Senpai, false)]
+    public void EsAscenso_RankPair_ReturnsWhetherNewIsHigher(RangoEnum anterior, RangoEnum nuevo, bool esperado)
+    {
+        Assert.Equal(esperado, RangoJerarquia.EsAscenso(anterior, nuevo));
+    }
 }

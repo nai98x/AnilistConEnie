@@ -15,4 +15,6 @@ public static class RangoJerarquia
         Orden.Where(r => r >= rango).ToArray();
 
     public static bool EsDescenso(RangoEnum anterior, RangoEnum nuevo) => nuevo < anterior;
+
+    public static bool EsAscenso(RangoEnum anterior, RangoEnum nuevo) => nuevo > anterior;
 }

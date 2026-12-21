@@ -180,6 +180,9 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
             yaTieneNuevoRango = member.Roles.Any(x => x.Id == newRango.Id);
 
             await rangoRoles.AplicarRangoAsync(member, oldRango, newRango);
+
+            if (!yaTieneNuevoRango && RangoJerarquia.EsAscenso(rangoRoles.RangoForRole(oldRango.Id), rangoRoles.RangoForRole(newRango.Id)))
+                await logService.GrabarLogSubidaRango(guild, member, oldRango, newRango);
         }
         catch (Exception ex)
         {

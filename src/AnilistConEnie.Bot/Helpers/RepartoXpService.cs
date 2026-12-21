@@ -229,6 +229,9 @@ public class RepartoXpService(
                 {
                     await rangoRoles.AplicarRangoAsync(member, rangoAntes, rangoDespues);
                     cambioRango = $" · {rangoAntes.Name} → {rangoDespues.Name}";
+
+                    if (RangoJerarquia.EsAscenso(rangoRoles.RangoForRole(rangoAntes.Id), rangoRoles.RangoForRole(rangoDespues.Id)))
+                        await logService.GrabarLogSubidaRango(guild, member, rangoAntes, rangoDespues);
                 }
 
                 lineas.Add($"<@{asignacion.UserId}> · {Signo(asignacion.Xp)} XP{cambioRango}");

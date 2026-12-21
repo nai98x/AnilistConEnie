@@ -95,6 +95,36 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
         }
     }
 
+    public async Task GrabarLogSubidaRango(DiscordGuild guild, DiscordMember member, DiscordRole rangoAnterior, DiscordRole rangoNuevo)
+    {
+        try
+        {
+            DiscordChannel channelMiembros = guild.Channels[config.Channels.LogChannelMiembros];
+
+            await channelMiembros.SendMessageAsync(new DiscordEmbedBuilder
+            {
+                Title = "Un miembro subió de rango",
+                Author = new DiscordEmbedBuilder.EmbedAuthor()
+                {
+                    IconUrl = member.AvatarUrlPreferido(),
+                    Name = member.DisplayName
+                },
+                Description =
+                    $"{member.Mention}\n" +
+                    $"- {rangoAnterior.Mention} → {rangoNuevo.Mention}",
+                Footer = new DiscordEmbedBuilder.EmbedFooter()
+                {
+                    Text = $"ID: {member.Id}"
+                },
+                Color = DiscordColor.Gold
+            });
+        }
+        catch (Exception ex)
+        {
+            await GrabarLogGeneralError(guild, $"Error al grabar log de usuario que subió de rango: {ex.Message}\n\n{Formatter.BlockCode(ex.StackTrace ?? string.Empty)}");
+        }
+    }
+
     public async Task GrabarLogUsuarioOutAnilist(DiscordGuild guild, DiscordMember member, UsuarioAnilist userAnilist, UserXp rank)
     {
         try

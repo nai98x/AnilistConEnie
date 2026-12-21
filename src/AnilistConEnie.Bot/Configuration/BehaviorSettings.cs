@@ -8,6 +8,7 @@ public record AntiSpamSettings
 {
     public required int CanalesDistintos { get; init; }
     public required double VentanaMinutos { get; init; }
+    public required int MuteMinutos { get; init; }
 
     public static AntiSpamSettings FromConfiguration(IConfiguration configuration)
     {
@@ -16,6 +17,7 @@ public record AntiSpamSettings
         {
             CanalesDistintos = section.RequireInt("CanalesDistintos"),
             VentanaMinutos = section.RequireDouble("VentanaMinutos"),
+            MuteMinutos = section.RequireInt("MuteMinutos"),
         };
     }
 }

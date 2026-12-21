@@ -161,6 +161,50 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
         });
     }
 
+    /// <param name="silenciadoHasta">Fin del mute, o null si no se pudo aplicar.</param>
+    public async Task AvisarCuentaHackeada(DiscordGuild guild, DiscordMember member, IReadOnlyList<DiscordMessage> mensajes, int borrados, DateTimeOffset? silenciadoHasta)
+    {
+        const int maxContenido = 1000;
+
+        string contenido = mensajes[0].Content.Replace("```", "'''");
+        if (contenido.Length > maxContenido)
+            contenido = $"{contenido[..maxContenido]}…";
+
+        string mute = silenciadoHasta is { } hasta
+            ? $"Mute hasta: {Formatter.Timestamp(hasta, TimestampFormat.LongDateTime)} ({Formatter.Timestamp(hasta)})"
+            : "**No se pudo aplicar el mute**, hay que revisarlo a mano";
+
+        List<string> lineas =
+        [
+            member.Mention,
+            $"- {mute}",
+            $"- Mensajes borrados: {borrados} de {mensajes.Count}",
+            $"- Canales: {string.Join(" ", mensajes.Select(x => $"<#{x.ChannelId}>").Distinct())}"
+        ];
+
+        int adjuntos = mensajes.Sum(x => x.Attachments.Count);
+        if (adjuntos > 0)
+            lineas.Add($"- Archivos adjuntos: {adjuntos}");
+
+        lineas.Add(string.IsNullOrWhiteSpace(contenido) ? "- Mensaje: sin texto" : $"- Mensaje:\n{Formatter.BlockCode(contenido)}");
+
+        await guild.Channels[config.Channels.Moderacion].SendMessageAsync(new DiscordEmbedBuilder
+        {
+            Title = "Posible cuenta hackeada",
+            Author = new DiscordEmbedBuilder.EmbedAuthor()
+            {
+                IconUrl = member.AvatarUrlPreferido(),
+                Name = member.DisplayName
+            },
+            Description = string.Join("\n", lineas),
+            Footer = new DiscordEmbedBuilder.EmbedFooter()
+            {
+                Text = $"ID: {member.Id}"
+            },
+            Color = silenciadoHasta is null ? DiscordColor.Red : DiscordColor.Orange
+        });
+    }
+
     public async Task GrabarLogGeneralError(DiscordGuild guild, string descripcion, Exception? excepcion = null)
     {
         logger.LogError(excepcion, "Error no controlado: {Descripcion}", descripcion);

@@ -24,6 +24,7 @@ public class MessageCreatedHandler(
     TriggersState triggersState,
     BotConfiguration config,
     XpSettings xpSettings,
+    AntiSpamSettings antiSpamSettings,
     DiscordLogService logService,
     GuildMaintenanceService guildMaintenanceService,
     BoostService boostService,
@@ -89,7 +90,7 @@ public class MessageCreatedHandler(
             await args.Message.CreateReactionAsync(emoteModeState.Emote!);
         #endregion
 
-        #region Autokick hacked accounts
+        #region Automute hacked accounts
         if (!args.Author.IsBot && (!discordBotService.Debug || (discordBotService.Debug && args.Author.Id == config.OwnerId)))
         {
             hackedAccountState.AddRecentUserMessage(args.Author.Id, args.Message);
@@ -98,16 +99,9 @@ public class MessageCreatedHandler(
                 && args.Guild.Members.TryGetValue(args.Author.Id, out DiscordMember? member)
                 && member.Roles.All(x => x.Id != config.Roles.KamiSama))
             {
-                const string motivo = "Kick automático por cuenta hackeada";
-
-                foreach (DiscordMessage mensaje in hackedAccountState.TakeRecentUserMessages(args.Author.Id))
-                {
-                    try { await mensaje.DeleteAsync(motivo); }
-                    catch (NotFoundException) { }
-                    catch (Exception ex) { _ = logService.LogException(args.Guild, ex, "Autokick cuenta hackeada - borrar mensaje"); }
-                }
-
-                await member.RemoveAsync(motivo);
+                IReadOnlyList<DiscordMessage> mensajes = hackedAccountState.TakeRecentUserMessages(args.Author.Id);
+                if (mensajes.Count > 0)
+                    await SilenciarCuentaHackeada(args.Guild, member, mensajes);
             }
         }
         #endregion
@@ -192,5 +186,28 @@ public class MessageCreatedHandler(
             }
         }
         #endregion
+    }
+
+    private async Task SilenciarCuentaHackeada(DiscordGuild guild, DiscordMember member, IReadOnlyList<DiscordMessage> mensajes)
+    {
+        const string motivo = "Mute automático por posible cuenta hackeada";
+
+        DateTimeOffset hasta = DateTimeOffset.UtcNow.AddMinutes(antiSpamSettings.MuteMinutos);
+        bool silenciado = await logService.IntentarAsync(guild, "Cuenta hackeada - mute", () => member.TimeoutAsync(hasta, motivo));
+
+        int borrados = 0;
+        foreach (DiscordMessage mensaje in mensajes)
+        {
+            try
+            {
+                await mensaje.DeleteAsync(motivo);
+                borrados++;
+            }
+            catch (NotFoundException) { borrados++; }
+            catch (Exception ex) { await logService.LogException(guild, ex, "Cuenta hackeada - borrar mensaje"); }
+        }
+
+        await logService.IntentarAsync(guild, "Cuenta hackeada - aviso a moderación",
+            () => logService.AvisarCuentaHackeada(guild, member, mensajes, borrados, silenciado ? hasta : null));
     }
 }

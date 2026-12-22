@@ -33,7 +33,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("admin")]
 [Description("Comandos de los admins del servidor")]
 [RequireKamiSama]
-[TestCommand]
+//[TestCommand]
 public class Admin(
     BotConfiguration config,
     CooldownsSettings cooldownsSettings,

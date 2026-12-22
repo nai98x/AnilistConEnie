@@ -241,15 +241,14 @@ public class Admin(
             separarItems: true);
     }
 
-    [Command("xp")]
+    [Command("repartir_xp")]
     [Description("Administra la experiencia de los usuarios")]
     public async Task Xp(
         SlashCommandContext ctx,
         [Parameter("Usuarios")] [Description("Los usuarios a agregar o quitar xp")] string usuarios,
         [Parameter("Accion")] [Description("Agregar o quitar xp")] AccionXp accion,
         [Parameter("Xp")] [Description("Xp a agregar o quitar")] double xp,
-        [Parameter("Tipo")] [Description("Categoria a la que pertenece la xp")] TipoXp categoria,
-        [Parameter("DarXp")] [Description("Indica si agrega o no xp")] bool darXp = true)
+        [Parameter("Tipo")] [Description("Categoria a la que pertenece la xp")] TipoXp categoria)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -454,7 +453,7 @@ public class Admin(
     }
 
     [Command("repartir_intercambio")]
-    [Description("Reparte los intercambios")]
+    [Description("Reparte las personas asignadas a un intercambio")]
     public async Task RepartirIntercambio(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;

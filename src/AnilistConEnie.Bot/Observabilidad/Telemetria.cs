@@ -9,7 +9,6 @@ public enum OrigenXp
 {
     Mensaje,
     Booster,
-    Reparto,
     Admin,
     Multiplicador,
     Grinch
@@ -68,7 +67,6 @@ public static class Telemetria
             {
                 OrigenXp.Mensaje => "mensaje",
                 OrigenXp.Booster => "booster",
-                OrigenXp.Reparto => "reparto",
                 OrigenXp.Multiplicador => "multiplicador",
                 OrigenXp.Grinch => "grinch",
                 _ => "admin"

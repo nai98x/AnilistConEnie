@@ -170,7 +170,7 @@ El bot exporta por **OTLP** (Grafana Cloud) logs, trazas y métricas:
     diarios), `other` (de usuarios, en canales excluidos o sin contenido válido) y `bot`. Los de
     usuarios llevan además `channel` (nombre del canal; los hilos y posts de foro cuentan en su canal
     padre, así la cantidad de series queda acotada a los canales del servidor).
-  - `bot_xp_total` — XP por `source` (`mensaje`, `booster`, `multiplicador`, `grinch`, `reparto`, `admin`) y `operation`
+  - `bot_xp_total` — XP por `source` (`mensaje`, `booster`, `multiplicador`, `grinch`, `admin`) y `operation`
     (`add`/`remove`). Las transferencias entre cuentas no cuentan: no crean XP nueva.
   - `bot_rank_changes_total` — cambios de rango por `rank` (el nuevo) y `direction` (`up`/`down`).
 

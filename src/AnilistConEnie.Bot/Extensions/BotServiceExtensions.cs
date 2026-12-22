@@ -36,7 +36,6 @@ public static class BotServiceExtensions
         services.AddSingleton<GrinchService>();
         services.AddSingleton<BoostService>();
         services.AddSingleton<FunService>();
-        services.AddSingleton<RepartoXpService>();
         services.AddSingleton<XpRankService>();
         services.AddSingleton<ChallengeEditorPanel>();
 

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AnilistConEnie.Application.Anilist;
 using AnilistConEnie.Application.Extensions;
@@ -32,7 +33,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("admin")]
 [Description("Comandos de los admins del servidor")]
 [RequireKamiSama]
-//[TestCommand]
+[TestCommand]
 public class Admin(
     BotConfiguration config,
     CooldownsSettings cooldownsSettings,
@@ -243,65 +244,75 @@ public class Admin(
 
     [Command("repartir_xp")]
     [Description("Administra la experiencia de los usuarios")]
-    public async Task Xp(
-        SlashCommandContext ctx,
-        [Parameter("Usuarios")] [Description("Los usuarios a agregar o quitar xp")] string usuarios,
-        [Parameter("Accion")] [Description("Agregar o quitar xp")] AccionXp accion,
-        [Parameter("Xp")] [Description("Xp a agregar o quitar")] double xp,
-        [Parameter("Tipo")] [Description("Categoria a la que pertenece la xp")] TipoXp categoria)
+    public async Task Xp(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await ctx.DeferResponseAsync(true);
+        const string campoUsuarios = "usuarios";
+        const string campoAccion = "accion";
+        const string campoXp = "xp";
+        const string campoCategoria = "categoria";
+        string modalId = $"modal-{ctx.Interaction.Id}";
+        TipoXp[] categorias = [TipoXp.Intercambios, TipoXp.Eventos, TipoXp.Challenges, TipoXp.Otros];
+
+        DiscordModalBuilder modal = new DiscordModalBuilder()
+            .WithCustomId(modalId)
+            .WithTitle("Repartir xp")
+            .AddRadioGroup(new DiscordRadioGroupComponent(campoAccion,
+                Enum.GetValues<AccionXp>().Select(x => new DiscordRadioGroupOption(x.ToString(), ((Enum)x).GetDescription())).ToList(), true), "Acción")
+            .AddTextInput(new DiscordTextInputComponent(campoXp, "500", null, true, DiscordTextInputStyle.Short, 1, 10), "Xp", "Xp a agregar o quitar a cada usuario")
+            .AddRadioGroup(new DiscordRadioGroupComponent(campoCategoria,
+                categorias.Select(x => new DiscordRadioGroupOption(x.ToString(), ((Enum)x).GetDescription())).ToList(), true), "Categoría", "Categoría a la que pertenece la xp")
+            .AddSelectMenu(new DiscordUserSelectComponent(campoUsuarios, "Elige a los usuarios", false, 1, 25, true), "Usuarios", "Los usuarios a agregar o quitar xp");
+
+        await ctx.Interaction.CreateResponseAsync(DiscordInteractionResponseType.Modal, modal);
+
+        InteractivityResult<ModalSubmittedEventArgs> respuesta = await interactivity.WaitForModalAsync(modalId, ctx.User, TimeSpan.FromMinutes(5)).EsperandoUsuario();
+
+        if (respuesta.TimedOut) return;
+
+        DiscordInteraction interaccion = respuesta.Result.Interaction;
+        await interaccion.DeferAsync(true);
+
+        IReadOnlyDictionary<string, IModalSubmission> valores = respuesta.Result.Values;
+        AccionXp accion = Enum.Parse<AccionXp>(((RadioGroupModalSubmission)valores[campoAccion]).Value!);
+        TipoXp categoria = Enum.Parse<TipoXp>(((RadioGroupModalSubmission)valores[campoCategoria]).Value!);
 
         DiscordChannel channel = ctx.Guild!.Channels[config.Channels.ConfigBots];
 
         List<DiscordMember> members = [];
-        foreach (Match m in Regex.Matches(usuarios, @"<@!?(\d+)>"))
+        foreach (ulong id in ((UserSelectMenuModalSubmission)valores[campoUsuarios]).Ids)
         {
-            if (ulong.TryParse(m.Groups[1].Value, out ulong id)
-                && ctx.Guild.Members.TryGetValue(id, out DiscordMember? member)
-                && !member.IsBot
-                && members.All(x => x.Id != id))
+            if (ctx.Guild.Members.TryGetValue(id, out DiscordMember? member) && !member.IsBot)
                 members.Add(member);
         }
 
         if (members.Count == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se encontró ningún usuario en el parámetro. Menciona a los usuarios.")));
+            await interaccion.EditOriginalResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Ninguno de los usuarios elegidos es un miembro válido del servidor.")));
             return;
         }
 
-        if (xp <= 0 || xp != Math.Floor(xp))
+        if (!int.TryParse(((TextInputModalSubmission)valores[campoXp]).Value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int xp) || xp == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("La xp debe ser un número entero mayor a cero. Para quitar xp usa la acción Quitar.")));
-            return;
-        }
-
-        if (categoria is TipoXp.Total or TipoXp.Booster)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Experiencia no agregada")
-                .WithColor(DiscordColor.Red)
-                .WithDescription("No se puede agregar xp de esta categoria, elegir otra.")));
+            await interaccion.EditOriginalResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("La xp debe ser un número entero mayor a cero, sin puntos ni comas. Para quitar xp usa la acción Quitar.")));
             return;
         }
 
         string accionStr = ((Enum)accion).GetDescription();
-        string desc1 = $"{string.Join("\n", members.Select(x => $"- {x.Mention}"))}\n";
-        string desc2 = categoria switch
+        string signo = accion == AccionXp.Agregar ? "+" : "-";
+        string detalle = categoria switch
         {
-            TipoXp.Eventos => $"### [{accionStr}] {xp} Xp\nPor haber participado en un evento o actividad.",
-            TipoXp.Intercambios => $"### [{accionStr}] {xp} Xp\nPor haber participado en un intercambio.",
-            TipoXp.Challenges => $"### [{accionStr}] {xp} Xp\nPor haber hecho un challenge.\n\n## Esta acción se hace automáticamente cuando se completa el challenge.",
-            _ => $"### [{accionStr}] {xp} Xp\nPor haber algo que no es ni un evento, ni un intercambio, ni un challenge."
+            TipoXp.Eventos => $"### {signo} {xp} Xp\nPor haber participado en un evento o actividad.",
+            TipoXp.Intercambios => $"### {signo} {xp} Xp\nPor haber participado en un intercambio.",
+            TipoXp.Challenges => $"### {signo} {xp} Xp\nPor haber hecho un challenge.\n\n## Esta acción se hace automáticamente cuando se completa el challenge.",
+            _ => $"### {signo} {xp} Xp\nPor haber algo que no es ni un evento, ni un intercambio, ni un challenge."
         };
-        string desc = desc1 + desc2;
-        int action = accion == AccionXp.Agregar ? 0 : 1;
         XpOperation operation = accion == AccionXp.Agregar ? XpOperation.Add : XpOperation.Remove;
-        string accionTitulo = darXp ? $"{accionStr} Xp?" : $"Agregar xp a categoria {((Enum)categoria).GetDescription().ToLower()} sin dar xp?";
 
-        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(ctx, accionTitulo, desc);
+        string confirmacion = $"{string.Join("\n", members.Select(x => $"- {x.Mention}"))}\n{detalle}";
+
+        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(interactivity, interaccion, $"{accionStr} Xp?", confirmacion);
 
         if (confirmed)
         {
@@ -312,36 +323,23 @@ public class Admin(
                     int eventos = 0, intercambios = 0, challenges = 0, otros = 0;
                     switch (categoria)
                     {
-                        case TipoXp.Eventos: eventos = (int)xp; break;
-                        case TipoXp.Intercambios: intercambios = (int)xp; break;
-                        case TipoXp.Challenges: challenges = (int)xp; break;
-                        default: otros = (int)xp; break;
+                        case TipoXp.Eventos: eventos = xp; break;
+                        case TipoXp.Intercambios: intercambios = xp; break;
+                        case TipoXp.Challenges: challenges = xp; break;
+                        default: otros = xp; break;
                     }
 
-                    if (darXp)
-                    {
-                        UserXp actual = await xpUsuariosRepository.AddRemove(miembro.Id, new UserXpDelta { Total = (int)xp, Challenges = challenges, Eventos = eventos, Intercambios = intercambios, Otros = otros }, operation);
-                        Telemetria.RegistrarXp((int)xp, OrigenXp.Admin, operation);
+                    UserXp actual = await xpUsuariosRepository.AddRemove(miembro.Id, new UserXpDelta { Total = xp, Challenges = challenges, Eventos = eventos, Intercambios = intercambios, Otros = otros }, operation);
+                    Telemetria.RegistrarXp(xp, OrigenXp.Admin, operation);
 
-                        await channel.SendMessageAsync(new DiscordEmbedBuilder()
-                            .WithTitle("Experiencia modificada")
-                            .WithColor(DiscordColor.Green)
-                            .WithDescription($"## - {miembro.DisplayName} ({miembro.Mention})\n{desc2}")
-                            .WithThumbnail(miembro.AvatarUrlPreferido()));
+                    await channel.SendMessageAsync(new DiscordEmbedBuilder()
+                        .WithTitle(accion == AccionXp.Agregar ? "Experiencia agregada" : "Experiencia quitada")
+                        .WithColor(DiscordColor.Green)
+                        .WithDescription($"## - {miembro.DisplayName} ({miembro.Mention})\n{detalle}")
+                        .WithThumbnail(miembro.AvatarUrlPreferido()));
 
-                        await logService.IntentarAsync(ctx.Guild, $"Admin xp - rango de {miembro.Id}",
-                            () => guildMaintenanceService.SincronizarRango(ctx.Guild, miembro, actual.Total));
-                    }
-                    else
-                    {
-                        await xpUsuariosRepository.AddRemove(miembro.Id, new UserXpDelta { Challenges = challenges, Eventos = eventos, Intercambios = intercambios, Otros = otros }, operation);
-
-                        await channel.SendMessageAsync(new DiscordEmbedBuilder()
-                            .WithTitle("Experiencia modificada sin dar xp")
-                            .WithColor(DiscordColor.Green)
-                            .WithDescription(desc)
-                            .WithThumbnail(miembro.AvatarUrlPreferido()));
-                    }
+                    await logService.IntentarAsync(ctx.Guild, $"Admin xp - rango de {miembro.Id}",
+                        () => guildMaintenanceService.SincronizarRango(ctx.Guild, miembro, actual.Total));
                 }
                 catch (Exception ex)
                 {
@@ -355,7 +353,7 @@ public class Admin(
             }
         }
 
-        await ctx.DeleteResponseAsync();
+        await interaccion.DeleteOriginalResponseAsync();
     }
 
     [Command("transferir_xp")]

@@ -54,10 +54,35 @@ public static class DiscordInteractivity
     /// usuario. Devuelve <c>false</c> si se agota el tiempo de espera. Requiere que la interacción ya
     /// haya sido diferida.
     /// </summary>
-    public static async Task<bool> GetSiNoInteractivity(CommandContext ctx, string titulo, string descripcion, DiscordEmbed? embed = null, bool borrarMensaje = false)
-    {
-        InteractivityExtension interactivity = ctx.ServiceProvider.GetRequiredService<InteractivityExtension>();
+    public static Task<bool> GetSiNoInteractivity(CommandContext ctx, string titulo, string descripcion, DiscordEmbed? embed = null, bool borrarMensaje = false) =>
+        ConfirmarAsync(
+            ctx.ServiceProvider.GetRequiredService<InteractivityExtension>(),
+            ctx.User,
+            async builder => await ctx.FollowupAsync(builder),
+            borrarMensaje ? msg => BorrarFollowupAsync(ctx, msg) : null,
+            titulo, descripcion, embed);
 
+    /// <summary>
+    /// Igual que <see cref="GetSiNoInteractivity(CommandContext, string, string, DiscordEmbed?, bool)"/> pero
+    /// sobre una interacción suelta (ej: el envío de un modal), que también tiene que estar diferida.
+    /// </summary>
+    public static Task<bool> GetSiNoInteractivity(InteractivityExtension interactivity, DiscordInteraction interaccion, string titulo, string descripcion) =>
+        ConfirmarAsync(
+            interactivity,
+            interaccion.User,
+            async builder => await interaccion.CreateFollowupMessageAsync(builder),
+            null,
+            titulo, descripcion, null);
+
+    private static async Task<bool> ConfirmarAsync(
+        InteractivityExtension interactivity,
+        DiscordUser usuario,
+        Func<DiscordFollowupMessageBuilder, Task<DiscordMessage>> enviar,
+        Func<DiscordMessage, Task>? borrar,
+        string titulo,
+        string descripcion,
+        DiscordEmbed? embed)
+    {
         DiscordFollowupMessageBuilder builder = new DiscordFollowupMessageBuilder()
             .AddEmbed(new DiscordEmbedBuilder { Title = titulo, Description = descripcion });
 
@@ -67,20 +92,20 @@ public static class DiscordInteractivity
             new DiscordButtonComponent(DiscordButtonStyle.Success, "true", "Si"),
             new DiscordButtonComponent(DiscordButtonStyle.Danger, "false", "No"));
 
-        DiscordMessage msg = await ctx.FollowupAsync(builder);
+        DiscordMessage msg = await enviar(builder);
 
         InteractivityResult<ComponentInteractionCreatedEventArgs> result =
-            await interactivity.WaitForButtonAsync(msg, ctx.User, TimeSpan.FromMinutes(2)).EsperandoUsuario();
+            await interactivity.WaitForButtonAsync(msg, usuario, TimeSpan.FromMinutes(2)).EsperandoUsuario();
 
         if (result.TimedOut)
         {
-            if (borrarMensaje) await BorrarFollowupAsync(ctx, msg);
+            if (borrar is not null) await borrar(msg);
             return false;
         }
 
         await result.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
-        if (borrarMensaje) await BorrarFollowupAsync(ctx, msg);
+        if (borrar is not null) await borrar(msg);
 
         return bool.Parse(result.Result.Id);
     }

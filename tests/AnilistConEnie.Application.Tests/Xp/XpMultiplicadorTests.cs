@@ -8,8 +8,8 @@ public class XpMultiplicadorTests
 {
     private static readonly DateTime Ahora = new(2026, 12, 10, 15, 0, 0, DateTimeKind.Utc);
 
-    private static MultiplicadorXp Multiplicador(decimal valor, DateTime desde, DateTime hasta, long id = 1) =>
-        new() { Id = id, Multiplicador = valor, Desde = desde, Hasta = hasta };
+    private static MultiplicadorXp Multiplicador(decimal valor, DateTime desde, DateTime hasta, long id = 1, long? userId = null) =>
+        new() { Id = id, Multiplicador = valor, Desde = desde, Hasta = hasta, UserId = userId };
 
     [Theory]
     [InlineData(RangoEnum.Miembro, false)]
@@ -66,6 +66,64 @@ public class XpMultiplicadorTests
         MultiplicadorXp finde = Multiplicador(3m, Ahora.AddHours(-1), Ahora.AddHours(1), 2);
 
         Assert.Same(finde, XpMultiplicador.Vigente([mes, finde], Ahora));
+    }
+
+    [Fact]
+    public void Vigente_OnlyUserPromotion_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.Vigente([Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10)], Ahora));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VigentePara_OwnPromotion_AppliesRegardlessOfGeneralEligibility(bool alcanzaGenerales)
+    {
+        MultiplicadorXp promocion = Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10);
+
+        Assert.Same(promocion, XpMultiplicador.VigentePara([promocion], 10, alcanzaGenerales, Ahora));
+    }
+
+    [Fact]
+    public void VigentePara_AnotherUsersPromotion_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10)], 11, true, Ahora));
+    }
+
+    [Fact]
+    public void VigentePara_NotEligibleForGeneral_IgnoresGeneral()
+    {
+        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora, Ahora.AddHours(1))], 10, false, Ahora));
+    }
+
+    [Theory]
+    [InlineData(1.5, 3.0, 3.0)]
+    [InlineData(3.0, 1.5, 3.0)]
+    public void VigentePara_PromotionAndGeneral_ReturnsHighest(double promocion, double general, double esperado)
+    {
+        List<MultiplicadorXp> lista =
+        [
+            Multiplicador((decimal)promocion, Ahora, Ahora.AddHours(1), 1, 10),
+            Multiplicador((decimal)general, Ahora, Ahora.AddHours(1), 2)
+        ];
+
+        Assert.Equal((decimal)esperado, XpMultiplicador.VigentePara(lista, 10, true, Ahora)!.Multiplicador);
+    }
+
+    [Fact]
+    public void VigentePara_ExpiredPromotion_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora.AddHours(-1), Ahora, userId: 10)], 10, true, Ahora));
+    }
+
+    [Theory]
+    [InlineData(1, 1.01)]
+    [InlineData(50, 1.5)]
+    [InlineData(100, 2.0)]
+    [InlineData(9900, 100.0)]
+    public void DesdePorcentaje_Percentage_ReturnsMultiplier(int porcentaje, double esperado)
+    {
+        Assert.Equal((decimal)esperado, XpMultiplicador.DesdePorcentaje(porcentaje));
     }
 
     [Fact]

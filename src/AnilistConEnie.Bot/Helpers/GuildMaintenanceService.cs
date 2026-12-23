@@ -114,7 +114,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
             GrinchDiario? grinch = alcanzaMultiplicador ? await grinchRepository.Obtener(DateOnly.FromDateTime(RelojServidor.Hoy)) : null;
             decimal? multiplicadorGrinch = grinch is { Finalizado: false } && grinch.UserId == (long)userId ? grinch.Multiplicador : null;
             DateTime ahoraUtc = DateTime.UtcNow;
-            MultiplicadorXp? vigente = alcanzaMultiplicador && multiplicadorGrinch is null ? XpMultiplicador.Vigente(await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc), ahoraUtc) : null;
+            MultiplicadorXp? vigente = multiplicadorGrinch is null ? XpMultiplicador.VigentePara(await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc), userId, alcanzaMultiplicador, ahoraUtc) : null;
             decimal multiplicador = XpMultiplicador.Efectivo(vigente, multiplicadorGrinch);
             int extraMultiplicador = XpMultiplicador.Extra(accrual.TotalGranted, multiplicador);
             long totalOtorgado = accrual.TotalGranted + extraMultiplicador;
@@ -139,7 +139,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                     .AddField("XP ganada", $"**+{totalOtorgado}** XP", true)
                     .AddField("XP base", $"+{accrual.BaseXp}", true)
                     .AddField("XP booster", esBooster ? $"+{accrual.BoosterXp} 🚀" : "—", true)
-                    .AddField("Multiplicador", extraMultiplicador == 0 ? "—" : $"x{multiplicador.ToString("0.##", CultureInfo.InvariantCulture)}{(multiplicadorGrinch is null ? "" : " 🎄 grinch")} → +{extraMultiplicador} (otros)", true)
+                    .AddField("Multiplicador", extraMultiplicador == 0 ? "—" : $"x{multiplicador.ToString("0.##", CultureInfo.InvariantCulture)}{(multiplicadorGrinch is not null ? " 🎄 grinch" : vigente?.UserId is not null ? " 🎁 promoción" : "")} → +{extraMultiplicador} (otros)", true)
                     .AddField("XP total", $"{xpAntes:N0} → **{memberXp.Total:N0}**", true)
                     .AddField("Booster acumulado", $"{memberXp.Booster:N0}", true)
                     .AddField("¿Boostea?", esBooster ? "Sí 💎" : "No", true)

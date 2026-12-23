@@ -21,6 +21,7 @@ using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.ContextChecks;
+using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
@@ -265,9 +266,9 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         }
 
         List<MultiplicadorXp> superpuestos = (await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc))
-            .Where(x => XpMultiplicador.SeSuperpone(x, desdeUtc, hastaUtc))
+            .Where(x => x.UserId is null && XpMultiplicador.SeSuperpone(x, desdeUtc, hastaUtc))
             .ToList();
-        long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc);
+        long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc, null);
 
         string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc }, ahoraUtc) +
                       $"\n\nSolo alcanza a quienes tengan rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor. La XP extra por mensaje se suma a la categoría **otros**.";
@@ -281,8 +282,61 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
             .WithColor(DiscordColor.Green)));
     }
 
+    [Command("xp_promocion_crear")]
+    [Description("Da a un usuario un porcentaje extra de XP por mensaje entre dos fechas (hora de Argentina)")]
+    public async Task CrearPromocionXp(
+        SlashCommandContext ctx,
+        [Parameter("Usuario")] [Description("El usuario que recibe la promoción")] DiscordUser usuario,
+        [Parameter("Porcentaje")] [Description("Porcentaje de XP extra por mensaje (ej: 50 = x1.5, 100 = x2)")] [MinMaxValue(1, 9900)] int porcentaje,
+        [Parameter("Desde")] [Description("Inicio en hora de Argentina (dd/MM/yyyy HH:mm)")] string desde,
+        [Parameter("Hasta")] [Description("Fin en hora de Argentina (dd/MM/yyyy HH:mm)")] string hasta)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        if (usuario.IsBot)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Los bots no ganan XP.")));
+            return;
+        }
+
+        if (!TryParseHoraLocal(desde, out DateTime desdeLocal) || !TryParseHoraLocal(hasta, out DateTime hastaLocal))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Fecha inválida: el formato es dd/MM/yyyy HH:mm.")));
+            return;
+        }
+
+        decimal valor = XpMultiplicador.DesdePorcentaje(porcentaje);
+        DateTime desdeUtc = RelojServidor.DesdeHoraLocal(desdeLocal);
+        DateTime hastaUtc = RelojServidor.DesdeHoraLocal(hastaLocal);
+        DateTime ahoraUtc = DateTime.UtcNow;
+
+        string? error = XpMultiplicador.Validar(valor, desdeUtc, hastaUtc, ahoraUtc);
+        if (error is not null)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(error)));
+            return;
+        }
+
+        long userId = (long)usuario.Id;
+        List<MultiplicadorXp> superpuestos = (await xpMultiplicadoresRepository.ObtenerNoTerminados(ahoraUtc))
+            .Where(x => (x.UserId is null || x.UserId == userId) && XpMultiplicador.SeSuperpone(x, desdeUtc, hastaUtc))
+            .ToList();
+        long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc, usuario.Id);
+
+        string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc, UserId = userId }, ahoraUtc) +
+                      $"\n\n**+{porcentaje}%** de XP por mensaje, sin requisitos de rango ni antigüedad. La XP extra se suma a la categoría **otros**.";
+        if (superpuestos.Count > 0)
+            desc += "\n\n⚠️ Se superpone con otros multiplicadores (mientras coincidan rige el mayor):\n" +
+                    string.Join("\n", superpuestos.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Promoción de XP creada")
+            .WithDescription(desc)
+            .WithColor(DiscordColor.Green)));
+    }
+
     [Command("xp_multiplicador_lista")]
-    [Description("Lista los multiplicadores de XP por mensaje vigentes y programados")]
+    [Description("Lista los multiplicadores y promociones de XP por mensaje vigentes y programados")]
     public async Task ListaMultiplicadoresXp(SlashCommandContext ctx)
     {
         await ctx.DeferEphemeralAsync();
@@ -293,7 +347,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
 
         string desc = multiplicadores.Count == 0
             ? "No hay multiplicadores vigentes ni programados."
-            : $"{Formatter.Bold("Ahora rige:")} {(vigente is null ? "ninguno (x1)" : $"x{FormatearMultiplicador(vigente.Multiplicador)} (#{vigente.Id})")}\n\n" +
+            : $"{Formatter.Bold("Ahora rige en general:")} {(vigente is null ? "ninguno (x1)" : $"x{FormatearMultiplicador(vigente.Multiplicador)} (#{vigente.Id})")}\n\n" +
               string.Join("\n", multiplicadores.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
@@ -303,7 +357,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
     }
 
     [Command("xp_multiplicador_borrar")]
-    [Description("Borra un multiplicador de XP; si está vigente, termina en el momento")]
+    [Description("Borra un multiplicador o promoción de XP; si está vigente, termina en el momento")]
     public async Task BorrarMultiplicadorXp(
         SlashCommandContext ctx,
         [Parameter("Multiplicador")] [Description("El multiplicador a borrar")] [SlashAutoCompleteProvider<XpMultiplicadoresAutoCompleteProvider>] long id)
@@ -619,6 +673,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
             : $"⏳ empieza {Formatter.Timestamp(desde, TimestampFormat.RelativeTime)}";
 
         return $"{Formatter.Bold($"#{multiplicador.Id} · x{FormatearMultiplicador(multiplicador.Multiplicador)}")} · " +
+               (multiplicador.UserId is { } userId ? $"🎁 <@{userId}> · " : "") +
                $"{Formatter.Timestamp(desde, TimestampFormat.ShortDateTime)} → {Formatter.Timestamp(hasta, TimestampFormat.ShortDateTime)} ({estado})";
     }
 }

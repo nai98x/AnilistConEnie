@@ -8,12 +8,12 @@ namespace AnilistConEnie.Infrastructure.Repositories;
 
 public class XpMultiplicadoresRepository(DbConnectionFactory connectionFactory) : IXpMultiplicadoresRepository
 {
-    public async Task<long> Crear(decimal multiplicador, DateTime desdeUtc, DateTime hastaUtc)
+    public async Task<long> Crear(decimal multiplicador, DateTime desdeUtc, DateTime hastaUtc, ulong? userId)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
         return await connection.QuerySingleAsync<long>(
             "xp_multiplicador_crear",
-            new { p_multiplicador = multiplicador, p_desde = desdeUtc, p_hasta = hastaUtc },
+            new { p_multiplicador = multiplicador, p_desde = desdeUtc, p_hasta = hastaUtc, p_user_id = (long?)userId },
             commandType: CommandType.StoredProcedure);
     }
 

@@ -6,8 +6,9 @@ namespace AnilistConEnie.Application.Xp;
 /// <summary>
 /// Multiplicador temporal de la XP por mensaje. La XP normal del mensaje no cambia: lo que el
 /// multiplicador agrega encima se acredita aparte, en la categoría "otros". Si hay varios vigentes a la
-/// vez rige el mayor; no se acumulan. Solo alcanza a quienes llegaron a <see cref="RangoMinimo"/>
-/// y tienen la antigüedad mínima en el servidor, también el del grinch.
+/// vez rige el mayor; no se acumulan. Los generales y el del grinch solo alcanzan a quienes llegaron a
+/// <see cref="RangoMinimo"/> y tienen la antigüedad mínima en el servidor; las promociones de un usuario
+/// en particular rigen para él sin esos requisitos.
 /// </summary>
 public static class XpMultiplicador
 {
@@ -18,7 +19,18 @@ public static class XpMultiplicador
     public static bool Corresponde(RangoEnum rango, DateTimeOffset fechaEntrada, DateTimeOffset ahora, int antiguedadMinimaMeses) =>
         rango >= RangoMinimo && fechaEntrada <= ahora.AddMonths(-antiguedadMinimaMeses);
 
+    /// <summary>El general que rige ahora, sin contar las promociones por usuario.</summary>
     public static MultiplicadorXp? Vigente(IEnumerable<MultiplicadorXp> multiplicadores, DateTime ahoraUtc) =>
+        MayorActivo(multiplicadores.Where(m => m.UserId is null), ahoraUtc);
+
+    /// <summary>El que rige para el usuario: el mayor entre sus promociones y, si le corresponden, los generales.</summary>
+    public static MultiplicadorXp? VigentePara(IEnumerable<MultiplicadorXp> multiplicadores, ulong userId, bool alcanzaGenerales, DateTime ahoraUtc) =>
+        MayorActivo(multiplicadores.Where(m => m.UserId is null ? alcanzaGenerales : m.UserId == (long)userId), ahoraUtc);
+
+    /// <summary>Un 50% de promoción es un multiplicador x1.5.</summary>
+    public static decimal DesdePorcentaje(int porcentaje) => 1 + porcentaje / 100m;
+
+    private static MultiplicadorXp? MayorActivo(IEnumerable<MultiplicadorXp> multiplicadores, DateTime ahoraUtc) =>
         multiplicadores
             .Where(m => m.Desde <= ahoraUtc && ahoraUtc < m.Hasta)
             .MaxBy(m => m.Multiplicador);

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AnilistConEnie.Application.Anilist;
+using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Domain.Entities;
 
 namespace AnilistConEnie.Application.Challenges;
@@ -53,7 +54,7 @@ public static class ChallengeEditor
         else if (existentes.Any(c => c.Id != borrador.Id && string.Equals(c.Nombre.Trim(), nombre, StringComparison.OrdinalIgnoreCase)))
             problemas.Add(ProblemaChallenge.NombreRepetido);
 
-        if (!EsUrlHttp(borrador.Link))
+        if (!UrlHelper.EsHttp(borrador.Link))
             problemas.Add(ProblemaChallenge.LinkInvalido);
         else if (!AnilistActivityUrl.TryGetActivityId(borrador.Link, out _))
             problemas.Add(ProblemaChallenge.LinkNoEsActividad);
@@ -103,7 +104,7 @@ public static class ChallengeEditor
 
         foreach (string url in urls.Select(u => u.Trim()).Where(u => u.Length > 0))
         {
-            if (!EsUrlHttp(url)) invalidas++;
+            if (!UrlHelper.EsHttp(url)) invalidas++;
             else if (badges.Any(b => b.Url == url)) repetidas++;
             else if (badges.Count >= maximo) excedidas++;
             else
@@ -130,7 +131,7 @@ public static class ChallengeEditor
         if (indice < 0 || indice >= borrador.Badges.Count) return (borrador, ResultadoReemplazoBadge.IndiceInvalido);
 
         url = url.Trim();
-        if (!EsUrlHttp(url)) return (borrador, ResultadoReemplazoBadge.UrlInvalida);
+        if (!UrlHelper.EsHttp(url)) return (borrador, ResultadoReemplazoBadge.UrlInvalida);
         if (borrador.Badges[indice].Url == url) return (borrador, ResultadoReemplazoBadge.SinCambios);
         if (borrador.Badges.Any(b => b.Url == url)) return (borrador, ResultadoReemplazoBadge.Repetida);
 
@@ -165,7 +166,4 @@ public static class ChallengeEditor
 
     public static bool TryParsearVeces(string? texto, out int veces) =>
         int.TryParse(texto?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out veces) && veces >= 1;
-
-    private static bool EsUrlHttp(string? url) =>
-        Uri.TryCreate(url?.Trim(), UriKind.Absolute, out Uri? uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }

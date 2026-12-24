@@ -167,7 +167,8 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
             }
         }
         else if (!args.Interaction.Data.CustomId.StartsWith("modal-")
-                 && !args.Interaction.Data.CustomId.StartsWith(ChallengeEditorPanel.PrefijoComponentes))
+                 && !args.Interaction.Data.CustomId.StartsWith(ChallengeEditorPanel.PrefijoComponentes)
+                 && !args.Interaction.Data.CustomId.StartsWith(TriggerEditorPanel.PrefijoComponentes))
         {
             if (args.Interaction.Data.ComponentType is not DiscordComponentType.Button)
                 await args.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);

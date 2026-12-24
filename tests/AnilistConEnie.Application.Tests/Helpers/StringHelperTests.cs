@@ -83,6 +83,15 @@ public class StringHelperTests
     }
 
     [Theory]
+    [InlineData("hola", 4, "hola")]
+    [InlineData("holas", 4, "hol…")]
+    [InlineData("", 4, "")]
+    public void Recortar_TextOverLimit_CutsWithEllipsis(string texto, int largo, string esperado)
+    {
+        Assert.Equal(esperado, StringHelper.Recortar(texto, largo));
+    }
+
+    [Theory]
     [InlineData("hola<br>mundo", "holamundo")]
     [InlineData("a<BR>b", "ab")]
     [InlineData("<i>x</i>", "*x*")]

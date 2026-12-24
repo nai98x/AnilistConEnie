@@ -49,6 +49,12 @@ public static class DiscordInteractivity
         return (null, null);
     }
 
+    /// <summary>Texto ingresado en un campo de <paramref name="modal"/>, o vacío si no se completó.</summary>
+    public static string TextoModal(ModalSubmittedEventArgs modal, string inputId) =>
+        modal.Values.TryGetValue(inputId, out IModalSubmission? valor) && valor is TextInputModalSubmission texto
+            ? texto.Value.Trim()
+            : string.Empty;
+
     /// <summary>
     /// Muestra un mensaje de confirmación (botones "Si"/"No") como followup y devuelve la respuesta del
     /// usuario. Devuelve <c>false</c> si se agota el tiempo de espera. Requiere que la interacción ya

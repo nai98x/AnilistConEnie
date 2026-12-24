@@ -93,7 +93,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             sesion = new Sesion
             {
                 Original = nuevo,
-                Borrador = nuevo with { Nombre = Valor(modal.Result, InputNombre), Link = Valor(modal.Result, InputLink) },
+                Borrador = nuevo with { Nombre = DiscordInteractivity.TextoModal(modal.Result, InputNombre), Link = DiscordInteractivity.TextoModal(modal.Result, InputLink) },
                 Existentes = existentes,
                 Categorias = categorias
             };
@@ -192,7 +192,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         IEnumerable<DiscordSelectComponentOption> opciones = ordenados
             .Skip(pagina * OpcionesPorSelect)
             .Take(OpcionesPorSelect)
-            .Select(c => new DiscordSelectComponentOption(Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c, categorias)));
+            .Select(c => new DiscordSelectComponentOption(StringHelper.Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c, categorias)));
 
         builder.AddActionRowComponent(new DiscordSelectComponent(SelectElegirChallenge, "Elige un challenge…", opciones));
 
@@ -218,8 +218,6 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         };
         return categorias.Find(x => x.Id == c.CategoriaId) is { } categoria ? $"{categoria.Nombre} · {estado}" : estado;
     }
-
-    private static string Recortar(string texto, int largo) => texto.Length <= largo ? texto : $"{texto[..(largo - 1)]}…";
 
     private async Task EditarAsync(DiscordInteraction ancla, Sesion sesion, DiscordUser usuario, DateTimeOffset limite)
     {
@@ -359,12 +357,12 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         switch (tipo)
         {
             case TipoModal.NombreLink:
-                sesion.Borrador = sesion.Borrador with { Nombre = Valor(modal, InputNombre), Link = Valor(modal, InputLink) };
+                sesion.Borrador = sesion.Borrador with { Nombre = DiscordInteractivity.TextoModal(modal, InputNombre), Link = DiscordInteractivity.TextoModal(modal, InputLink) };
                 break;
 
             case TipoModal.Vencimiento:
             case TipoModal.Reabrir:
-                string texto = Valor(modal, InputVencimiento);
+                string texto = DiscordInteractivity.TextoModal(modal, InputVencimiento);
                 if (!ChallengeEditor.TryParsearVencimiento(texto, out DateTime? vencimiento))
                 {
                     sesion.Aviso = $"Fecha `{texto}` inválida: usa el formato dd/MM/yyyy.";
@@ -377,7 +375,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                 break;
 
             case TipoModal.Veces:
-                string veces = Valor(modal, InputVeces);
+                string veces = DiscordInteractivity.TextoModal(modal, InputVeces);
                 if (ChallengeEditor.TryParsearVeces(veces, out int maxCompletados))
                     sesion.Borrador = sesion.Borrador with { MaxCompletados = maxCompletados };
                 else
@@ -385,7 +383,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                 break;
 
             case TipoModal.Badges:
-                IEnumerable<string> urls = Enumerable.Range(0, CamposBadgesPorModal).Select(i => Valor(modal, $"{InputBadge}{i}"));
+                IEnumerable<string> urls = Enumerable.Range(0, CamposBadgesPorModal).Select(i => DiscordInteractivity.TextoModal(modal, $"{InputBadge}{i}"));
                 ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(sesion.Borrador, urls, MaxBadgesPorChallenge);
                 sesion.Borrador = resultado.Borrador;
                 sesion.Aviso = AvisoBadges(resultado);
@@ -393,7 +391,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
 
             case TipoModal.ReemplazarBadge:
                 (ChallengeBorrador reemplazado, ResultadoReemplazoBadge resultadoReemplazo) =
-                    ChallengeEditor.ReemplazarBadge(sesion.Borrador, indice, Valor(modal, InputReemplazo));
+                    ChallengeEditor.ReemplazarBadge(sesion.Borrador, indice, DiscordInteractivity.TextoModal(modal, InputReemplazo));
                 sesion.Borrador = reemplazado;
                 string etiqueta = ChallengeBadges.Etiqueta(indice);
                 sesion.Aviso = resultadoReemplazo switch
@@ -416,11 +414,6 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         if (r.Excedidas > 0) partes.Add($"{r.Excedidas} ignorada(s) por superar el máximo de {MaxBadgesPorChallenge}.");
         return string.Join(' ', partes);
     }
-
-    private static string Valor(ModalSubmittedEventArgs modal, string inputId) =>
-        modal.Values.TryGetValue(inputId, out IModalSubmission? valor) && valor is TextInputModalSubmission texto
-            ? texto.Value.Trim()
-            : string.Empty;
 
     private static DiscordModalBuilder ModalNombreLink(string id, string titulo, ChallengeBorrador b) => new DiscordModalBuilder()
         .WithCustomId(id)
@@ -561,7 +554,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         {
             builder.AddActionRowComponent(new DiscordSelectComponent(SelectCategoria, "Categoría…",
                 sesion.Categorias.Take(OpcionesPorSelect).Select(c => new DiscordSelectComponentOption(
-                    Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), isDefault: c.Id == b.CategoriaId))));
+                    StringHelper.Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), isDefault: c.Id == b.CategoriaId))));
         }
 
         if (b.Badges.Count > 0)

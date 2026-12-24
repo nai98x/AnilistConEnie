@@ -38,6 +38,7 @@ public static class BotServiceExtensions
         services.AddSingleton<FunService>();
         services.AddSingleton<XpRankService>();
         services.AddSingleton<ChallengeEditorPanel>();
+        services.AddSingleton<TriggerEditorPanel>();
 
         // HttpClient para descargas de imágenes y APIs externas (horóscopo, traducción)
         services.AddHttpClient();

@@ -45,6 +45,8 @@ public static class StringHelper
         return s;
     }
     
+    public static string Recortar(string texto, int largo) => texto.Length <= largo ? texto : $"{texto[..(largo - 1)]}…";
+
     public static string LimpiarTexto(string texto)
     {
         if (string.IsNullOrEmpty(texto))

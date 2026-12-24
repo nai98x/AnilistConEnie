@@ -21,43 +21,26 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("trigger")]
 [Description("Comandos para triggers")]
 //[TestCommand]
-public class Triggers(ITriggersRepository triggersRepository, TriggersState triggersState, DiscordLogService logService, DiscordBotService discordBotService)
+public class Triggers(ITriggersRepository triggersRepository, TriggersState triggersState, DiscordBotService discordBotService, TriggerEditorPanel triggerEditorPanel)
 {
-    [Command("set")]
-    [Description("Agrega o modifica un trigger (staff)")]
+    [Command("agregar")]
+    [Description("Agrega un trigger (staff)")]
     [RequireKamiSama]
-    public async Task Set(
-        SlashCommandContext ctx,
-        [Parameter("Nombre")] [Description("Nombre para identificar al trigger")] string nombre,
-        [Parameter("Tipo")] [Description("Tipo de trigger")] TipoTrigger tipo,
-        [Parameter("Texto")] [Description("Texto a mostrar")] string? texto = null,
-        [Parameter("Imagen")] [Description("Url de la imagen a mostrar")] string? imagen = null)
+    public async Task Agregar(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        if (string.IsNullOrEmpty(texto) && string.IsNullOrEmpty(imagen))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El trigger {Formatter.InlineCode(nombre)} debe tener un texto o una imagen (o ambos)")));
-            return;
-        }
+        await triggerEditorPanel.AgregarAsync(ctx);
+    }
 
-        Trigger trigger = new()
-        {
-            Nombre = nombre.ToLower(),
-            Texto = texto ?? string.Empty,
-            ImageUrl = imagen ?? string.Empty,
-            Tipo = (int)tipo
-        };
+    [Command("modificar")]
+    [Description("Modifica un trigger existente (staff)")]
+    [RequireKamiSama]
+    public async Task Modificar(SlashCommandContext ctx)
+    {
+        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await triggersRepository.Upsert(trigger);
-        triggersState.SetTrigger(trigger);
-
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder
-        {
-            Title = "Trigger agregado",
-            Description = $"Trigger {Formatter.InlineCode(nombre)} agregado correctamente.",
-            Color = DiscordColor.Green
-        }));
+        await triggerEditorPanel.ModificarAsync(ctx);
     }
 
     [Command("eliminar")]
@@ -85,54 +68,6 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
         else
         {
             await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"Trigger {Formatter.InlineCode(nombre)} no pudo desactivarse.")));
-        }
-    }
-
-    [Command("setfrommessagetext")]
-    [Description("Crea o modifica un trigger segun el texto de un mensaje (staff)")]
-    [RequireKamiSama]
-    public async Task SetFromMessageText(
-        SlashCommandContext ctx,
-        [Parameter("Nombre")] [Description("Nombre del trigger")] string nombre,
-        [Parameter("Tipo")] [Description("Tipo de trigger")] TipoTrigger tipo,
-        [Parameter("Canal")] [Description("Canal del mensaje referenciado")] DiscordChannel channel,
-        [Parameter("IdMensaje")] [Description("Id del mensaje referenciado")] string messageId)
-    {
-        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        if (!ulong.TryParse(messageId, out ulong messageIdUlong))
-        {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"Formato de idMensaje referenciado incorrecto: {Formatter.InlineCode(messageId)}")));
-            return;
-        }
-
-        try
-        {
-            DiscordMessage message = await channel.GetMessageAsync(messageIdUlong);
-
-            Trigger trigger = new()
-            {
-                Nombre = nombre.ToLower(),
-                Texto = message.Content,
-                ImageUrl = string.Empty,
-                Tipo = (int)tipo
-            };
-
-            await triggersRepository.Upsert(trigger);
-            triggersState.SetTrigger(trigger);
-
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder
-            {
-                Title = "Trigger agregado",
-                Description = $"Trigger {Formatter.InlineCode(nombre)} agregado correctamente.",
-                Color = DiscordColor.Green
-            }));
-        }
-        catch (Exception ex)
-        {
-            await logService.LogException(ctx.Guild!, ex, "Trigger desde mensaje");
-
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"Trigger {Formatter.InlineCode(nombre)} no pudo crearse.")));
         }
     }
 

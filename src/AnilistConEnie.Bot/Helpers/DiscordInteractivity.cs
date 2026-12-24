@@ -362,16 +362,21 @@ public static class DiscordInteractivity
     /// Pestañas sobre un container de Components V2: cada pestaña tiene su encabezado y sus items, paginados
     /// de forma independiente con los botones de <see cref="BotonesNavegacion"/>. Los items por página se
     /// recortan para no pasar el límite de componentes del mensaje. Una pestaña sin items muestra
-    /// <see cref="TabV2.Vacio"/>. Admite entre 1 y 5 pestañas; los botones se deshabilitan tras 3 minutos de
-    /// inactividad o al acercarse al límite de vida de la interacción. Requiere que la respuesta ya haya sido
-    /// diferida.
+    /// <see cref="TabV2.Vacio"/>. Si la pestaña trae imagen, va debajo de los items en todas
+    /// sus páginas. Con <paramref name="botonesIntegrados"/> los botones van dentro del container, tras un
+    /// separador, en lugar de debajo. Una pestaña con <see cref="TabV2.Variantes"/> muestra, en vez de sus items,
+    /// los de la variante elegida (sin paginar) con una fila de botones propia al final de su contenido. Admite entre 1 y 5 pestañas; los botones se deshabilitan tras 3 minutos
+    /// de inactividad o al acercarse al límite de vida de la interacción. Requiere que la respuesta ya haya
+    /// sido diferida.
     /// </summary>
-    public static async Task SwitchTabsContainerV2Async(CommandContext ctx, IReadOnlyList<TabV2> tabs, int porPagina)
+    public static async Task SwitchTabsContainerV2Async(CommandContext ctx, IReadOnlyList<TabV2> tabs, int porPagina, bool botonesIntegrados = false)
     {
         if (tabs.Count is 0 or > 5) return;
 
         // Container, encabezado, separador, fila de pestañas y fila de navegación.
-        int overhead = 3 + (tabs.Count > 1 ? 1 + tabs.Count : 0) + 1 + BotonesNavegacion(false, false).Length;
+        int overhead = 3 + (tabs.Count > 1 ? 1 + tabs.Count : 0) + 1 + BotonesNavegacion(false, false).Length
+            + (botonesIntegrados ? 1 : 0)
+            + tabs.Max(t => (t.Thumbnail is null ? 0 : 2) + (t.Imagen is null ? 0 : 1));
 
         List<List<DiscordComponent>>[] paginas = [.. tabs.Select(t =>
         {
@@ -382,41 +387,78 @@ public static class DiscordInteractivity
 
         int activa = 0;
         int[] paginaPorTab = new int[tabs.Count];
+        int[] variantePorTab = new int[tabs.Count];
 
-        DiscordWebhookBuilder Build(bool inactivo)
+        async Task<DiscordWebhookBuilder> BuildAsync(bool inactivo)
         {
             TabV2 tab = tabs[activa];
+            VarianteTab? variante = tab.Variantes?[variantePorTab[activa]];
+            IReadOnlyList<DiscordComponent> items = variante?.Items ?? paginas[activa][paginaPorTab[activa]];
+            ImagenTab? imagen = variante is null ? tab.Imagen : variante.Imagen;
             int total = paginas[activa].Count;
             int pagina = paginaPorTab[activa];
 
             string encabezado = tab.Encabezado + (total > 1 ? $"\n-# Página {pagina + 1}/{total}" : string.Empty);
             List<DiscordComponent> componentes =
             [
-                new DiscordTextDisplayComponent(encabezado),
+                tab.Thumbnail is null
+                    ? new DiscordTextDisplayComponent(encabezado)
+                    : new DiscordSectionComponent(encabezado, new DiscordThumbnailComponent(tab.Thumbnail)),
                 new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Large)
             ];
-            if (tab.Items.Count == 0) componentes.Add(new DiscordTextDisplayComponent(tab.Vacio));
-            else componentes.AddRange(paginas[activa][pagina]);
+            if (items.Count == 0) componentes.Add(new DiscordTextDisplayComponent(tab.Vacio));
+            else componentes.AddRange(items);
+
+            if (imagen is not null)
+                componentes.Add(new DiscordMediaGalleryComponent([new DiscordMediaGalleryItem($"attachment://{imagen.NombreArchivo}")]));
+
+            if (tab.Variantes is not null)
+            {
+                componentes.Add(new DiscordActionRowComponent([.. tab.Variantes.Select((v, i) =>
+                    new DiscordButtonComponent(DiscordButtonStyle.Secondary, $"variante-{i}", v.Label, inactivo || i == variantePorTab[activa]))]));
+            }
+
+            List<DiscordActionRowComponent> filasBotones = [];
+            if (tabs.Count > 1)
+            {
+                filasBotones.Add(new DiscordActionRowComponent([.. tabs.Select((t, i) =>
+                    new DiscordButtonComponent(DiscordButtonStyle.Primary, $"tab-{i}", t.Label, inactivo || i == activa))]));
+            }
+
+            if (total > 1)
+                filasBotones.Add(new DiscordActionRowComponent(BotonesNavegacion(inactivo || pagina == 0, inactivo || pagina == total - 1)));
+
+            if (botonesIntegrados && filasBotones.Count > 0)
+            {
+                componentes.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Large));
+                componentes.AddRange(filasBotones);
+            }
 
             DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
                 .EnableV2Components()
                 .AddContainerComponent(new DiscordContainerComponent(componentes, color: tab.Color));
 
-            if (tabs.Count > 1)
+            if (!botonesIntegrados)
             {
-                builder.AddActionRowComponent(tabs.Select((t, i) =>
-                    new DiscordButtonComponent(DiscordButtonStyle.Primary, $"tab-{i}", t.Label, inactivo || i == activa)));
+                foreach (DiscordActionRowComponent fila in filasBotones)
+                    builder.AddActionRowComponent(fila);
             }
 
-            if (total > 1)
-                builder.AddActionRowComponent(BotonesNavegacion(inactivo || pagina == 0, inactivo || pagina == total - 1));
+            if (imagen is not null)
+                builder.AddFile(imagen.NombreArchivo, (await imagen.ObtenerAsync()).ToMemoryStream());
 
             return builder;
         }
 
-        if (tabs.Count == 1 && paginas[0].Count == 1)
+        // Sin la lista vacía de attachments, Discord conserva las imágenes de las pestañas anteriores.
+        bool hayImagenes = tabs.Any(t => t.Imagen is not null || t.Variantes?.Any(v => v.Imagen is not null) == true);
+        async Task<DiscordMessage> EditarAsync(bool inactivo) => hayImagenes && ctx is SlashCommandContext slash
+            ? await slash.Interaction.EditOriginalResponseAsync(await BuildAsync(inactivo), [])
+            : await ctx.EditResponseAsync(await BuildAsync(inactivo));
+
+        if (tabs.Count == 1 && paginas[0].Count == 1 && tabs[0].Variantes is null)
         {
-            await ctx.EditResponseAsync(Build(inactivo: false));
+            await EditarAsync(inactivo: false);
             return;
         }
 
@@ -427,7 +469,7 @@ public static class DiscordInteractivity
 
         while (true)
         {
-            DiscordMessage message = await ctx.EditResponseAsync(Build(inactivo: false));
+            DiscordMessage message = await EditarAsync(inactivo: false);
 
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero) break;
@@ -442,11 +484,13 @@ public static class DiscordInteractivity
             await response.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
             string id = response.Result.Id;
-            if (id.StartsWith("tab-", StringComparison.Ordinal)
-                && int.TryParse(id["tab-".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int t)
-                && t < tabs.Count)
+            if (IndiceBoton(id, "tab-") is { } t && t < tabs.Count)
             {
                 activa = t;
+            }
+            else if (IndiceBoton(id, "variante-") is { } v && v < tabs[activa].Variantes?.Count)
+            {
+                variantePorTab[activa] = v;
             }
             else
             {
@@ -454,8 +498,14 @@ public static class DiscordInteractivity
             }
         }
 
-        await ctx.EditResponseAsync(Build(inactivo: true));
+        await EditarAsync(inactivo: true);
     }
+
+    private static int? IndiceBoton(string id, string prefijo) =>
+        id.StartsWith(prefijo, StringComparison.Ordinal)
+        && int.TryParse(id[prefijo.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out int indice)
+            ? indice
+            : null;
 
     /// <summary>
     /// Pagina una lista en un container de Components V2 con botones de primera/anterior/siguiente/última página. Cada item se
@@ -594,4 +644,18 @@ public static class DiscordInteractivity
     };
 }
 
-public sealed record TabV2(string Id, string Label, string Encabezado, IReadOnlyList<DiscordComponent> Items, string Vacio, DiscordColor Color);
+public sealed record TabV2(string Id, string Label, string Encabezado, IReadOnlyList<DiscordComponent> Items, string Vacio, DiscordColor Color,
+    string? Thumbnail = null, ImagenTab? Imagen = null, IReadOnlyList<VarianteTab>? Variantes = null);
+
+/// <summary>Vista alternativa dentro de una pestaña (ej: el período de un gráfico). Hasta 5 por pestaña.</summary>
+public sealed record VarianteTab(string Label, IReadOnlyList<DiscordComponent> Items, ImagenTab? Imagen = null);
+
+/// <summary>Imagen adjunta de una pestaña: se genera la primera vez que se muestra y se reutiliza después.</summary>
+public sealed class ImagenTab(string nombreArchivo, Func<Task<byte[]>> generar)
+{
+    private Task<byte[]>? contenido;
+
+    public string NombreArchivo { get; } = nombreArchivo;
+
+    public Task<byte[]> ObtenerAsync() => contenido ??= generar();
+}

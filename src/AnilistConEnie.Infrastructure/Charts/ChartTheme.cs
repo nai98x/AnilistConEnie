@@ -87,8 +87,20 @@ internal static class ChartTheme
     }
 
     /// <summary>Ticks del eje Y con números compactos ("12,5k", "1,2M") para no ensanchar el margen izquierdo.</summary>
-    public static void CompactYTicks(Plot plot) =>
-        plot.Axes.Left.TickGenerator = new NumericAutomatic { LabelFormatter = Compact, MaxTickCount = 6 };
+    public static void CompactYTicks(Plot plot)
+    {
+        // Con un rango chico frente a los valores, el decimal de "95,1k" no alcanza para distinguir un
+        // tick del siguiente: ahí van los números completos.
+        AxisLimits limites = plot.Axes.GetLimits();
+        double unidad = limites.Top >= 1_000_000 ? 1_000_000 : 1_000;
+        bool completos = limites.Top >= 1_000 && limites.Top - limites.Bottom < unidad;
+
+        plot.Axes.Left.TickGenerator = new NumericAutomatic
+        {
+            LabelFormatter = completos ? value => value.ToString("N0", SpanishFormat) : Compact,
+            MaxTickCount = 6
+        };
+    }
 
     public static string Compact(double value) => Math.Abs(value) switch
     {

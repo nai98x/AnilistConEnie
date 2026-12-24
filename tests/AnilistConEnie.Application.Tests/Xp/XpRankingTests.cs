@@ -135,4 +135,38 @@ public class XpRankingTests
         Assert.Equal(200, pos.Diff);
         Assert.Equal(1ul, pos.RivalUserId);
     }
+
+    private static readonly DateTime Hoy = new(2026, 1, 11);
+
+    private static XpDiarioExtremos Extremos(long userId, DateTime primera, long ultimoXp) =>
+        new() { UserId = userId, PrimeraFecha = primera, PrimerXp = 0, UltimaFecha = Hoy, UltimoXp = ultimoXp };
+
+    [Fact]
+    public void PuestoCotorreo_HigherDailyAverage_RanksAboveHigherTotal()
+    {
+        List<XpDiarioExtremos> extremos =
+        [
+            Extremos(1, new DateTime(2025, 1, 11), 3650),
+            Extremos(2, new DateTime(2026, 1, 1), 1000)
+        ];
+
+        Assert.Equal(2, XpRanking.PuestoCotorreo(extremos, 1, Hoy));
+        Assert.Equal(1, XpRanking.PuestoCotorreo(extremos, 2, Hoy));
+    }
+
+    [Fact]
+    public void PuestoCotorreo_SameAverage_SharesPosition()
+    {
+        DateTime primera = new(2026, 1, 1);
+        List<XpDiarioExtremos> extremos = [Extremos(1, primera, 500), Extremos(2, primera, 500), Extremos(3, primera, 100)];
+
+        Assert.Equal(1, XpRanking.PuestoCotorreo(extremos, 2, Hoy));
+        Assert.Equal(3, XpRanking.PuestoCotorreo(extremos, 3, Hoy));
+    }
+
+    [Fact]
+    public void PuestoCotorreo_UserWithoutHistory_ReturnsNull()
+    {
+        Assert.Null(XpRanking.PuestoCotorreo([Extremos(1, new DateTime(2026, 1, 1), 500)], 9, Hoy));
+    }
 }

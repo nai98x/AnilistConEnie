@@ -64,6 +64,19 @@ public static class XpRanking
         return result;
     }
 
+    /// <summary>
+    /// Puesto del usuario en el cotorreo (promedio de XP ganada por día); los empates comparten puesto.
+    /// Devuelve <c>null</c> si el usuario no tiene historial diario.
+    /// </summary>
+    public static int? PuestoCotorreo(IReadOnlyList<XpDiarioExtremos> extremos, ulong userId, DateTime hoy)
+    {
+        XpDiarioExtremos? propio = extremos.FirstOrDefault(x => (ulong)x.UserId == userId);
+        if (propio is null) return null;
+
+        double promedio = propio.GetPromedio(hoy);
+        return 1 + extremos.Count(x => x.GetPromedio(hoy) > promedio);
+    }
+
     /// <summary>Ubica al usuario dentro de un ranking ya calculado y describe su posición relativa al rival relevante.</summary>
     public static RankPosition ResolvePosition(IReadOnlyList<XpRankEntry> rankings, ulong userId)
     {

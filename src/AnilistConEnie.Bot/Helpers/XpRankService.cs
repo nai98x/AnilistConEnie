@@ -19,7 +19,8 @@ public class XpRankService(
     RangoRoles rangoRoles,
     XpChartService xpChartService,
     IChartRenderer chartRenderer,
-    IXpUsuariosRepository xpUsuariosRepository)
+    IXpUsuariosRepository xpUsuariosRepository,
+    IXpDiarioRepository xpDiarioRepository)
 {
     public async Task ResponderAsync(SlashCommandContext ctx, DiscordUser user, bool efimero)
     {
@@ -55,46 +56,45 @@ public class XpRankService(
         List<UserDailyXp> chartHistory = await xpChartService.GetUserChartHistory(member.Id);
         chartHistory.Add(new UserDailyXp { Xp = rank.Total, Date = RelojServidor.Ahora, UserId = (long)member.Id });
 
-        Dictionary<string, DiscordInteractivity.TabContent> embeds = new();
+        bool esPropio = member.Id == ctx.User.Id;
+        int userRank = totalOrdered.FindIndex(x => (ulong)x.UserId == member.Id) + 1;
+
+        string encabezado =
+            $"## Experiencia de {member.DisplayName}\n" +
+            $"**{rank.Total.ToSpanish()}** {umaPoints} · {role.Mention} · Puesto **#{userRank}**";
+        string avatar = member.AvatarUrlPreferido();
+        DiscordColor color = role.Colors.PrimaryColor.Value == 0 ? DiscordEmojiHelper.GetColor() : role.Colors.PrimaryColor;
+
+        TabV2 Tab(string id, string label, List<DiscordComponent> items, ImagenTab? imagen = null, List<VarianteTab>? variantes = null) =>
+            new(id, label, encabezado, items, "(Sin datos)", color, avatar, imagen, variantes);
 
         #region Resumen
         double promedioXp = chartHistory.GetPromedio();
+        HashSet<long> participantes = [.. totalOrdered.Select(x => x.UserId)];
+        List<XpDiarioExtremos> extremos = [.. (await xpDiarioRepository.ObtenerExtremos()).Where(x => participantes.Contains(x.UserId))];
+        int? puestoCotorreo = XpRanking.PuestoCotorreo(extremos, member.Id, RelojServidor.Hoy);
         XpProgressionInfo prog = XpProgression.Describe(rank.Total);
         RangoEnum nextRango = prog.NextRango;
         long nextRangeXp = prog.NextRangeXp;
         long nextXp = prog.NextXp;
-        int mensajesNecesarios = prog.MensajesNecesarios;
+        string nextRangoName = ((Enum)nextRango).GetDescription();
 
-        int userRank = totalOrdered.FindIndex(x => (ulong)x.UserId == member.Id) + 1;
-
-        bool esPropio = member.Id == ctx.User.Id;
-        string tiene = esPropio ? "Tienes" : "Tiene";
-        string rangoActual = esPropio ? "Tu rango actual es" : "Su rango actual es";
-
-        string desc = $"### {tiene} {rank.Total.ToSpanish()} {umaPoints}\n\n- {rangoActual} {role.Mention}\n";
-        if (nextXp > 0) desc += $"- Obteniendo **{nextXp.ToSpanish()} {umaPoints}** {(esPropio ? "llegarás" : "llegará")} a **{((Enum)nextRango).GetDescription()}**\n";
-        desc += $"- {(esPropio ? "Eres" : "Es")} la persona **#{userRank}** con mas xp {umaPoints} del servidor\n";
-        desc += $"- {(esPropio ? "Estás" : "Está")} obteniendo en promedio **{promedioXp.ToSpanish()}** de xp por día\n";
-        if (nextXp > 0) desc += XpProgression.EstimarTiempo(nextXp, promedioXp, ((Enum)nextRango).GetDescription(), mensajesNecesarios, esPropio);
-
-        DiscordEmbedBuilder resumenEmbed = new DiscordEmbedBuilder()
-            .WithTitle($"Experiencia de {member.DisplayName}")
-            .WithThumbnail(member.AvatarUrlPreferido())
-            .WithDescription(desc);
+        List<DiscordComponent> resumen =
+        [
+            new DiscordTextDisplayComponent($"### Promedio diario\n**{promedioXp.ToSpanish()}** {umaPoints} por día" +
+                (puestoCotorreo is { } puesto ? $" · Puesto **#{puesto}** en cotorreo" : string.Empty))
+        ];
+        ImagenTab? progreso = null;
 
         if (nextXp > 0)
         {
-            byte[] progressBarImage = await chartRenderer.RenderAsync(XpCharts.ProgressBar(rank.Total, nextRangeXp));
-            const string progressBarFile = "xpchartprogress.png";
+            resumen.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Small));
+            resumen.Add(new DiscordTextDisplayComponent(
+                $"### Próximo rango: {rangoRoles.GetRoleByXp(ctx.Guild!, nextRangeXp).Mention}\n" +
+                $"- {(esPropio ? "Te" : "Le")} faltan **{nextXp.ToSpanish()}** {umaPoints}\n" +
+                XpProgression.EstimarTiempo(nextXp, promedioXp, nextRangoName, prog.MensajesNecesarios, esPropio)));
 
-            embeds.Add("Resumen", new DiscordInteractivity.TabContent(
-                resumenEmbed.WithImageUrl($"attachment://{progressBarFile}").Build(),
-                progressBarImage,
-                progressBarFile));
-        }
-        else
-        {
-            embeds.Add("Resumen", new DiscordInteractivity.TabContent(resumenEmbed.Build()));
+            progreso = new ImagenTab("xpchartprogress.png", () => chartRenderer.RenderAsync(XpCharts.ProgressBar(rank.Total, nextRangeXp)));
         }
         #endregion
 
@@ -106,58 +106,59 @@ public class XpRankService(
         {
             if (share.Value <= 0) continue;
 
-            (string label, string color, string motivo) = ChartColors.ForXpCategory(share.Category);
+            (string label, string colorCategoria, _) = ChartColors.ForXpCategory(share.Category);
 
-            valores.Add(new PieSlice(label, share.Value, color));
-            detalles.Add((share.Value, $"- {share.Value.ToSpanish()} {umaPoints} ({share.Percentage}%) fueron obtenidos por {motivo}"));
+            valores.Add(new PieSlice(label, share.Value, colorCategoria));
+            detalles.Add((share.Value, $"- **{label}**: {share.Value.ToSpanish()} {umaPoints} ({share.Percentage}%)"));
         }
 
-        byte[] pieImage = await chartRenderer.RenderAsync(XpCharts.Distribution(valores));
-        const string pieFile = "xpchartdistribution.png";
-
-        embeds.Add("Detalle", new DiscordInteractivity.TabContent(
-            new DiscordEmbedBuilder()
-                .WithTitle($"Experiencia de {member.DisplayName}")
-                .WithThumbnail(member.AvatarUrlPreferido())
-                .WithDescription($"### Total: {rank.Total.ToSpanish()} {umaPoints}\n" + string.Join("\n", detalles.OrderByDescending(x => x.Valor).Select(x => x.Detalle)))
-                .WithImageUrl($"attachment://{pieFile}")
-                .Build(),
-            pieImage,
-            pieFile));
+        List<DiscordComponent> detalle =
+        [
+            new DiscordTextDisplayComponent("### La experiencia fue obtenida de las siguientes formas:\n" + string.Join("\n", detalles.OrderByDescending(x => x.Valor).Select(x => x.Detalle)))
+        ];
+        ImagenTab distribucion = new("xpchartdistribution.png", () => chartRenderer.RenderAsync(XpCharts.Distribution(valores)));
         #endregion
 
         #region Historial
-        List<UserDailyXp> resultado = XpHistorialMuestreo.Muestrear(chartHistory, RelojServidor.Hoy, maximo: 60);
+        VarianteTab Evolucion(string label, string titulo, string archivo, List<UserDailyXp> puntos, Func<LineChartSpec> chart)
+        {
+            UserDailyXp inicio = puntos.MinBy(x => x.Xp)!;
+            double dias = (RelojServidor.Hoy - inicio.Date).TotalDays;
 
-        UserDailyXp minXpValue = resultado.MinBy(x => x.Xp)!;
-        RangoEnum prevRango = RangoXp.RangoAnterior(minXpValue.Xp);
-        long prevRangeXp = RangoXp.XpRequerida(prevRango);
-        long xpSubida = rank.Total - minXpValue.Xp;
-        double days = (RelojServidor.Hoy - minXpValue.Date).TotalDays;
-        long maxXpChart = (long)(resultado.Max(x => x.Xp) * 1.1);
+            string texto =
+                $"### {titulo}\n" +
+                $"- {(esPropio ? "Empezaste" : "Empezó")} teniendo **{inicio.Xp.ToSpanish()}** {umaPoints} ({inicio.Date.Day}/{inicio.Date.Month}/{inicio.Date.Year})\n" +
+                $"- En {dias.ToSpanish()} días {(esPropio ? "subiste" : "subió")} **{(rank.Total - inicio.Xp).ToSpanish()}** {umaPoints}";
 
-        string descHistorial =
-            $"### {tiene} {rank.Total.ToSpanish()} {umaPoints}\n\n- {rangoActual} {role.Mention}\n" +
-            $"- {(esPropio ? "Empezaste" : "Empezó")} teniendo **{minXpValue.Xp.ToSpanish()} {umaPoints}** ({minXpValue.Date.Day}/{minXpValue.Date.Month}/{minXpValue.Date.Year})\n" +
-            $"- En {days.ToSpanish()} dias {(esPropio ? "subiste" : "subió")} **{xpSubida.ToSpanish()} {umaPoints}**";
+            return new VarianteTab(label, [new DiscordTextDisplayComponent(texto)], new ImagenTab(archivo, () => chartRenderer.RenderAsync(chart())));
+        }
 
-        if (nextRango != prevRango && nextRango != RangoXp.RangoAnterior(rank.Total))
-            descHistorial += $"\n- El siguiente rango es **{((Enum)nextRango).GetDescription()}** llegando a **{nextRangeXp.ToSpanish()} {umaPoints}**";
+        VarianteTab EvolucionPeriodo(string label, string titulo, XpTopChartPeriodo periodo)
+        {
+            List<UserDailyXp> puntos = XpTopChartHistory.Build((long)member.Id, chartHistory, RelojServidor.Hoy, rank.Total, periodo);
+            return Evolucion(label, titulo, $"xpcharthistory{periodo.ToString().ToLowerInvariant()}.png", puntos,
+                () => XpCharts.HistoryAjustado([.. puntos.Select(x => (x.Xp, x.Date))]));
+        }
 
-        byte[] lineImage = await chartRenderer.RenderAsync(XpCharts.History([.. resultado.Select(x => (x.Xp, x.Date))], prevRangeXp, maxXpChart));
-        const string lineFile = "xpcharthistory.png";
+        List<UserDailyXp> historico = XpHistorialMuestreo.Muestrear(chartHistory, RelojServidor.Hoy, maximo: 60);
+        long minXpChart = RangoXp.XpRequerida(RangoXp.RangoAnterior(historico.Min(x => x.Xp)));
+        long maxXpChart = (long)(historico.Max(x => x.Xp) * 1.1);
 
-        embeds.Add("Historial", new DiscordInteractivity.TabContent(
-            new DiscordEmbedBuilder()
-                .WithTitle($"Experiencia de {member.DisplayName}")
-                .WithDescription(descHistorial)
-                .WithThumbnail(member.AvatarUrlPreferido())
-                .WithImageUrl($"attachment://{lineFile}")
-                .Build(),
-            lineImage,
-            lineFile));
+        List<VarianteTab> historial =
+        [
+            Evolucion("Histórico", "Evolución histórica", "xpcharthistory.png", historico,
+                () => XpCharts.History([.. historico.Select(x => (x.Xp, x.Date))], minXpChart, maxXpChart)),
+            EvolucionPeriodo("Anual", "Último año", XpTopChartPeriodo.Anual),
+            EvolucionPeriodo("Mensual", "Último mes", XpTopChartPeriodo.Mensual),
+            EvolucionPeriodo("Semanal", "Última semana", XpTopChartPeriodo.Semanal)
+        ];
         #endregion
 
-        await DiscordInteractivity.SwitchTabsAsync(ctx, embeds);
+        await DiscordInteractivity.SwitchTabsContainerV2Async(ctx,
+        [
+            Tab("resumen", "Resumen", resumen, progreso),
+            Tab("detalle", "Detalle", detalle, distribucion),
+            Tab("historial", "Historial", [], variantes: historial)
+        ], porPagina: 5, botonesIntegrados: true);
     }
 }

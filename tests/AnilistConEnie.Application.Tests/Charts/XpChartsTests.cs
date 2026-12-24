@@ -43,6 +43,24 @@ public class XpChartsTests
     }
 
     [Fact]
+    public void HistoryAjustado_Points_AddsMarginProportionalToVariation()
+    {
+        LineChartSpec spec = XpCharts.HistoryAjustado([(95000, new DateTime(2026, 1, 1)), (96000, new DateTime(2026, 1, 8))]);
+
+        Assert.Equal(94900, spec.Min);
+        Assert.Equal(96100, spec.Max);
+    }
+
+    [Fact]
+    public void HistoryAjustado_FlatNearZero_KeepsNonEmptyRangeWithoutNegatives()
+    {
+        LineChartSpec spec = XpCharts.HistoryAjustado([(5, new DateTime(2026, 1, 1)), (5, new DateTime(2026, 1, 8))]);
+
+        Assert.Equal(0, spec.Min);
+        Assert.Equal(15, spec.Max);
+    }
+
+    [Fact]
     public void TopMultiLine_LabelDates_FormatsWithoutLeadingZeros()
     {
         IReadOnlyList<LineSeries> series = [new("User", [1d, 2d], "#abcdef")];

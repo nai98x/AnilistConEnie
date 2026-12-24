@@ -20,6 +20,19 @@ public static class XpCharts
         Max: max,
         Fill: true);
 
+    /// <summary>
+    /// Historial con el eje ajustado a los valores del período, para que se note la variación aunque sea
+    /// chica frente a la XP total.
+    /// </summary>
+    public static LineChartSpec HistoryAjustado(IReadOnlyList<(long Xp, DateTime Date)> points)
+    {
+        long min = points.Min(x => x.Xp);
+        long max = points.Max(x => x.Xp);
+        long margen = Math.Max(10, (max - min) / 10);
+
+        return History(points, Math.Max(0, min - margen), max + margen);
+    }
+
     public static MultiLineChartSpec TopMultiLine(IReadOnlyList<LineSeries> series, IReadOnlyList<DateTime> labelDates, long min, long max) => new(
         Series: series,
         XLabels: [.. labelDates.Select(d => $"{d.Day}/{d.Month}/{d.Year}")],

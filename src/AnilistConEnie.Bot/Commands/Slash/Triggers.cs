@@ -2,6 +2,7 @@ using System.ComponentModel;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
+using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services.State;
@@ -12,6 +13,7 @@ using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.ContextChecks;
 using DSharpPlus.Commands.Processors.SlashCommands;
+using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Services;
@@ -36,11 +38,13 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
     [Command("modificar")]
     [Description("Modifica un trigger existente (staff)")]
     [RequireKamiSama]
-    public async Task Modificar(SlashCommandContext ctx)
+    public async Task Modificar(
+        SlashCommandContext ctx,
+        [Parameter("Nombre")] [Description("Trigger a modificar; si lo omites, lo eliges de una lista")] [SlashAutoCompleteProvider<TriggersAutoCompleteProvider>] string? nombre = null)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await triggerEditorPanel.ModificarAsync(ctx);
+        await triggerEditorPanel.ModificarAsync(ctx, nombre);
     }
 
     [Command("eliminar")]
@@ -48,7 +52,7 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
     [RequireKamiSama]
     public async Task Eliminar(
         SlashCommandContext ctx,
-        [Parameter("Nombre")] [Description("Trigger a desactivar")] string nombre)
+        [Parameter("Nombre")] [Description("Trigger a desactivar")] [SlashAutoCompleteProvider<TriggersAutoCompleteProvider>] string nombre)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 

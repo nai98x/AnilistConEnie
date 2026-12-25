@@ -74,17 +74,32 @@ public class TriggerEditorPanel(ITriggersRepository triggersRepository, Triggers
         await EditarAsync(modal.Result.Interaction, sesion, ctx.User, DateTimeOffset.UtcNow.Add(VidaPanel));
     }
 
-    public async Task ModificarAsync(SlashCommandContext ctx)
+    public async Task ModificarAsync(SlashCommandContext ctx, string? nombre)
     {
         await ctx.DeferResponseAsync();
         DateTimeOffset limite = DateTimeOffset.UtcNow.Add(VidaPanel);
 
-        Trigger? trigger = await ElegirTriggerAsync(ctx.Interaction, ctx.User, limite);
+        Trigger? trigger = string.IsNullOrWhiteSpace(nombre)
+            ? await ElegirTriggerAsync(ctx.Interaction, ctx.User, limite)
+            : await BuscarTriggerAsync(ctx.Interaction, nombre);
         if (trigger is null) return;
 
         TriggerBorrador original = TriggerEditor.Desde(trigger);
         Sesion sesion = new() { NombreOriginal = trigger.Nombre, Original = original, Borrador = original };
         await EditarAsync(ctx.Interaction, sesion, ctx.User, limite);
+    }
+
+    private async Task<Trigger?> BuscarTriggerAsync(DiscordInteraction ancla, string nombre)
+    {
+        IReadOnlyDictionary<string, Trigger> triggers = triggersState.GetActiveTriggers();
+        Trigger? trigger = triggers.GetValueOrDefault(nombre)
+            ?? triggers.Values.FirstOrDefault(x => x.Nombre.Equals(nombre.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (trigger is null)
+            await ancla.EditOriginalResponseAsync(new DiscordWebhookBuilder()
+                .AddEmbed(ErrorEmbed.De($"No existe el trigger {Formatter.InlineCode(StringHelper.Recortar(nombre, 200))}.")));
+
+        return trigger;
     }
 
     private async Task<Trigger?> ElegirTriggerAsync(DiscordInteraction ancla, DiscordUser usuario, DateTimeOffset limite)

@@ -53,7 +53,15 @@ public static class Program
             IHost host = CreateHostBuilder(args);
             Log.Information("Servicio principal iniciado correctamente");
 
-            await host.RunAsync();
+            CancellationToken apagado = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+            try
+            {
+                await host.RunAsync();
+            }
+            catch (Exception ex) when (apagado.IsCancellationRequested && EsDesconexionPedida(ex))
+            {
+                Log.Information("Servicio principal detenido");
+            }
         }
         catch (Exception ex)
         {
@@ -72,6 +80,12 @@ public static class Program
         && fuente is ScalarValue { Value: "DSharpPlus.Clients.IShardOrchestrator" }
         && logEvent.Properties.TryGetValue("reason", out LogEventPropertyValue? motivo)
         && motivo is ScalarValue { Value: GatewayDisconnectReason.UserRequested };
+
+    // Al apagarse, DSharpPlus lanza esta excepción aunque la desconexión la haya pedido el propio bot. El tipo es
+    // interno y no expone el motivo, así que solo se lo puede reconocer por el nombre y el mensaje.
+    private static bool EsDesconexionPedida(Exception ex) =>
+        ex.GetType().FullName == "DSharpPlus.Net.Gateway.GatewayConnectionException"
+        && ex.Message.Contains(nameof(GatewayDisconnectReason.UserRequested), StringComparison.Ordinal);
 
     private static IHost CreateHostBuilder(string[] args)
     {

@@ -336,10 +336,14 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await GrabarLogGeneralError(guild, $"{contexto}: {ex.Message}\n\n{Formatter.BlockCode(RecortarStackTrace(ex))}", ex);
+            await GrabarLogGeneralError(guild, $"{contexto}: {DescribirError(ex)}\n\n{Formatter.BlockCode(RecortarStackTrace(ex))}", ex);
             return false;
         }
     }
+
+    private static string DescribirError(Exception ex) => ex is BadRequestException rechazo
+        ? $"{rechazo.Message} ({rechazo.Code}: {rechazo.JsonMessage}) {StringHelper.Recortar(rechazo.Errors ?? string.Empty, 500)}".TrimEnd()
+        : ex.Message;
 
     private static string RecortarStackTrace(Exception ex)
     {
@@ -355,6 +359,6 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
             return;
         }
 
-        await GrabarLogGeneralError(guild, $"{contexto}: {ex.Message}\n\n{Formatter.BlockCode(RecortarStackTrace(ex))}", ex);
+        await GrabarLogGeneralError(guild, $"{contexto}: {DescribirError(ex)}\n\n{Formatter.BlockCode(RecortarStackTrace(ex))}", ex);
     }
 }

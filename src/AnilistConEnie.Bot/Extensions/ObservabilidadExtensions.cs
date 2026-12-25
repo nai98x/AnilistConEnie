@@ -45,6 +45,8 @@ public static class ObservabilidadExtensions
         services.AddOpenTelemetry()
             .WithTracing(tracing => tracing
                 .AddSource(FuentesTrazas)
+                // Va antes del exportador: los procesadores corren en el orden en que se agregan.
+                .AddProcessor(new RedactorUrlsProcessor())
                 .AddOtlpExporter())
             .WithMetrics(metrics => metrics
                 .AddMeter(Medidores)

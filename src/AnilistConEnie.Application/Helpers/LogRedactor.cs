@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace AnilistConEnie.Application.Helpers;
 
-public static class LogRedactor
+public static partial class LogRedactor
 {
     private static readonly string[] NombresSensibles = ["token", "password", "contraseña", "contrasena", "clave", "secret", "key"];
 
@@ -12,4 +14,12 @@ public static class LogRedactor
             ? "***"
             : valor;
     }
+
+    /// <summary>
+    /// Oculta el token de las URL de webhooks e interacciones de Discord: alcanza con la URL para publicar con ellas.
+    /// </summary>
+    public static string RedactarUrlDiscord(string url) => TokenEnUrl().Replace(url, "$1***");
+
+    [GeneratedRegex(@"(/(?:webhooks|interactions)/[0-9]+/)[^/?#]+")]
+    private static partial Regex TokenEnUrl();
 }

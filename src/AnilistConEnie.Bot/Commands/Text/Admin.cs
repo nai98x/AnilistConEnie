@@ -4,6 +4,7 @@ using AnilistConEnie.Bot.Helpers;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.TextCommands;
 using DSharpPlus.Entities;
+using DSharpPlus.Exceptions;
 
 namespace AnilistConEnie.Bot.Commands.Text;
 
@@ -41,24 +42,36 @@ public class Admin
             return;
         }
 
-        DiscordContainerComponent container = new(
-            [new DiscordTextDisplayComponent($"{candidatos.Count} emote(s) para robar:")],
-            color: DiscordEmojiHelper.GetColor());
+        try
+        {
+            await ctx.RespondAsync(MensajeYoink(candidatos, conIconos: true));
+        }
+        catch (BadRequestException)
+        {
+            // Discord rechaza el mensaje entero si el emote de algún botón ya fue borrado.
+            await ctx.RespondAsync(MensajeYoink(candidatos, conIconos: false));
+        }
+    }
+
+    private static DiscordMessageBuilder MensajeYoink(List<(string Name, ulong Id, bool Animated)> candidatos, bool conIconos)
+    {
+        string texto = $"{candidatos.Count} emote(s) para robar:";
+        if (!conIconos) texto += "\n-# Van sin vista previa porque alguno fue borrado de su servidor. Puede que ese ya no se pueda robar.";
 
         DiscordMessageBuilder builder = new DiscordMessageBuilder()
             .EnableV2Components()
-            .AddContainerComponent(container);
+            .AddContainerComponent(new DiscordContainerComponent([new DiscordTextDisplayComponent(texto)], color: DiscordEmojiHelper.GetColor()));
 
         foreach ((string Name, ulong Id, bool Animated)[] fila in candidatos.Chunk(MaxBotonesPorFila))
         {
             builder.AddActionRowComponent(fila.Select(e => new DiscordButtonComponent(
                 DiscordButtonStyle.Secondary,
                 $"yoink-{e.Id}-{(e.Animated ? 1 : 0)}-{e.Name}",
-                "Yoink",
-                emoji: new DiscordComponentEmoji(e.Id))));
+                conIconos ? "Yoink" : e.Name,
+                emoji: conIconos ? new DiscordComponentEmoji(e.Id) : null!)));
         }
 
-        await ctx.RespondAsync(builder);
+        return builder;
     }
 
     private static int MaxEmojiSlots(DiscordPremiumTier tier) => tier switch

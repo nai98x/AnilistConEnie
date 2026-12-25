@@ -38,8 +38,6 @@ public class TriggerEditorPanel(ITriggersRepository triggersRepository, Triggers
     private const string BotonGuardar = $"{PrefijoComponentes}guardar";
     private const string BotonDescartar = $"{PrefijoComponentes}descartar";
     private const string SelectElegirTrigger = $"{PrefijoComponentes}elegir";
-    private const string BotonPaginaAnterior = $"{PrefijoComponentes}anterior";
-    private const string BotonPaginaSiguiente = $"{PrefijoComponentes}siguiente";
 
     private const string InputNombre = "nombre";
     private const string InputTexto = "texto";
@@ -136,15 +134,12 @@ public class TriggerEditorPanel(ITriggersRepository triggersRepository, Triggers
                 case SelectElegirTrigger:
                     if (ValorElegido(componente) is { } indice && indice < triggers.Count) return triggers[indice];
                     break;
-                case BotonPaginaAnterior:
-                    pagina = Math.Max(0, pagina - 1);
-                    break;
-                case BotonPaginaSiguiente:
-                    pagina = Math.Min(totalPaginas - 1, pagina + 1);
-                    break;
                 case BotonDescartar:
                     await ancla.EditOriginalResponseAsync(RenderEleccionCerrada("Modificación cancelada."));
                     return null;
+                default:
+                    pagina = DiscordInteractivity.NuevaPagina(componente.Id, pagina, totalPaginas);
+                    break;
             }
         }
     }
@@ -179,10 +174,7 @@ public class TriggerEditorPanel(ITriggersRepository triggersRepository, Triggers
 
         List<DiscordButtonComponent> botones = [];
         if (totalPaginas > 1)
-        {
-            botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonPaginaAnterior, "Anterior", pagina == 0));
-            botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonPaginaSiguiente, "Siguiente", pagina == totalPaginas - 1));
-        }
+            botones.AddRange(DiscordInteractivity.BotonesNavegacion(pagina == 0, pagina == totalPaginas - 1));
         botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Cancelar"));
 
         return new DiscordWebhookBuilder()

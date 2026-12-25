@@ -177,7 +177,7 @@ public class Usuarios(
         await ctx.RespondAsync(builder);
     }
 
-    [Command("deletebirthday")]
+    [Command("delete_birthday")]
     [Description("Elimina tu cumpleaños")]
     public async Task DeleteBirthday(SlashCommandContext ctx)
     {

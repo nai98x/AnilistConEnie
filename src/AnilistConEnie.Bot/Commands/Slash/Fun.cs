@@ -125,7 +125,7 @@ public class Fun(
         }).AddFile("imagen.png", imagen.ToMemoryStream()));
     }
 
-    [Command("shiprandom")]
+    [Command("ship_random")]
     [Description("Elijo una ship del servidor")]
     public async Task ShipRandom(SlashCommandContext ctx)
     {
@@ -157,7 +157,7 @@ public class Fun(
         }).AddFile("imagen.png", imagen.ToMemoryStream()));
     }
 
-    [Command("truelove")]
+    [Command("true_love")]
     [Description("Elige el amor verdadero de un usuario")]
     public async Task TrueLove(
         SlashCommandContext ctx,
@@ -275,7 +275,7 @@ public class Fun(
         }
     }
 
-    [Command("fuckmarrykill")]
+    [Command("fuck_marry_kill")]
     [Description("Juego de cojer casarse o matar")]
     public async Task FuckMarryKill(
         SlashCommandContext ctx,

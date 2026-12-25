@@ -783,7 +783,7 @@ public class Admin(
     private static string EnlaceBaneado(UsuarioAnilistBaneado baneado) =>
         Formatter.MaskedUrl($"AniList #{baneado.AnilistUserId}", new Uri($"https://anilist.co/user/{baneado.AnilistUserId}"));
 
-    [Command("baneados_anilist")]
+    [Command("anilist_baneados")]
     [Description("Lista de perfiles baneados de AniList")]
     public async Task BaneadosAnilist(SlashCommandContext ctx)
     {

@@ -433,7 +433,7 @@ public class Xp(
             headerThumbnail: RankThumbnail);
     }
 
-    [Command("listaproxrango")]
+    [Command("proximos_rangos")]
     [Description("Muestra las personas que estan por subir de rango")]
     public async Task ProxPorSubirRango(SlashCommandContext ctx)
     {

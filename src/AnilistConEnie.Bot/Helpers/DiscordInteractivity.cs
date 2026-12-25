@@ -166,7 +166,7 @@ public static class DiscordInteractivity
     /// <summary>
     /// Muestra varios embeds (uno por pestaña) en un único mensaje, con un botón por pestaña para
     /// alternar entre ellos. La pestaña activa queda con su botón deshabilitado. Admite entre 1 y 5
-    /// pestañas. Los botones se deshabilitan tras 2 minutos de inactividad o al acercarse al límite
+    /// pestañas. Los botones se deshabilitan tras 3 minutos de inactividad o al acercarse al límite
     /// de vida de la interacción (15 minutos por regla de Discord), lo que ocurra primero.
     /// </summary>
     public static Task SwitchTabsAsync(CommandContext ctx, Dictionary<string, DiscordEmbed> tabs) =>
@@ -190,7 +190,7 @@ public static class DiscordInteractivity
         // antes para alcanzar a editar el mensaje y dejar los botones deshabilitados mientras el
         // token sigue siendo válido.
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMinutes(14);
-        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(2);
+        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(3);
 
         string activeTab = tabs.First().Key;
 
@@ -273,11 +273,11 @@ public static class DiscordInteractivity
 
     /// <summary>
     /// Muestra distintas vistas (una por pestaña) como embed, cada una paginada de forma independiente
-    /// con botones "Anterior"/"Siguiente" si no entra en una sola página (generar las páginas de cada
+    /// con los botones de <see cref="BotonesNavegacion"/> si no entra en una sola página (generar las páginas de cada
     /// pestaña con <see cref="GenerarPaginasPorLineas"/>). Los botones de pestaña solo se muestran si hay
     /// más de una; los de paginación solo si la pestaña activa tiene más de una página. Si hay una sola
     /// pestaña con una sola página, se muestra directo sin botones. Admite entre 1 y 5 pestañas; los
-    /// botones de paginación van en una fila aparte, debajo de las pestañas. Los botones se deshabilitan tras 2
+    /// botones de paginación van en una fila aparte, debajo de las pestañas. Los botones se deshabilitan tras 3
     /// minutos de inactividad o al acercarse al límite de vida de la interacción (15 minutos por regla de
     /// Discord). Requiere que la respuesta ya haya sido diferida.
     /// </summary>
@@ -306,8 +306,7 @@ public static class DiscordInteractivity
             if (totalPaginas > 1)
             {
                 int pagina = paginaPorTab[tab.Id];
-                botonesPaginas.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "anterior", "Anterior", botonesDeshabilitados || pagina == 0));
-                botonesPaginas.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, "siguiente", "Siguiente", botonesDeshabilitados || pagina == totalPaginas - 1));
+                botonesPaginas.AddRange(BotonesNavegacion(botonesDeshabilitados || pagina == 0, botonesDeshabilitados || pagina == totalPaginas - 1));
             }
 
             if (botonesTabs.Count > 0) builder.AddActionRowComponent(botonesTabs);
@@ -325,7 +324,7 @@ public static class DiscordInteractivity
         InteractivityExtension interactivity = ctx.ServiceProvider.GetRequiredService<InteractivityExtension>();
 
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMinutes(14);
-        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(2);
+        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(3);
 
         while (true)
         {
@@ -350,14 +349,7 @@ public static class DiscordInteractivity
             }
             else
             {
-                int totalPaginas = tabs.First(t => t.Id == activeTab).Paginas.Count;
-                int pagina = paginaPorTab[activeTab];
-                paginaPorTab[activeTab] = id switch
-                {
-                    "anterior" => Math.Max(0, pagina - 1),
-                    "siguiente" => Math.Min(totalPaginas - 1, pagina + 1),
-                    _ => pagina
-                };
+                paginaPorTab[activeTab] = NuevaPagina(id, paginaPorTab[activeTab], tabs.First(t => t.Id == activeTab).Paginas.Count);
             }
         }
 

@@ -277,6 +277,51 @@ public class Xp(
             .AddFile("xpchartcountries.png", image.ToMemoryStream()));
     }
 
+    [Command("top_genero")]
+    [Description("Muestra el ranking de experiencia del servidor por género")]
+    public async Task TopGenero(SlashCommandContext ctx)
+    {
+        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        await ctx.DeferResponseAsync();
+
+        List<UserXp> serverRanking = await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!);
+        DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
+
+        ulong[] rolesGenero = [config.Roles.GeneroMasculino, config.Roles.GeneroFemenino, config.Roles.GeneroNeutro, config.Roles.GeneroMixto];
+
+        Dictionary<ulong, (string Nombre, long Xp)> xpPorGenero = [];
+        foreach (UserXp ranking in serverRanking)
+        {
+            if (!ctx.Guild!.Members.TryGetValue((ulong)ranking.UserId, out DiscordMember? member)) continue;
+
+            DiscordRole? genero = member.Roles.Where(x => rolesGenero.Contains(x.Id)).MinBy(x => Array.IndexOf(rolesGenero, x.Id));
+            if (genero is null) continue;
+
+            xpPorGenero[genero.Id] = (genero.Name, xpPorGenero.GetValueOrDefault(genero.Id).Xp + ranking.Total);
+        }
+
+        if (xpPorGenero.Values.Sum(x => x.Xp) == 0)
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No hay miembros con rol de género y experiencia registrada.")));
+            return;
+        }
+
+        List<PieSlice> slices = xpPorGenero
+            .OrderByDescending(x => x.Value.Xp)
+            .Select(x => new PieSlice(x.Value.Nombre, x.Value.Xp, ChartColors.ForIndex(Array.IndexOf(rolesGenero, x.Key))))
+            .ToList();
+
+        byte[] image = await chartRenderer.RenderAsync(XpCharts.Distribution(slices));
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder()
+            .AddEmbed(new DiscordEmbedBuilder()
+                .WithTitle("Top de experiencia por género")
+                .WithDescription(string.Join("\n", xpPorGenero.Values.OrderByDescending(x => x.Xp).Select(x => $"**{x.Nombre}**: {x.Xp.ToSpanish()} {umaPoints}")))
+                .WithImageUrl("attachment://xpchartgenero.png"))
+            .AddFile("xpchartgenero.png", image.ToMemoryStream()));
+    }
+
     [Command("top_parcial")]
     [Description("Muestra el ranking de experiencia ganada en el período en curso")]
     public async Task TopPorFecha(

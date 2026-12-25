@@ -59,6 +59,8 @@ public class BotConfiguration
         public required ulong Grinch { get; init; }
         public required ulong GeneroMasculino { get; init; }
         public required ulong GeneroFemenino { get; init; }
+        public required ulong GeneroNeutro { get; init; }
+        public required ulong GeneroMixto { get; init; }
         public required ulong OtrosPais { get; init; }
         public required RangosConfiguration Rangos { get; init; }
         public required IReadOnlyList<ColorRangoConfiguration> ColoresRango { get; init; }
@@ -164,6 +166,8 @@ public class BotConfiguration
                 Grinch = RequireUlong(roles, "Grinch"),
                 GeneroMasculino = RequireUlong(roles, "GeneroMasculino"),
                 GeneroFemenino = RequireUlong(roles, "GeneroFemenino"),
+                GeneroNeutro = RequireUlong(roles, "GeneroNeutro"),
+                GeneroMixto = RequireUlong(roles, "GeneroMixto"),
                 OtrosPais = RequireUlong(roles, "OtrosPais"),
                 Rangos = new RolesConfiguration.RangosConfiguration
                 {

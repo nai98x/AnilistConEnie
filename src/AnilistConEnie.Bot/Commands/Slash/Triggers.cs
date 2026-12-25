@@ -71,7 +71,7 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
         }
         else
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"Trigger {Formatter.InlineCode(nombre)} no pudo desactivarse.")));
+            await ctx.ResponderErrorAsync($"Trigger {Formatter.InlineCode(nombre)} no pudo desactivarse.");
         }
     }
 
@@ -94,21 +94,27 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
             return;
         }
 
-        string desc = string.Empty;
-        foreach (IGrouping<int, KeyValuePair<string, Trigger>> tipo in activeTriggers.GroupBy(x => x.Value.Tipo).OrderBy(x => x.Key))
-        {
-            IOrderedEnumerable<KeyValuePair<string, Trigger>> tipoOrdered = tipo.ToList().OrderBy(x => x.Key);
-            string tipoNombre = ((TipoTrigger)tipo.Key).GetDescription();
-            desc += $"**{tipoNombre}**:\n" +
-                    $"- {string.Join(", ", tipoOrdered.Select(x => $"`{x.Key}`"))}";
-            desc += "\n\n";
-        }
+        await ctx.DeferResponseAsync();
 
-        await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(new DiscordEmbedBuilder
-        {
-            Title = "Triggers del server",
-            Description = StringHelper.NormalizarDescription(desc),
-            Color = DiscordColor.Green
-        }));
+        await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx,
+        [
+            .. activeTriggers
+                .GroupBy(x => x.Value.Tipo)
+                .OrderBy(x => x.Key)
+                .Select(tipo =>
+                {
+                    string nombreTipo = ((TipoTrigger)tipo.Key).GetDescription();
+                    string lineas = string.Join('\n', tipo
+                        .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase)
+                        .Select(x => $"- {Formatter.InlineCode(StringHelper.Recortar(x.Key.ReplaceLineEndings(" "), MaxLargoListado))}"));
+                    DiscordEmbedBuilder plantilla = new DiscordEmbedBuilder().WithTitle($"Triggers del server: {nombreTipo}").WithColor(DiscordColor.Green);
+
+                    return ($"tipo-{tipo.Key}", $"{nombreTipo} ({tipo.Count()})", DiscordInteractivity.GenerarPaginasPorLineas(lineas, TriggersPorPagina, plantilla));
+                })
+        ]);
     }
+
+    private const int TriggersPorPagina = 20;
+
+    private const int MaxLargoListado = 100;
 }

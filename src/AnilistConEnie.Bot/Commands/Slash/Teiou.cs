@@ -1,10 +1,10 @@
 using System.ComponentModel;
-using System.Globalization;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces.Repositories;
+using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
@@ -64,14 +64,9 @@ public class Teiou(CooldownsSettings cooldownsSettings, RangoRoles rangoRoles, I
         }
         else
         {
-            NumberFormatInfo nfi = new CultureInfo("es-ES", false).NumberFormat;
-            nfi.NumberDecimalSeparator = ",";
-            nfi.NumberGroupSeparator = ".";
-            nfi.NumberDecimalDigits = 0;
+            DateTimeOffset disponible = new(DateTime.SpecifyKind(cooldown.Value, DateTimeKind.Utc));
 
-            double horas = (cooldown.Value - DateTime.UtcNow).TotalHours;
-
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Debes esperar {horas.ToString("N", nfi)} horas para volver a utilizar el comando")));
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Podrás volver a usar el comando {Formatter.Timestamp(disponible, TimestampFormat.RelativeTime)}.")));
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using AnilistConEnie.Application.Anilist;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Helpers;
@@ -145,13 +146,15 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         await DiscordInteractivity.SwitchTabsPaginadoAsync(ctx, tabs);
     }
     
-    [Command("usuarioanilist")]
+    [Command("usuario_anilist_en_server")]
     [Description("Busca un usuario de AniList para saber si se encuentra en el servidor")]
-    public async Task Busqueda(SlashCommandContext ctx, [Parameter("Nombre")][Description("Nombre de usuario en AniList")] string buscar)
+    public async Task Busqueda(SlashCommandContext ctx, [Parameter("Nombre")][Description("Nombre de usuario o URL del perfil de AniList")] string perfil)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
         await ctx.DeferResponseAsync();
+
+        string buscar = AnilistProfileUrl.ExtractUserName(perfil);
 
         AnilistUser? usuarioAnilist;
         try
@@ -164,27 +167,32 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
             return;
         }
 
-        if (usuarioAnilist is not null)
+        if (usuarioAnilist is null)
         {
-            UsuarioAnilist? vinculado = (await usuariosRepository.GetVinculados()).Find(x => x.AnilistURL == usuarioAnilist.SiteUrl);
-            if (vinculado is not null && ctx.Guild!.Members.TryGetValue((ulong)vinculado.UserId, out DiscordMember? miembro))
-            {
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
-                {
-                    Title = "Usuario encontrado",
-                    Description = $"El usuario de AniList `{buscar}` se encuentra en el servidor y es `{miembro.DisplayName}` ({miembro.Mention})",
-                    Color = DiscordColor.Green
-                }.WithThumbnail(miembro.AvatarUrlPreferido())));
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No existe ningún usuario `{buscar}` en AniList.")));
+            return;
+        }
 
-                return;
-            }
+        string enlace = Formatter.MaskedUrl(usuarioAnilist.Name, new Uri(usuarioAnilist.SiteUrl));
+
+        UsuarioAnilist? vinculado = (await usuariosRepository.GetVinculados()).Find(x => x.AnilistURL == usuarioAnilist.SiteUrl);
+        if (vinculado is not null && ctx.Guild!.Members.TryGetValue((ulong)vinculado.UserId, out DiscordMember? miembro))
+        {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
+            {
+                Title = "Usuario encontrado",
+                Description = $"El usuario de AniList {enlace} se encuentra en el servidor y es `{miembro.DisplayName}` ({miembro.Mention})",
+                Color = DiscordColor.Green
+            }.WithThumbnail(miembro.AvatarUrlPreferido())));
+
+            return;
         }
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
         {
-            Title = "Usuario no encontrado",
-            Description = $"El usuario `{buscar}` no se encuentra en el servidor",
-            Color = DiscordColor.Red
+            Title = "No está en el servidor",
+            Description = $"El usuario {enlace} existe en AniList, pero no está vinculado a ningún miembro del servidor.",
+            Color = DiscordColor.Yellow
         }));
     }
 }

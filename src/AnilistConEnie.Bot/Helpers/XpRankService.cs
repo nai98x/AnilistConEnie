@@ -29,13 +29,13 @@ public class XpRankService(
         DiscordMember? member = user.Id == ctx.User.Id ? ctx.Member : ctx.Guild!.Members.GetValueOrDefault(user.Id);
         if (member is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{user.Mention} no se encuentra en el servidor")));
+            await ctx.ResponderErrorAsync($"{user.Mention} no se encuentra en el servidor");
             return;
         }
 
         if (member.IsBot)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{user.Mention} es un bot. Los bots no pueden obtener experiencia.")));
+            await ctx.ResponderErrorAsync($"{user.Mention} es un bot. Los bots no pueden obtener experiencia.");
             return;
         }
 
@@ -44,9 +44,9 @@ public class XpRankService(
 
         if (rank.Total <= 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(member.Id == ctx.User.Id
+            await ctx.ResponderErrorAsync(member.Id == ctx.User.Id
                 ? "Todavía no tienes experiencia. Se obtiene participando en el servidor."
-                : $"{member.DisplayName} todavía no tiene experiencia.")));
+                : $"{member.DisplayName} todavía no tiene experiencia.");
             return;
         }
 

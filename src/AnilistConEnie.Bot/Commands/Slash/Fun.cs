@@ -161,9 +161,11 @@ public class Fun(
     [Description("Elige el amor verdadero de un usuario")]
     public async Task TrueLove(
         SlashCommandContext ctx,
-        [Parameter("Usuario")] [Description("El usuario del que quieres ver su ship")] DiscordUser usuario)
+        [Parameter("Usuario")] [Description("El usuario del que quieres ver su amor verdadero; si lo omites, eres tú")] DiscordUser? elegido = null)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        DiscordUser usuario = elegido ?? ctx.User;
 
         await ctx.DeferResponseAsync();
 
@@ -232,9 +234,9 @@ public class Fun(
 
         await ctx.DeferResponseAsync(true);
 
-        if (subirImagenState.EnCooldown(ctx.User.Id, DateTime.UtcNow))
+        if (subirImagenState.EnCooldown(ctx.User.Id, DateTime.UtcNow, out DateTime proximaSubida))
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Debes esperar {subirImagenSettings.CooldownMinutos} minutos entre subidas de imágenes")));
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Podrás subir otra imagen {Formatter.Timestamp(new DateTimeOffset(proximaSubida), TimestampFormat.RelativeTime)}.")));
             return;
         }
 
@@ -303,76 +305,16 @@ public class Fun(
 
         List<DiscordMember> elegidos = [elegido1, elegido2, elegido3];
 
-        DiscordMessage elegirMsg = await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
-            .AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Cojer, casarse o matar")
-                .WithDescription($"{ctx.User.Mention}, elige a quien te quieres cojer, casarte o matar:\n\n" +
-                                 $"- {elegido1.DisplayName}\n- {elegido2.DisplayName}\n- {elegido3.DisplayName}"))
-            .AddActionRowComponent(new DiscordButtonComponent(DiscordButtonStyle.Primary, "btnElegirFMK", "Elegir")));
-
-        InteractivityResult<ComponentInteractionCreatedEventArgs> btnInteraction =
-            await interactivity.WaitForButtonAsync(elegirMsg, ctx.User, TimeSpan.FromMinutes(5)).EsperandoUsuario();
-
-        if (btnInteraction.TimedOut)
+        Dictionary<ulong, AccionFmk>? reparto = await PedirRepartoFmkAsync(ctx, elegidos);
+        if (reparto is null)
         {
             await ctx.Interaction.DeleteOriginalResponseAsync();
             return;
         }
 
-        const string placeholder = "Escribe 1 para cojer/follar, 2 para casarse o 3 para matar";
-        string modalId = $"modal-{btnInteraction.Result.Interaction.Id}";
-
-        DiscordModalBuilder modal = new DiscordModalBuilder()
-            .WithCustomId(modalId)
-            .WithTitle("Cojer, casarse o matar");
-
-        foreach (DiscordMember usr in elegidos)
-        {
-            modal.AddTextInput(
-                new DiscordTextInputComponent($"{usr.Id}", placeholder, null, true, DiscordTextInputStyle.Short, 1, 1),
-                usr.DisplayName);
-        }
-
-        await btnInteraction.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.Modal, modal);
-
-        InteractivityResult<ModalSubmittedEventArgs> modalInteraction =
-            await interactivity.WaitForModalAsync(modalId, ctx.User, TimeSpan.FromMinutes(5)).EsperandoUsuario();
-
-        if (modalInteraction.TimedOut)
-        {
-            await ctx.Interaction.DeleteOriginalResponseAsync();
-            return;
-        }
-
-        await modalInteraction.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-
-        ulong cojer = 0, casarse = 0, matar = 0;
-        foreach (KeyValuePair<string, IModalSubmission> valor in modalInteraction.Result.Values)
-        {
-            string respuesta = valor.Value is TextInputModalSubmission texto ? texto.Value : string.Empty;
-            switch (respuesta)
-            {
-                case "1":
-                    if (cojer != 0) { await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Solo te puedes cojer a uno")); return; }
-                    cojer = ulong.Parse(valor.Key);
-                    break;
-                case "2":
-                    if (casarse != 0) { await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Solo puedes casarte con uno")); return; }
-                    casarse = ulong.Parse(valor.Key);
-                    break;
-                case "3":
-                    if (matar != 0) { await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Solo puedes matar a uno")); return; }
-                    matar = ulong.Parse(valor.Key);
-                    break;
-                default:
-                    await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("Los valores deben ser 1, 2 o 3"));
-                    return;
-            }
-        }
-
-        DiscordMember usrCasarte = elegidos.First(x => x.Id == casarse);
-        DiscordMember usrCojer = elegidos.First(x => x.Id == cojer);
-        DiscordMember usrMatar = elegidos.First(x => x.Id == matar);
+        DiscordMember usrCasarte = elegidos.First(x => reparto[x.Id] == AccionFmk.Casarse);
+        DiscordMember usrCojer = elegidos.First(x => reparto[x.Id] == AccionFmk.Cojer);
+        DiscordMember usrMatar = elegidos.First(x => reparto[x.Id] == AccionFmk.Matar);
 
         HttpClient client = httpClientFactory.CreateClient();
         byte[] imagen = File.ReadAllBytes(ImagePath(FuckMarryKillTemplate));
@@ -383,6 +325,70 @@ public class Fun(
         await ctx.EditResponseAsync(new DiscordWebhookBuilder()
             .WithContent($"# Cojer, casarse o matar\n\n- Se casó con {usrCasarte.DisplayName}\n- Se cojió/folló a {usrCojer.DisplayName}\n- Mató a {usrMatar.DisplayName}\n")
             .AddFile("imagen.png", imagen.ToMemoryStream()));
+    }
+
+    private enum AccionFmk
+    {
+        Cojer,
+        Casarse,
+        Matar
+    }
+
+    private async Task<Dictionary<ulong, AccionFmk>?> PedirRepartoFmkAsync(SlashCommandContext ctx, List<DiscordMember> elegidos)
+    {
+        DateTimeOffset limite = DateTimeOffset.UtcNow.AddMinutes(10);
+        Dictionary<ulong, AccionFmk> reparto = [];
+        string? modalAbierto = null;
+        string aviso = string.Empty;
+
+        while (true)
+        {
+            DiscordMessage mensaje = await ctx.EditResponseAsync(new DiscordWebhookBuilder()
+                .AddEmbed(new DiscordEmbedBuilder()
+                    .WithTitle("Cojer, casarse o matar")
+                    .WithDescription($"{ctx.User.Mention}, elige a quien te quieres cojer, casarte o matar:\n\n" +
+                                     string.Join("\n", elegidos.Select(x => $"- {x.DisplayName}")) + aviso))
+                .AddActionRowComponent(new DiscordButtonComponent(DiscordButtonStyle.Primary, "btnElegirFMK", "Elegir")));
+
+            TimeSpan espera = limite - DateTimeOffset.UtcNow;
+            if (espera <= TimeSpan.Zero) return null;
+
+            (ComponentInteractionCreatedEventArgs? boton, ModalSubmittedEventArgs? modal) =
+                await DiscordInteractivity.EsperarInteraccionAsync(interactivity, mensaje, ctx.User, modalAbierto, haySelect: false, espera);
+
+            if (boton is not null)
+            {
+                modalAbierto = $"modal-{boton.Interaction.Id}";
+                await boton.Interaction.CreateResponseAsync(DiscordInteractionResponseType.Modal, ModalFmk(modalAbierto, elegidos, reparto));
+                continue;
+            }
+
+            if (modal is null) return null;
+
+            modalAbierto = null;
+            await modal.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+
+            reparto = elegidos.ToDictionary(x => x.Id, x => Enum.Parse<AccionFmk>(((RadioGroupModalSubmission)modal.Values[$"{x.Id}"]).Value!));
+            if (reparto.Values.Distinct().Count() == elegidos.Count) return reparto;
+
+            aviso = "\n\n⚠️ Debes elegir una opción distinta para cada persona. Vuelve a intentarlo.";
+        }
+    }
+
+    private static DiscordModalBuilder ModalFmk(string modalId, List<DiscordMember> elegidos, Dictionary<ulong, AccionFmk> reparto)
+    {
+        DiscordModalBuilder modal = new DiscordModalBuilder()
+            .WithCustomId(modalId)
+            .WithTitle("Cojer, casarse o matar");
+
+        foreach (DiscordMember miembro in elegidos)
+        {
+            modal.AddRadioGroup(new DiscordRadioGroupComponent($"{miembro.Id}",
+                Enum.GetValues<AccionFmk>().Select(x => new DiscordRadioGroupOption(x.ToString(), x.ToString(), null,
+                    reparto.TryGetValue(miembro.Id, out AccionFmk previa) && previa == x)).ToList(), true), miembro.DisplayName);
+        }
+
+        return modal;
     }
 
     [Command("boludometro")]
@@ -487,7 +493,7 @@ public class Fun(
 
         if (BoludometroCalculator.BoluditoDelDia(candidatos, hoy.Year, hoy.Month, hoy.Day) is not { } boludito)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No hay miembros activos en la comunidad.")));
+            await ctx.ResponderErrorAsync("No hay miembros activos en la comunidad.");
             return;
         }
 
@@ -520,7 +526,7 @@ public class Fun(
 
         if (cumple is null || !CumpleCalculator.EsFechaValida(cumple.CumpleDia!.Value, cumple.CumpleMes!.Value))
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No tienes registrado tu cumpleaños en el servidor.")));
+            await ctx.ResponderErrorAsync("No tienes registrado tu cumpleaños en el servidor.");
             return;
         }
 
@@ -537,7 +543,7 @@ public class Fun(
 
         if (!response.IsSuccessStatusCode)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Hubo un error tratando de obtener el horoscopo.")));
+            await ctx.ResponderErrorAsync("Hubo un error tratando de obtener el horoscopo.");
             return;
         }
 
@@ -545,7 +551,7 @@ public class Fun(
         HoroscopoResponse? horoscopeData = JsonSerializer.Deserialize<HoroscopoResponse>(content, JsonOptions);
         if (horoscopeData?.Data is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Hubo un error tratando de obtener el horoscopo.")));
+            await ctx.ResponderErrorAsync("Hubo un error tratando de obtener el horoscopo.");
             return;
         }
 
@@ -611,7 +617,7 @@ public class Fun(
             string error = usuario.Id == ctx.User.Id
                 ? "No tienes registrado tu cumpleaños en el servidor."
                 : $"{nombre} no tiene registrado su cumpleaños en el servidor.";
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(error)));
+            await ctx.ResponderErrorAsync(error);
             return;
         }
 
@@ -622,7 +628,7 @@ public class Fun(
 
         if (!response.IsSuccessStatusCode)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Hubo un error tratando de obtener el Florida Man.")));
+            await ctx.ResponderErrorAsync("Hubo un error tratando de obtener el Florida Man.");
             return;
         }
 
@@ -633,7 +639,7 @@ public class Fun(
 
         if (candidatos.Count == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No hay ningún Florida Man para esa fecha.")));
+            await ctx.ResponderErrorAsync("No hay ningún Florida Man para esa fecha.");
             return;
         }
 

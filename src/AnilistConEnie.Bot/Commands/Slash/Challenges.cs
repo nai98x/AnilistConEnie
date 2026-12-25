@@ -103,7 +103,7 @@ public class Challenges(
         Challenge? challengeData = challenges.Find(x => x.Nombre == challenge);
         if (challengeData is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No existe el challenge `{challenge}`")));
+            await ctx.ResponderErrorAsync($"No existe el challenge `{challenge}`");
             return;
         }
 
@@ -199,9 +199,11 @@ public class Challenges(
     [Description("Ve los challenges de un usuario")]
     public async Task Usuario(
         SlashCommandContext ctx,
-        [Parameter("Usuario")] [Description("Usuario a consultar challenges")] DiscordMember usuario)
+        [Parameter("Usuario")] [Description("Usuario a consultar challenges; si lo omites, eres tú")] DiscordMember? miembro = null)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        DiscordMember usuario = miembro ?? ctx.Member!;
 
         await ctx.DeferResponseAsync();
 
@@ -210,7 +212,7 @@ public class Challenges(
             UsuarioAnilist? userAnilist = await usuariosRepository.GetPerfil(usuario.Id);
             if (userAnilist is null || !AnilistProfileUrl.TryGetUserId(userAnilist.AnilistURL, out int anilistUserId))
             {
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{usuario.Mention} no tiene un AniList vinculado")));
+                await ctx.ResponderErrorAsync($"{usuario.Mention} no tiene un AniList vinculado");
                 return;
             }
 
@@ -308,7 +310,7 @@ public class Challenges(
 
         if (usuario.IsBot)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Un bot no puede completar challenges.")));
+            await ctx.ResponderErrorAsync("Un bot no puede completar challenges.");
             return;
         }
 
@@ -316,7 +318,7 @@ public class Challenges(
         Challenge? challengeData = challenges.Find(x => x.Nombre == challenge);
         if (challengeData is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No existe el challenge `{challenge}`")));
+            await ctx.ResponderErrorAsync($"No existe el challenge `{challenge}`");
             return;
         }
 
@@ -325,7 +327,7 @@ public class Challenges(
         if (previo is not null && previo.Completados >= challengeData.MaxCompletados)
         {
             string veces = challengeData.MaxCompletados > 1 ? $" las {challengeData.MaxCompletados} veces" : string.Empty;
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{usuario.Mention} ya tiene completado el challenge `{challenge}`{veces}, no se vuelve a dar XP.")));
+            await ctx.ResponderErrorAsync($"{usuario.Mention} ya tiene completado el challenge `{challenge}`{veces}, no se vuelve a dar XP.");
             return;
         }
 
@@ -336,7 +338,7 @@ public class Challenges(
             List<ChallengeBadge>? elegidos = await ElegirBadgesAsync(ctx, challenge, usuario, badges);
             if (elegidos is null)
             {
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Se agotó el tiempo para elegir los badges. No se registró el challenge `{challenge}` para {usuario.Mention}.")));
+                await ctx.ResponderErrorAsync($"Se agotó el tiempo para elegir los badges. No se registró el challenge `{challenge}` para {usuario.Mention}.");
                 return;
             }
 
@@ -347,7 +349,7 @@ public class Challenges(
             [.. badges.Select(x => x.Id)]);
         if (completados is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No se pudo registrar el challenge `{challenge}` para {usuario.Mention}. Intenta de nuevo.")));
+            await ctx.ResponderErrorAsync($"No se pudo registrar el challenge `{challenge}` para {usuario.Mention}. Intenta de nuevo.");
             return;
         }
 

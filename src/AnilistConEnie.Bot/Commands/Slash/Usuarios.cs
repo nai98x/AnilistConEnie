@@ -40,7 +40,7 @@ public class Usuarios(
     [Description("Muestra los cumpleaños de los usuarios")]
     public async Task Birthdays(
         SlashCommandContext ctx,
-        [Parameter("Filtro")] [Description("Si quieres ver los cumpleaños del mes o todos los registrados")] FiltroCumple filtro)
+        [Parameter("Filtro")] [Description("Si quieres ver los cumpleaños del mes o todos los registrados")] FiltroCumple filtro = FiltroCumple.SoloDelMes)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -128,18 +128,18 @@ public class Usuarios(
         await ctx.EditResponseAsync(builder);
     }
 
-    [Command("setbirthday")]
+    [Command("set_birthday")]
     [Description("Agrega o modifica tu cumpleaños")]
     public async Task SetBirthday(
         SlashCommandContext ctx,
-        [Parameter("Day")] [Description("Dia")] [MinMaxValue(1, 31)] int day,
-        [Parameter("Month")] [Description("Mes")] [MinMaxValue(1, 12)] int month)
+        [Parameter("Dia")] [Description("Día de tu cumpleaños")] [MinMaxValue(1, 31)] int day,
+        [Parameter("Mes")] [Description("Mes de tu cumpleaños (en número)")] [MinMaxValue(1, 12)] int month)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
         if (!CumpleCalculator.EsFechaValida(day, month))
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"La fecha `{day}/{month}` no es válida. Ingresa un día y mes reales (ej: 29/2 solo si naciste un año bisiesto).")));
+            await ctx.ResponderErrorAsync($"La fecha `{day}/{month}` no es válida. Ingresa un día y mes reales (ej: 29/2 solo si naciste un año bisiesto).");
             return;
         }
 
@@ -148,7 +148,7 @@ public class Usuarios(
 
         if (userTimezone is null)
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De("Debes tener asignado un rol de país antes de registrar tu cumpleaños.")));
+            await ctx.ResponderErrorAsync("Debes tener asignado un rol de país antes de registrar tu cumpleaños.");
             return;
         }
 
@@ -158,7 +158,7 @@ public class Usuarios(
         builder.AddEmbed(new DiscordEmbedBuilder
         {
             Title = "Cumpleaños registrado con éxito",
-            Description = "Tu cumpleaños ha sido ingresado",
+            Description = $"Tu cumpleaños quedó registrado el **{day} de {CultureInfo.GetCultureInfo("es").DateTimeFormat.GetMonthName(month)}**.",
             Color = DiscordColor.Green
         });
 
@@ -258,7 +258,7 @@ public class Usuarios(
 
         if (rolPais is null)
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De("Debes elegir un país de la lista.")));
+            await ctx.ResponderErrorAsync("Debes elegir un país de la lista.");
             return;
         }
 

@@ -166,6 +166,11 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
                 }));
             }
         }
+        else if (args.Message.Interaction?.User is { } autor && autor.Id != args.User.Id)
+        {
+            await args.Interaction.CreateResponseAsync(DiscordInteractionResponseType.ChannelMessageWithSource,
+                new DiscordInteractionResponseBuilder().AsEphemeral().AddEmbed(ErrorEmbed.De($"Solo {autor.Mention} puede usar estos controles, porque ejecutó el comando. Ejecútalo tú para tener los tuyos.")));
+        }
         else if (!args.Interaction.Data.CustomId.StartsWith("modal-")
                  && !args.Interaction.Data.CustomId.StartsWith(ChallengeEditorPanel.PrefijoComponentes)
                  && !args.Interaction.Data.CustomId.StartsWith(TriggerEditorPanel.PrefijoComponentes))

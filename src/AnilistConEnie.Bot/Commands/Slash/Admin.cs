@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using AnilistConEnie.Application.Anilist;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
+using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Commands.Framework.Choices;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
@@ -21,6 +22,7 @@ using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
+using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Interactivity;
@@ -48,8 +50,12 @@ public class Admin(
     IUsuariosRepository usuariosRepository,
     IAnilistBaneadosRepository anilistBaneadosRepository,
     IXpUsuariosRepository xpUsuariosRepository,
+    IHttpClientFactory httpClientFactory,
     InteractivityExtension interactivity)
 {
+    // Límite de subida de Discord para bots.
+    private const long MaxAdjuntoBytes = 10 * 1024 * 1024;
+
     private const string PddSuggestionForm = "https://forms.gle/o3V3pgu2hfYRBVtu7";
     private const string PddThumbnail = "https://images-ext-1.discordapp.net/external/2FcgVgNDv60ja04L_9-_3DsxW2wqOd8Byj5rjr8EEvE/%3Fv%3D1/https/cdn.discordapp.com/emojis/846813702434586694.png?format=webp&quality=lossless";
     private const string PddFooterIcon = "https://media.discordapp.net/attachments/858877547336957986/865309515367841812/imagen_2021-07-15_150953_1.png";
@@ -63,20 +69,50 @@ public class Admin(
         await ctx.DeferResponseAsync(true);
 
         DiscordRole noVerificadoRole = ctx.Guild!.Roles[config.Roles.NoVinculado];
-        int kickeados = 0;
-
         List<DiscordMember> miembrosNoVerificados = ctx.Guild.Members.Values.Where(x => x.Roles.Contains(noVerificadoRole)).ToList();
-        foreach (DiscordMember memberToKick in miembrosNoVerificados)
+
+        if (miembrosNoVerificados.Count == 0)
         {
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("No hay miembros sin verificar."));
+            return;
+        }
+
+        const int maxListados = 30;
+        string listado = string.Join("\n", miembrosNoVerificados.Take(maxListados).Select(x => $"- {x.DisplayName} ({x.Mention})"));
+        if (miembrosNoVerificados.Count > maxListados)
+            listado += $"\n- … y {miembrosNoVerificados.Count - maxListados} más";
+
+        bool confirmado = await DiscordInteractivity.GetSiNoInteractivity(
+            ctx, $"¿Expulsar a los miembros no verificados? ({miembrosNoVerificados.Count})", listado, borrarMensaje: true);
+
+        if (!confirmado)
+        {
+            await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().WithContent("Expulsión cancelada: no se expulsó a nadie.").AsEphemeral());
+            return;
+        }
+
+        int kickeados = 0, fallidos = 0;
+        foreach (DiscordMember pendiente in miembrosNoVerificados)
+        {
+            // Pudo vincularse o irse mientras se esperaba la confirmación.
+            if (!ctx.Guild.Members.TryGetValue(pendiente.Id, out DiscordMember? memberToKick) || !memberToKick.Roles.Contains(noVerificadoRole))
+                continue;
+
             try
             {
                 await memberToKick.RemoveAsync("AUTO KICK POR NO VINCULAR ANILIST");
                 kickeados++;
             }
-            catch (Exception ex) { await logService.LogException(ctx.Guild, ex, $"Kick no verificados ({memberToKick.Id})"); }
+            catch (Exception ex)
+            {
+                fallidos++;
+                await logService.LogException(ctx.Guild, ex, $"Kick no verificados ({memberToKick.Id})");
+            }
         }
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent($"Miembros expulsados por no verificarse: {kickeados}"));
+        string resultado = $"Miembros expulsados por no verificarse: {kickeados}";
+        if (fallidos > 0) resultado += $"\nNo se pudo expulsar a {fallidos}.";
+        await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().WithContent(resultado).AsEphemeral());
     }
 
     [Command("permitir_invite")]
@@ -104,7 +140,7 @@ public class Admin(
         }
         else
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"{member.Mention} ya tiene permiso para mandar invitaciones a otros servidores.")));
+            await ctx.ResponderErrorAsync($"{member.Mention} ya tiene permiso para mandar invitaciones a otros servidores.");
         }
     }
 
@@ -119,7 +155,7 @@ public class Admin(
         DiscordEmoji? emote = DiscordEmojiHelper.ToEmoji(ctx.Client, emojiStr);
         if (emote is null)
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De("Debes pasar un emoji")));
+            await ctx.ResponderErrorAsync("Debes pasar un emoji");
             return;
         }
 
@@ -159,7 +195,7 @@ public class Admin(
         }
         else
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De("El emote mode no estaba activado")));
+            await ctx.ResponderErrorAsync("El emote mode no estaba activado");
         }
     }
 
@@ -314,6 +350,8 @@ public class Admin(
 
         bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(interactivity, interaccion, $"{accionStr} Xp?", confirmacion);
 
+        List<DiscordMember> aplicados = [], fallidos = [];
+
         if (confirmed)
         {
             foreach (DiscordMember miembro in members)
@@ -330,6 +368,7 @@ public class Admin(
                     }
 
                     UserXp actual = await xpUsuariosRepository.AddRemove(miembro.Id, new UserXpDelta { Total = xp, Challenges = challenges, Eventos = eventos, Intercambios = intercambios, Otros = otros }, operation);
+                    aplicados.Add(miembro);
                     Telemetria.RegistrarXp(xp, OrigenXp.Admin, operation);
 
                     await channel.SendMessageAsync(new DiscordEmbedBuilder()
@@ -345,6 +384,11 @@ public class Admin(
                 {
                     await logService.LogException(ctx.Guild, ex, $"Admin xp - {miembro.Id}");
 
+                    // La xp ya se modificó: lo que falló fue el anuncio en el canal.
+                    if (aplicados.Contains(miembro)) continue;
+
+                    fallidos.Add(miembro);
+
                     await channel.SendMessageAsync(new DiscordEmbedBuilder()
                         .WithTitle("Experiencia no agregada")
                         .WithColor(DiscordColor.Red)
@@ -353,7 +397,31 @@ public class Admin(
             }
         }
 
-        await interaccion.DeleteOriginalResponseAsync();
+        await interaccion.EditOriginalResponseAsync(new DiscordWebhookBuilder().AddEmbed(ResultadoReparto(accion, xp, confirmed, aplicados, fallidos)));
+    }
+
+    private static DiscordEmbedBuilder ResultadoReparto(AccionXp accion, int xp, bool confirmado, List<DiscordMember> aplicados, List<DiscordMember> fallidos)
+    {
+        if (!confirmado)
+        {
+            return new DiscordEmbedBuilder()
+                .WithTitle("Sin cambios")
+                .WithDescription("No se modificó la xp de nadie: cancelaste o se agotó el tiempo para confirmar.")
+                .WithColor(DiscordColor.Yellow);
+        }
+
+        static string Lista(List<DiscordMember> miembros) => string.Join("\n", miembros.Select(x => $"- {x.Mention}"));
+
+        List<string> secciones = [];
+        if (aplicados.Count > 0)
+            secciones.Add($"{(accion == AccionXp.Agregar ? "Se agregaron" : "Se quitaron")} **{xp} de xp** a {aplicados.Count} usuario(s):\n{Lista(aplicados)}");
+        if (fallidos.Count > 0)
+            secciones.Add($"⚠️ No se pudo modificar la xp de {fallidos.Count} usuario(s):\n{Lista(fallidos)}");
+
+        return new DiscordEmbedBuilder()
+            .WithTitle("Reparto de xp terminado")
+            .WithDescription(string.Join("\n\n", secciones))
+            .WithColor(fallidos.Count > 0 ? DiscordColor.Orange : DiscordColor.Green);
     }
 
     [Command("transferir_xp")]
@@ -370,13 +438,13 @@ public class Admin(
 
         if (ctx.Channel.Id != config.Channels.ConfigBots)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Este comando solo se puede usar en {ctx.Guild!.Channels[config.Channels.ConfigBots].Mention}.")));
+            await ctx.ResponderErrorAsync($"Este comando solo se puede usar en {ctx.Guild!.Channels[config.Channels.ConfigBots].Mention}.");
             return;
         }
 
         if (origen.Id == destino.Id)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("El origen y el destino son el mismo usuario.")));
+            await ctx.ResponderErrorAsync("El origen y el destino son el mismo usuario.");
             return;
         }
 
@@ -385,23 +453,23 @@ public class Admin(
 
         if (!AnilistProfileUrl.TryGetUserId(perfilDestino?.AnilistURL, out int anilistDestino))
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{destino.Mention} no tiene una cuenta de AniList vinculada.")));
+            await ctx.ResponderErrorAsync($"{destino.Mention} no tiene una cuenta de AniList vinculada.");
             return;
         }
 
         if (AnilistProfileUrl.TryGetUserId(perfilOrigen?.AnilistURL, out int anilistOrigen) && anilistOrigen != anilistDestino)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(
+            await ctx.ResponderErrorAsync(
                 $"Solo se puede transferir xp entre cuentas del mismo perfil de AniList.\n" +
                 $"- {origen.Mention}: {Formatter.MaskedUrl($"AniList #{anilistOrigen}", new Uri($"https://anilist.co/user/{anilistOrigen}"))}\n" +
-                $"- {destino.Mention}: {Formatter.MaskedUrl($"AniList #{anilistDestino}", new Uri($"https://anilist.co/user/{anilistDestino}"))}")));
+                $"- {destino.Mention}: {Formatter.MaskedUrl($"AniList #{anilistDestino}", new Uri($"https://anilist.co/user/{anilistDestino}"))}");
             return;
         }
 
         UserXp? xpOrigen = await xpUsuariosRepository.Obtener(origen.Id);
         if (xpOrigen is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{origen.Mention} no tiene xp registrada.")));
+            await ctx.ResponderErrorAsync($"{origen.Mention} no tiene xp registrada.");
             return;
         }
 
@@ -513,10 +581,29 @@ public class Admin(
     public async Task Pdd(
         SlashCommandContext ctx,
         [Parameter("Titulo")] [Description("Titulo de la pregunta del dia")] string titulo,
-        [Parameter("Imagen")] [Description("Link del gif a mostrar")] string imagen,
-        [Parameter("Source")] [Description("De que es el gif a mostrar")] string source)
+        [Parameter("Source")] [Description("De que es el gif a mostrar")] string source,
+        [Parameter("Link")] [Description("Link del gif a mostrar (o adjunta un archivo)")] string? link = null,
+        [Parameter("Archivo")] [Description("Imagen o gif a mostrar (o pasa un link)")] DiscordAttachment? archivo = null)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        if (string.IsNullOrWhiteSpace(link) == archivo is null)
+        {
+            await ctx.ResponderErrorAsync("Debes pasar un link o adjuntar un archivo, uno solo de los dos.");
+            return;
+        }
+
+        if (archivo is null && !UrlHelper.EsHttp(link))
+        {
+            await ctx.ResponderErrorAsync("El link de la imagen no es una URL válida (debe empezar con http:// o https://).");
+            return;
+        }
+
+        if (archivo is not null && (archivo.MediaType?.StartsWith("image/", StringComparison.Ordinal) != true || archivo.FileSize > MaxAdjuntoBytes))
+        {
+            await ctx.ResponderErrorAsync($"El archivo debe ser una imagen o gif de hasta {MaxAdjuntoBytes / (1024 * 1024)} MB.");
+            return;
+        }
 
         await ctx.DeferResponseAsync(true);
 
@@ -528,7 +615,7 @@ public class Admin(
             .WithThumbnail(PddThumbnail)
             .WithTitle(titulo)
             .WithDescription($"{Formatter.Italic($"---- gif: {source}")}\n¿Que pregunta quieres que se haga? {Formatter.MaskedUrl("Click acá", new Uri(PddSuggestionForm))}")
-            .WithImageUrl(imagen)
+            .WithImageUrl(archivo?.Url ?? link!.Trim())
             .WithFooter("Sugerir preguntas disminuye tu porcentaje de boludito", PddFooterIcon)
             .WithColor(DiscordColor.Blue);
 
@@ -543,10 +630,20 @@ public class Admin(
             return;
         }
 
-        DiscordMessage msg = await channel.SendMessageAsync(new DiscordMessageBuilder()
+        DiscordMessageBuilder mensaje = new DiscordMessageBuilder()
             .WithContent($"Pregunta del dia {emote} {rol.Mention}")
-            .AddEmbed(embed)
-            .WithAllowedMention(new RoleMention(rol.Id)));
+            .WithAllowedMention(new RoleMention(rol.Id));
+
+        if (archivo is not null)
+        {
+            // El adjunto del comando es temporal: se vuelve a subir con el mensaje para que no caduque.
+            byte[] bytes = await httpClientFactory.CreateClient().GetByteArrayAsync(archivo.Url);
+            string nombreArchivo = $"pdd{Path.GetExtension(archivo.FileName)}";
+            embed.WithImageUrl($"attachment://{nombreArchivo}");
+            mensaje.AddFile(nombreArchivo, bytes.ToMemoryStream());
+        }
+
+        DiscordMessage msg = await channel.SendMessageAsync(mensaje.AddEmbed(embed));
 
         string hoyString = RelojServidor.Hoy.ToString("yy MM dd");
 
@@ -605,8 +702,8 @@ public class Admin(
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await ctx.DeferResponseAsync();
         if (!await EnsureCanalPermitidoAsync(ctx)) return;
+        await ctx.DeferResponseAsync();
 
         AnilistUser? perfil;
         try
@@ -621,7 +718,7 @@ public class Admin(
 
         if (perfil is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se encontró el perfil de AniList con ese nombre de usuario.")));
+            await ctx.ResponderErrorAsync("No se encontró el perfil de AniList con ese nombre de usuario.");
             return;
         }
 
@@ -639,39 +736,52 @@ public class Admin(
     [Description("Desbanea un perfil de AniList")]
     public async Task DesbanearAnilist(
         SlashCommandContext ctx,
-        [Parameter("Username")] [Description("Nombre de usuario de AniList a desbanear")] string userName)
+        [Parameter("Perfil")] [Description("Nombre de usuario de AniList, o su id elegido de la lista")] [SlashAutoCompleteProvider<AnilistBaneadosAutoCompleteProvider>] string perfil)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await ctx.DeferResponseAsync();
         if (!await EnsureCanalPermitidoAsync(ctx)) return;
+        await ctx.DeferResponseAsync();
 
-        AnilistUser? perfil;
-        try
+        perfil = perfil.Trim();
+        List<UsuarioAnilistBaneado> baneados = await anilistBaneadosRepository.GetLista();
+        UsuarioAnilistBaneado? baneado =
+            int.TryParse(perfil, NumberStyles.None, CultureInfo.InvariantCulture, out int id) ? baneados.Find(x => x.AnilistUserId == id) : null;
+
+        if (baneado is null)
         {
-            perfil = await anilistClient.SearchUserAsync(userName);
+            AnilistUser? encontrado;
+            try
+            {
+                encontrado = await anilistClient.SearchUserAsync(AnilistProfileUrl.ExtractUserName(perfil));
+            }
+            catch (AnilistServerErrorException)
+            {
+                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
+                return;
+            }
+
+            baneado = baneados.Find(x => x.AnilistUserId == encontrado?.Id);
         }
-        catch (AnilistServerErrorException)
+
+        if (baneado is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
+            await ctx.ResponderErrorAsync($"No hay ningún perfil baneado que coincida con `{perfil}`.");
             return;
         }
 
-        if (perfil is null)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se encontró el perfil de AniList con ese nombre de usuario.")));
-            return;
-        }
-
-        await anilistBaneadosRepository.Delete(perfil.Id);
+        await anilistBaneadosRepository.Delete(baneado.AnilistUserId);
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
         {
             Title = "Perfil desbaneado",
-            Description = $"El perfil de AniList con el nombre de usuario `{userName}` ha sido desbaneado correctamente.",
+            Description = $"El perfil de AniList {EnlaceBaneado(baneado)} ha sido desbaneado correctamente.",
             Color = DiscordColor.Green
         }));
     }
+
+    private static string EnlaceBaneado(UsuarioAnilistBaneado baneado) =>
+        Formatter.MaskedUrl($"AniList #{baneado.AnilistUserId}", new Uri($"https://anilist.co/user/{baneado.AnilistUserId}"));
 
     [Command("baneados_anilist")]
     [Description("Lista de perfiles baneados de AniList")]
@@ -679,18 +789,29 @@ public class Admin(
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await ctx.DeferResponseAsync();
         if (!await EnsureCanalPermitidoAsync(ctx)) return;
+        await ctx.DeferResponseAsync();
 
-        List<int> listaBaneados = (await anilistBaneadosRepository.GetLista()).Select(x => x.AnilistUserId).ToList();
-        string listaBaneadosStr = string.Join("\n", listaBaneados.Select(x => $"- https://anilist.co/user/{x}"));
+        List<UsuarioAnilistBaneado> baneados = await anilistBaneadosRepository.GetLista();
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
+        if (baneados.Count == 0)
         {
-            Title = "Perfiles baneados",
-            Description = listaBaneadosStr,
-            Color = DiscordColor.Green
-        }));
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
+            {
+                Title = "Perfiles baneados",
+                Description = "No hay perfiles de AniList baneados.",
+                Color = DiscordColor.Green
+            }));
+            return;
+        }
+
+        await DiscordInteractivity.PaginarContainerV2Async(
+            ctx,
+            baneados.OrderBy(x => x.AnilistUserId).ToList(),
+            porPagina: 20,
+            header: $"## Perfiles de AniList baneados\n-# Total: {baneados.Count}",
+            renderItem: x => new DiscordTextDisplayComponent($"- {EnlaceBaneado(x)}"),
+            color: DiscordColor.Red);
     }
 
     [Command("rol_reaccion")]
@@ -699,57 +820,86 @@ public class Admin(
         SlashCommandContext ctx,
         [Parameter("Rol")] [Description("Rol a asignar")] DiscordRole rol,
         [Parameter("Emoji")] [Description("Emoji de reaccion para obtener el rol")] string emoji,
-        [Parameter("Channel")] [Description("Canal donde fue puesto el mensaje")] DiscordChannel canalMensaje,
-        [Parameter("IdMensaje")] [Description("Id del mensaje de anuncio")] string mensajeId)
+        [Parameter("Mensaje")] [Description("Link del mensaje de anuncio (clic derecho > Copiar enlace del mensaje)")] string link)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        DiscordGuild guild = ctx.Guild!;
+        if (!MensajeDiscordUrl.TryParse(link, out ulong guildId, out ulong canalId, out ulong mensajeId) || guildId != guild.Id)
+        {
+            await ctx.ResponderErrorAsync("El link del mensaje no es válido o es de otro servidor.");
+            return;
+        }
 
         await ctx.DeferResponseAsync();
 
         try
         {
-            if (!ulong.TryParse(mensajeId, out ulong mensajeIdUlong))
+            DiscordChannel canal = await guild.GetChannelAsync(canalId);
+            DiscordMessage msgAnuncio = await canal.GetMessageAsync(mensajeId, skipCache: true);
+
+            DiscordEmoji? emote = BuscarReaccion(msgAnuncio, emoji);
+            if (emote is null)
             {
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("⚠️ Message ID is not valid!"));
+                await ctx.ResponderErrorAsync("El mensaje no tiene reacciones con ese emoji.");
                 return;
             }
-
-            DiscordMessage msgAnuncio = await canalMensaje.GetMessageAsync(mensajeIdUlong);
-
-            MatchCollection matches = Regex.Matches(emoji, @"<a?:(.+?):(\d+)>");
-            if (matches.Count is not 1)
-            {
-                await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent("⚠️ Referenced emoji not found!"));
-                return;
-            }
-
-            DiscordEmoji emote = DiscordEmoji.FromGuildEmote(ctx.Client, ulong.Parse(matches[0].Groups[2].Value));
 
             List<DiscordMember> rolAgregado = [];
+            int yaLoTenian = 0, fallidos = 0;
             await foreach (DiscordUser reaccionante in msgAnuncio.GetReactionsAsync(emote))
             {
-                if (!ctx.Guild!.Members.TryGetValue(reaccionante.Id, out DiscordMember? member)) continue;
-                if (member.Roles.All(y => y.Id != rol.Id))
+                if (!guild.Members.TryGetValue(reaccionante.Id, out DiscordMember? member)) continue;
+                if (member.Roles.Any(y => y.Id == rol.Id))
                 {
-                    try
-                    {
-                        await member.GrantRoleAsync(rol);
-                        rolAgregado.Add(member);
-                    }
-                    catch (Exception ex) { await logService.LogException(ctx.Guild!, ex, "Asignar rol por reacción"); }
+                    yaLoTenian++;
+                    continue;
+                }
+
+                try
+                {
+                    await member.GrantRoleAsync(rol);
+                    rolAgregado.Add(member);
+                }
+                catch (Exception ex)
+                {
+                    fallidos++;
+                    await logService.LogException(guild, ex, "Asignar rol por reacción");
                 }
             }
 
+            const int maxListados = 40;
+            string desc = rolAgregado.Count == 0
+                ? $"No se agregó el rol {rol.Mention} a nadie."
+                : $"Se agregó el rol {rol.Mention} a {rolAgregado.Count} usuario(s):\n\n" +
+                  string.Join("\n", rolAgregado.Take(maxListados).Select(x => $"- {x.DisplayName} ({x.Mention})"));
+            if (rolAgregado.Count > maxListados) desc += $"\n- … y {rolAgregado.Count - maxListados} más";
+            if (yaLoTenian > 0) desc += $"\n\nYa tenían el rol: {yaLoTenian}";
+            if (fallidos > 0) desc += $"\n\n⚠️ No se pudo asignar a {fallidos}. Verifica que el rol del bot esté por encima.";
+
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Roles agregados")
-                .WithColor(DiscordColor.Green)
-                .WithDescription($"Se agrego el rol {rol.Mention} a los siguientes usuarios\n\n{string.Join("\n", rolAgregado.Select(x => $"{x.DisplayName} ({x.Mention})"))}")));
+                .WithTitle(rolAgregado.Count == 0 ? "Sin cambios" : "Roles agregados")
+                .WithColor(rolAgregado.Count == 0 || fallidos > 0 ? DiscordColor.Yellow : DiscordColor.Green)
+                .WithDescription(desc)));
         }
         catch (Exception ex)
         {
-            await logService.LogException(ctx.Guild!, ex, "Rol por reacción");
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se pudo asignar el rol. Verifica el canal, el id del mensaje y el emoji.")));
+            await logService.LogException(guild, ex, "Rol por reacción");
+            await ctx.ResponderErrorAsync("No se pudo asignar el rol. Verifica que el mensaje exista y que el bot pueda ver el canal.");
         }
+    }
+
+    private static DiscordEmoji? BuscarReaccion(DiscordMessage mensaje, string texto)
+    {
+        // El selector de variante (U+FE0F) aparece o no según el cliente que escribió el emoji.
+        static string Normalizar(string s) => s.Trim().Replace("\uFE0F", string.Empty);
+
+        IEnumerable<DiscordEmoji> reacciones = mensaje.Reactions.Select(x => x.Emoji);
+
+        Match custom = Regex.Match(texto.Trim(), @"^<a?:.+?:([0-9]+)>$");
+        return custom.Success && ulong.TryParse(custom.Groups[1].Value, out ulong id)
+            ? reacciones.FirstOrDefault(x => x.Id == id)
+            : reacciones.FirstOrDefault(x => x.Id == 0 && Normalizar(x.Name) == Normalizar(texto));
     }
 
     [Command("anilist_vincular_force")]
@@ -778,7 +928,7 @@ public class Admin(
 
         if (anilistUser is null)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No se encontró el usuario de AniList `{nombre}`")));
+            await ctx.ResponderErrorAsync($"No se encontró el usuario de AniList `{nombre}`");
             return;
         }
 
@@ -789,7 +939,7 @@ public class Admin(
         }
         catch (NotFoundException)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{user.Mention} no se encuentra en el servidor")));
+            await ctx.ResponderErrorAsync($"{user.Mention} no se encuentra en el servidor");
             return;
         }
 
@@ -810,7 +960,7 @@ public class Admin(
             || ctx.Channel.Id == config.Channels.Playroom)
             return true;
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Este comando solo se puede usar en el canal de administración o en el canal de config bots.")));
+        await ctx.ResponderErrorAsync("Este comando solo se puede usar en el canal de administración o en el canal de config bots.");
         return false;
     }
 

@@ -71,7 +71,7 @@ public class Premios(IPremiosRepository premiosRepository, DiscordBotService dis
 
         if (!Uri.TryCreate(link, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            await ctx.RespondAsync(new DiscordMessageBuilder().AddEmbed(ErrorEmbed.De($"El link {Formatter.InlineCode(link)} no es una URL válida (debe empezar con http:// o https://).")));
+            await ctx.ResponderErrorAsync($"El link {Formatter.InlineCode(link)} no es una URL válida (debe empezar con http:// o https://).");
             return;
         }
 

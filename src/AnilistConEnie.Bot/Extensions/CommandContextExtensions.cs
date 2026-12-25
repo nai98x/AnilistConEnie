@@ -1,3 +1,4 @@
+using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
 using DSharpPlus;
 using DSharpPlus.Commands;
@@ -47,6 +48,24 @@ public static class CommandContextExtensions
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Responde con un error que solo ve quien ejecutó el comando. Si la respuesta ya estaba diferida como
+    /// pública, la borra y manda el error como followup ephemeral.
+    /// </summary>
+    public static async Task ResponderErrorAsync(this SlashCommandContext ctx, string descripcion)
+    {
+        DiscordEmbed embed = ErrorEmbed.De(descripcion);
+
+        if (ctx.Interaction.ResponseState is DiscordInteractionResponseState.Unacknowledged)
+        {
+            await ctx.RespondAsync(embed, ephemeral: true);
+            return;
+        }
+
+        await ctx.DeleteResponseAsync();
+        await ctx.FollowupAsync(embed, ephemeral: true);
     }
 
     /// <summary>

@@ -48,7 +48,7 @@ public class Xp(
     [Description("Muestra el ranking de experiencia del servidor")]
     public async Task Top(
         SlashCommandContext ctx,
-        [Parameter("Categoria")] [Description("Como contabilizar la xp")] TipoXpTopCommand tipo)
+        [Parameter("Categoria")] [Description("Como contabilizar la xp")] TipoXpTopCommand tipo = TipoXpTopCommand.Total)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -71,7 +71,7 @@ public class Xp(
 
         if (rankings.Count == 0 && tipo is not (TipoXpTopCommand.Total or TipoXpTopCommand.Mensajes))
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"No hay registros para la categoria `{((Enum)tipo).GetDescription()}`")));
+            await ctx.ResponderErrorAsync($"No hay registros para la categoria `{((Enum)tipo).GetDescription()}`");
             return;
         }
 
@@ -143,6 +143,7 @@ public class Xp(
             start = indexOf / porPagina * porPagina;
 
         XpTopChartPeriodo periodo = XpTopChartPeriodo.Anual;
+        DateTimeOffset limite = DateTimeOffset.UtcNow.AddMinutes(14);
 
         while (true)
         {
@@ -187,23 +188,37 @@ public class Xp(
             string fileName = $"{StringHelper.CreateString(10)}.png";
 
             int end = Math.Min(start + porPagina, serverRanking.Count);
-            DiscordMessage message = await ctx.EditResponseAsync(new DiscordWebhookBuilder()
+            DiscordWebhookBuilder Construir(bool inactivo) => new DiscordWebhookBuilder()
                 .AddActionRowComponent(
-                    BotonPeriodo(XpTopChartPeriodo.Anual, "Anual", periodo),
-                    BotonPeriodo(XpTopChartPeriodo.Mensual, "Mensual", periodo),
-                    BotonPeriodo(XpTopChartPeriodo.Semanal, "Semanal", periodo))
-                .AddActionRowComponent(DiscordInteractivity.BotonesNavegacion(start == 0, start + porPagina >= serverRanking.Count))
+                    BotonPeriodo(XpTopChartPeriodo.Anual, "Anual", periodo, inactivo),
+                    BotonPeriodo(XpTopChartPeriodo.Mensual, "Mensual", periodo, inactivo),
+                    BotonPeriodo(XpTopChartPeriodo.Semanal, "Semanal", periodo, inactivo))
+                .AddActionRowComponent(DiscordInteractivity.BotonesNavegacion(inactivo || start == 0, inactivo || start + porPagina >= serverRanking.Count))
                 .AddEmbed(new DiscordEmbedBuilder()
                     .WithTitle("Top de experiencia")
                     .WithDescription($"Puestos del {start + 1} al {end} · {DescripcionPeriodo(periodo)}")
                     .WithThumbnail(RankThumbnail)
                     .WithImageUrl($"attachment://{fileName}"))
-                .AddFile(fileName, image.ToMemoryStream()));
+                .AddFile(fileName, image.ToMemoryStream());
+
+            DiscordMessage message = await ctx.Interaction.EditOriginalResponseAsync(Construir(inactivo: false), []);
+
+            TimeSpan restante = limite - DateTimeOffset.UtcNow;
+            TimeSpan espera = restante < TimeSpan.FromMinutes(3) ? restante : TimeSpan.FromMinutes(3);
+            if (espera <= TimeSpan.Zero)
+            {
+                await ctx.Interaction.EditOriginalResponseAsync(Construir(inactivo: true), []);
+                return;
+            }
 
             InteractivityResult<DSharpPlus.EventArgs.ComponentInteractionCreatedEventArgs> interaction =
-                await interactivity.WaitForButtonAsync(message, ctx.User, TimeSpan.FromMinutes(3)).EsperandoUsuario();
+                await interactivity.WaitForButtonAsync(message, ctx.User, espera).EsperandoUsuario();
 
-            if (interaction.TimedOut) return;
+            if (interaction.TimedOut)
+            {
+                await ctx.Interaction.EditOriginalResponseAsync(Construir(inactivo: true), []);
+                return;
+            }
 
             await interaction.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
@@ -219,8 +234,8 @@ public class Xp(
         }
     }
 
-    private static DiscordButtonComponent BotonPeriodo(XpTopChartPeriodo valor, string label, XpTopChartPeriodo actual) =>
-        new(DiscordButtonStyle.Primary, valor.ToString(), label, valor == actual);
+    private static DiscordButtonComponent BotonPeriodo(XpTopChartPeriodo valor, string label, XpTopChartPeriodo actual, bool inactivo) =>
+        new(DiscordButtonStyle.Primary, valor.ToString(), label, inactivo || valor == actual);
 
     private static string DescripcionPeriodo(XpTopChartPeriodo periodo) => periodo switch
     {
@@ -255,7 +270,7 @@ public class Xp(
 
         if (xpPerCountry.Count == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No hay miembros con rol de país y experiencia registrada.")));
+            await ctx.ResponderErrorAsync("No hay miembros con rol de país y experiencia registrada.");
             return;
         }
 
@@ -354,7 +369,7 @@ public class Xp(
     [Description("Muestra el ranking de experiencia ganada en el período en curso")]
     public async Task TopPorFecha(
         SlashCommandContext ctx,
-        [Parameter("Rango")] [Description("Período calendario a contabilizar")] TipoXpTopParcialCommand rango)
+        [Parameter("Rango")] [Description("Período calendario a contabilizar")] TipoXpTopParcialCommand rango = TipoXpTopParcialCommand.Mensual)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -379,7 +394,7 @@ public class Xp(
 
         if (rankings.Count == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"Todavía no hay experiencia ganada en el rango `{((Enum)rango).GetDescription()}`")));
+            await ctx.ResponderErrorAsync($"Todavía no hay experiencia ganada en el rango `{((Enum)rango).GetDescription()}`");
             return;
         }
 
@@ -466,7 +481,7 @@ public class Xp(
     }
 
     [Command("beneficios")]
-    [Description("Muestra tus beneficios desbloqueados en el servidor")]
+    [Description("Muestra tus beneficios desbloqueados y los próximos a desbloquear")]
     public async Task Beneficios(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
@@ -487,9 +502,22 @@ public class Xp(
         if (member.PremiumSince != null)
             desc += $"### 😇 Tenshi:\n{RangoBeneficios.ItemsTenshi(ctx.Client, config, xpSettings)}\n\n";
 
+        if (string.IsNullOrEmpty(desc)) desc = "Sin beneficios desbloqueados\n\n";
+
+        foreach (RangoEnum rango in Enum.GetValues<RangoEnum>())
+        {
+            string? items = RangoBeneficios.Items(rango, ctx.Guild!, config);
+            if (items is null || rangoRoles.RangoAPartirDe(ctx.Guild!, member, rango, false)) continue;
+
+            long xpActual = (await xpUsuariosRepository.Obtener(member.Id))?.Total ?? 0;
+            long faltante = Math.Max(0, RangoXp.XpRequerida(rango) - xpActual);
+            desc += $"### 🔒 Próximos beneficios, en {((Enum)rango).GetDescription()}:\n{items}\n-# Te faltan {faltante.ToSpanish()} de xp";
+            break;
+        }
+
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle("Beneficios desbloqueados")
-            .WithDescription(string.IsNullOrEmpty(desc) ? "Sin beneficios desbloqueados" : desc)
+            .WithTitle("Beneficios")
+            .WithDescription(desc)
             .WithAuthor(member.DisplayName, iconUrl: member.AvatarUrlPreferido())
             .WithColor(DiscordColor.Blurple)));
     }

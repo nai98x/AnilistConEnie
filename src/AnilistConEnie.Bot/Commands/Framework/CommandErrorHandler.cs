@@ -34,11 +34,11 @@ public sealed class CommandErrorHandler(DiscordLogService logService)
 
     private static async ValueTask ResponderAsync(CommandContext ctx, DiscordEmbedBuilder embed)
     {
-        DiscordMessageBuilder message = new DiscordMessageBuilder().AddEmbed(embed);
-
-        if (ctx is SlashCommandContext { Interaction.ResponseState: not DiscordInteractionResponseState.Unacknowledged })
-            await ctx.FollowupAsync(message);
+        if (ctx is not SlashCommandContext slash)
+            await ctx.RespondAsync(embed);
+        else if (slash.Interaction.ResponseState is DiscordInteractionResponseState.Unacknowledged)
+            await slash.RespondAsync(embed, ephemeral: true);
         else
-            await ctx.RespondAsync(message);
+            await slash.FollowupAsync(embed, ephemeral: true);
     }
 }

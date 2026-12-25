@@ -9,8 +9,8 @@ public static class TranslationHelper
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>
-    /// Traduce un texto usando la instancia local de LibreTranslate. Si el servicio responde con error
-    /// devuelve el texto original sin modificar; si no se lo puede contactar, lanza.
+    /// Traduce un texto usando la instancia local de LibreTranslate. Lanza si no se lo puede
+    /// contactar o si responde con error.
     /// </summary>
     public static async Task<string> TranslateAsync(HttpClient client, string url, string text, string source, string target)
     {
@@ -19,7 +19,7 @@ public static class TranslationHelper
         HttpResponseMessage response = await client.PostAsJsonAsync(
             url,
             new { q = text, source, target, format = "text" });
-        if (!response.IsSuccessStatusCode) return text;
+        response.EnsureSuccessStatusCode();
 
         TranslateResponse? result = JsonSerializer.Deserialize<TranslateResponse>(await response.Content.ReadAsStringAsync(), JsonOptions);
         return string.IsNullOrEmpty(result?.TranslatedText) ? text : result.TranslatedText;

@@ -43,6 +43,10 @@ entorno (las setea el unit de systemd) y en local por User Secrets. Son obligato
 cualquiera, el bot falla al arrancar. La excepción es `Backups:RutaEstado`: el chequeo de backup es
 del bot desplegado, así que en compilaciones DEBUG no se registra ni se pide.
 
+El resto de la configuración sí se versiona, en `src/AnilistConEnie.Bot/appsettings.json`: la sección
+`Ids` (servidor, canales, roles, emotes y timezones; se bindea en `BotConfiguration.cs`) y una sección
+por dominio con las reglas de negocio configurables (se bindean en `BehaviorSettings.cs`, con defaults).
+
 ## Setup en local (una sola vez)
 
 ```bash

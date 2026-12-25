@@ -1,7 +1,6 @@
 # CLAUDE.md
 
-Guía para trabajar en este repo. El README tiene el detalle de arquitectura y el mapa del código; acá
-van las **convenciones** a respetar al editar.
+Guía para trabajar en este repo: arquitectura y **convenciones** a respetar al editar.
 
 ## Regla absoluta: nunca commitear ni pushear
 

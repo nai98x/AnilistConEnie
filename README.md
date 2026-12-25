@@ -15,11 +15,14 @@
 
 - **.NET 10** — lenguaje de programación para toda la solución.
 - **DSharpPlus** — librería de Discord (se usan paquetes *nightly/preview*).
-- **Base de datos relacional (Dapper)** — *database-first* y accedida vía stored procedures.
+- **PostgreSQL (Dapper)** — *database-first* y accedida vía stored procedures.
 - **Firebase** — Uso en Storage (imágenes de `/subirimagen`).
 - **AniList GraphQL API** — datos de animes, mangas y perfiles.
+- **ASP.NET Core (Kestrel) / Tailscale Funnel** — callback OAuth de la vinculación de AniList.
+- **LibreTranslate** — traducciones, con una instancia local.
 - **ScottPlot / SkiaSharp** — generación de charts.
-- **Serilog** — logging a consola y archivo.
+- **Serilog** — logging a consola, archivo y OTLP.
+- **OpenTelemetry / Grafana Cloud** — logs, trazas y métricas del bot desplegado.
 
 ## Requisitos y ejecución
 

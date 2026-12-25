@@ -288,38 +288,66 @@ public class Xp(
         List<UserXp> serverRanking = await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!);
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
 
-        ulong[] rolesGenero = [config.Roles.GeneroMasculino, config.Roles.GeneroFemenino, config.Roles.GeneroNeutro, config.Roles.GeneroMixto];
+        ulong[] rolesGenero = [config.Roles.GeneroHeHim, config.Roles.GeneroSheHer, config.Roles.GeneroTheyThem, config.Roles.GeneroHeShe];
 
-        Dictionary<ulong, (string Nombre, long Xp)> xpPorGenero = [];
+        Dictionary<ulong, ulong> generoPorUsuario = [];
         foreach (UserXp ranking in serverRanking)
         {
             if (!ctx.Guild!.Members.TryGetValue((ulong)ranking.UserId, out DiscordMember? member)) continue;
 
             DiscordRole? genero = member.Roles.Where(x => rolesGenero.Contains(x.Id)).MinBy(x => Array.IndexOf(rolesGenero, x.Id));
-            if (genero is null) continue;
-
-            xpPorGenero[genero.Id] = (genero.Name, xpPorGenero.GetValueOrDefault(genero.Id).Xp + ranking.Total);
+            if (genero is not null) generoPorUsuario[member.Id] = genero.Id;
         }
 
-        if (xpPorGenero.Values.Sum(x => x.Xp) == 0)
+        VarianteTab Variante(string label, string titulo, string archivo, IReadOnlyList<XpRankEntry> ranking)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No hay miembros con rol de género y experiencia registrada.")));
-            return;
+            IReadOnlyList<GeneroXp> generos = XpGeneroRanking.Build(ranking, generoPorUsuario, cantidadTop: 3);
+            if (generos.Count == 0)
+                return new VarianteTab(label, [new DiscordTextDisplayComponent($"### {titulo}\nNo hay miembros con rol de género y experiencia registrada.")]);
+
+            string Nombre(ulong generoId) => ctx.Guild!.Roles[generoId].Name;
+
+            List<DiscordComponent> items =
+            [
+                new DiscordTextDisplayComponent($"### {titulo}\n" +
+                    string.Join("\n", generos.Select(x => $"- **{Nombre(x.GeneroId)}**: {x.Xp.ToSpanish()} {umaPoints}")))
+            ];
+
+            foreach (GeneroXp genero in generos.Take(2))
+            {
+                items.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Small));
+                items.Add(new DiscordTextDisplayComponent($"### Top 3 {Nombre(genero.GeneroId)}\n" +
+                    string.Join("\n", genero.Top.Select(x => $"{x.Rank}. **{ctx.Guild!.Members[x.UserId].DisplayName}**: {x.Score.ToSpanish()} {umaPoints}"))));
+            }
+
+            List<PieSlice> slices = generos
+                .Select(x => new PieSlice(Nombre(x.GeneroId), x.Xp, ChartColors.ForIndex(Array.IndexOf(rolesGenero, x.GeneroId))))
+                .ToList();
+
+            return new VarianteTab(label, items, new ImagenTab(archivo, () => chartRenderer.RenderAsync(XpCharts.Distribution(slices))));
         }
 
-        List<PieSlice> slices = xpPorGenero
-            .OrderByDescending(x => x.Value.Xp)
-            .Select(x => new PieSlice(x.Value.Nombre, x.Value.Xp, ChartColors.ForIndex(Array.IndexOf(rolesGenero, x.Key))))
-            .ToList();
+        async Task<VarianteTab> VariantePeriodoAsync(XpTopChartPeriodo periodo)
+        {
+            DateOnly inicio = DateOnly.FromDateTime(XpTopChartHistory.InicioVentana(periodo, RelojServidor.Hoy));
+            Dictionary<long, long> baselines = (await xpDiarioRepository.ObtenerBaseline(inicio)).ToDictionary(x => x.UserId, x => x.Xp);
 
-        byte[] image = await chartRenderer.RenderAsync(XpCharts.Distribution(slices));
+            return Variante(periodo.ToString(), DescripcionPeriodo(periodo), $"xpchartgenero{periodo.ToString().ToLowerInvariant()}.png",
+                XpRankingParcial.Build(serverRanking, baselines));
+        }
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder()
-            .AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Top de experiencia por género")
-                .WithDescription(string.Join("\n", xpPorGenero.Values.OrderByDescending(x => x.Xp).Select(x => $"**{x.Nombre}**: {x.Xp.ToSpanish()} {umaPoints}")))
-                .WithImageUrl("attachment://xpchartgenero.png"))
-            .AddFile("xpchartgenero.png", image.ToMemoryStream()));
+        List<VarianteTab> variantes =
+        [
+            Variante("Histórico", "Histórico", "xpchartgenero.png", XpRanking.Build(serverRanking, XpRankingCategory.Total)),
+            await VariantePeriodoAsync(XpTopChartPeriodo.Anual),
+            await VariantePeriodoAsync(XpTopChartPeriodo.Mensual),
+            await VariantePeriodoAsync(XpTopChartPeriodo.Semanal)
+        ];
+
+        await DiscordInteractivity.SwitchTabsContainerV2Async(ctx,
+        [
+            new TabV2("genero", "Género", "## Top de experiencia por género", [], "(Sin datos)", DiscordEmojiHelper.GetColor(), RankThumbnail, Variantes: variantes)
+        ], porPagina: 5);
     }
 
     [Command("top_parcial")]

@@ -17,8 +17,8 @@ public class FunService(BotConfiguration config)
 
     public char GetGenero(DiscordMember member, bool uppercase = false)
     {
-        if (member.Roles.Any(x => x.Id == config.Roles.GeneroMasculino)) return uppercase ? 'O' : 'o';
-        if (member.Roles.Any(x => x.Id == config.Roles.GeneroFemenino)) return uppercase ? 'A' : 'a';
+        if (member.Roles.Any(x => x.Id == config.Roles.GeneroHeHim)) return uppercase ? 'O' : 'o';
+        if (member.Roles.Any(x => x.Id == config.Roles.GeneroSheHer)) return uppercase ? 'A' : 'a';
 
         return '@';
     }

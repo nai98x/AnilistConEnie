@@ -130,4 +130,13 @@ public class XpTopChartHistoryTests
 
         Assert.Equal([100, 200], aligned);
     }
+
+    [Theory]
+    [InlineData(XpTopChartPeriodo.Anual, 365)]
+    [InlineData(XpTopChartPeriodo.Mensual, 30)]
+    [InlineData(XpTopChartPeriodo.Semanal, 7)]
+    public void InicioVentana_EachPeriod_ReturnsDateWithoutTimeDaysBack(XpTopChartPeriodo periodo, int dias)
+    {
+        Assert.Equal(new DateTime(2026, 7, 15).AddDays(-dias), XpTopChartHistory.InicioVentana(periodo, new DateTime(2026, 7, 15, 18, 30, 0)));
+    }
 }

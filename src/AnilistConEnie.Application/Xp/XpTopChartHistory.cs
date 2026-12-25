@@ -24,17 +24,20 @@ public static class XpTopChartHistory
         _ => (365, 7)
     };
 
+    /// <summary>Primer día de la ventana móvil del período, contada hacia atrás desde <paramref name="hoy"/>.</summary>
+    public static DateTime InicioVentana(XpTopChartPeriodo periodo, DateTime hoy) => hoy.Date.AddDays(-Ventana(periodo).WindowDays);
+
     public static List<UserDailyXp> Build(long userId, IReadOnlyList<UserDailyXp> history, DateTime today, long currentXp, XpTopChartPeriodo periodo)
     {
         DateTime todayDate = today.Date;
-        (int windowDays, int stepDays) = Ventana(periodo);
+        int stepDays = Ventana(periodo).StepDays;
 
         if (history.Count == 0)
             return [new UserDailyXp { UserId = userId, Date = todayDate, Xp = currentXp }];
 
         List<UserDailyXp> sorted = [.. history.OrderBy(x => x.Date)];
         DateTime firstRecord = sorted[0].Date.Date;
-        DateTime earliestWindow = todayDate.AddDays(-windowDays);
+        DateTime earliestWindow = InicioVentana(periodo, today);
         DateTime windowStart = firstRecord > earliestWindow ? firstRecord : earliestWindow;
 
         List<DateTime> checkpoints = [];

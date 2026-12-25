@@ -57,10 +57,10 @@ public class BotConfiguration
         public required ulong Colaborador { get; init; }
         public required ulong Cumple { get; init; }
         public required ulong Grinch { get; init; }
-        public required ulong GeneroMasculino { get; init; }
-        public required ulong GeneroFemenino { get; init; }
-        public required ulong GeneroNeutro { get; init; }
-        public required ulong GeneroMixto { get; init; }
+        public required ulong GeneroHeHim { get; init; }
+        public required ulong GeneroSheHer { get; init; }
+        public required ulong GeneroTheyThem { get; init; }
+        public required ulong GeneroHeShe { get; init; }
         public required ulong OtrosPais { get; init; }
         public required RangosConfiguration Rangos { get; init; }
         public required IReadOnlyList<ColorRangoConfiguration> ColoresRango { get; init; }
@@ -164,10 +164,10 @@ public class BotConfiguration
                 Colaborador = RequireUlong(roles, "Colaborador"),
                 Cumple = RequireUlong(roles, "Cumple"),
                 Grinch = RequireUlong(roles, "Grinch"),
-                GeneroMasculino = RequireUlong(roles, "GeneroMasculino"),
-                GeneroFemenino = RequireUlong(roles, "GeneroFemenino"),
-                GeneroNeutro = RequireUlong(roles, "GeneroNeutro"),
-                GeneroMixto = RequireUlong(roles, "GeneroMixto"),
+                GeneroHeHim = RequireUlong(roles, "GeneroHeHim"),
+                GeneroSheHer = RequireUlong(roles, "GeneroSheHer"),
+                GeneroTheyThem = RequireUlong(roles, "GeneroTheyThem"),
+                GeneroHeShe = RequireUlong(roles, "GeneroHeShe"),
                 OtrosPais = RequireUlong(roles, "OtrosPais"),
                 Rangos = new RolesConfiguration.RangosConfiguration
                 {

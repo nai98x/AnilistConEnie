@@ -303,7 +303,7 @@ public class Xp(
         List<UserXp> serverRanking = await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!);
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
 
-        ulong[] rolesGenero = [config.Roles.GeneroHeHim, config.Roles.GeneroSheHer, config.Roles.GeneroTheyThem, config.Roles.GeneroHeShe];
+        ulong[] rolesGenero = [config.Roles.GeneroHeHim, config.Roles.GeneroSheHer, config.Roles.GeneroTheyThem, config.Roles.GeneroHeShe, config.Roles.GeneroAnyPronouns];
 
         Dictionary<ulong, ulong> generoPorUsuario = [];
         foreach (UserXp ranking in serverRanking)

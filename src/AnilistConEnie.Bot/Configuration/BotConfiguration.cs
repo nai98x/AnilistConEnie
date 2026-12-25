@@ -61,6 +61,7 @@ public class BotConfiguration
         public required ulong GeneroSheHer { get; init; }
         public required ulong GeneroTheyThem { get; init; }
         public required ulong GeneroHeShe { get; init; }
+        public required ulong GeneroAnyPronouns { get; init; }
         public required ulong OtrosPais { get; init; }
         public required RangosConfiguration Rangos { get; init; }
         public required IReadOnlyList<ColorRangoConfiguration> ColoresRango { get; init; }
@@ -168,6 +169,7 @@ public class BotConfiguration
                 GeneroSheHer = RequireUlong(roles, "GeneroSheHer"),
                 GeneroTheyThem = RequireUlong(roles, "GeneroTheyThem"),
                 GeneroHeShe = RequireUlong(roles, "GeneroHeShe"),
+                GeneroAnyPronouns = RequireUlong(roles, "GeneroAnyPronouns"),
                 OtrosPais = RequireUlong(roles, "OtrosPais"),
                 Rangos = new RolesConfiguration.RangosConfiguration
                 {

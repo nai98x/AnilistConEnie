@@ -74,46 +74,39 @@ public class XpMultiplicadorTests
         Assert.Null(XpMultiplicador.Vigente([Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10)], Ahora));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void VigentePara_OwnPromotion_AppliesRegardlessOfGeneralEligibility(bool alcanzaGenerales)
+    [Fact]
+    public void PromocionVigente_OwnPromotion_ReturnsPromotion()
     {
         MultiplicadorXp promocion = Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10);
 
-        Assert.Same(promocion, XpMultiplicador.VigentePara([promocion], 10, alcanzaGenerales, Ahora));
+        Assert.Same(promocion, XpMultiplicador.PromocionVigente([promocion], 10, Ahora));
     }
 
     [Fact]
-    public void VigentePara_AnotherUsersPromotion_ReturnsNull()
+    public void PromocionVigente_AnotherUsersPromotion_ReturnsNull()
     {
-        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10)], 11, true, Ahora));
+        Assert.Null(XpMultiplicador.PromocionVigente([Multiplicador(2m, Ahora, Ahora.AddHours(1), userId: 10)], 11, Ahora));
     }
 
     [Fact]
-    public void VigentePara_NotEligibleForGeneral_IgnoresGeneral()
+    public void PromocionVigente_OnlyGeneral_ReturnsNull()
     {
-        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora, Ahora.AddHours(1))], 10, false, Ahora));
-    }
-
-    [Theory]
-    [InlineData(1.5, 3.0, 3.0)]
-    [InlineData(3.0, 1.5, 3.0)]
-    public void VigentePara_PromotionAndGeneral_ReturnsHighest(double promocion, double general, double esperado)
-    {
-        List<MultiplicadorXp> lista =
-        [
-            Multiplicador((decimal)promocion, Ahora, Ahora.AddHours(1), 1, 10),
-            Multiplicador((decimal)general, Ahora, Ahora.AddHours(1), 2)
-        ];
-
-        Assert.Equal((decimal)esperado, XpMultiplicador.VigentePara(lista, 10, true, Ahora)!.Multiplicador);
+        Assert.Null(XpMultiplicador.PromocionVigente([Multiplicador(2m, Ahora, Ahora.AddHours(1))], 10, Ahora));
     }
 
     [Fact]
-    public void VigentePara_ExpiredPromotion_ReturnsNull()
+    public void PromocionVigente_Overlapping_ReturnsHighest()
     {
-        Assert.Null(XpMultiplicador.VigentePara([Multiplicador(2m, Ahora.AddHours(-1), Ahora, userId: 10)], 10, true, Ahora));
+        MultiplicadorXp menor = Multiplicador(1.5m, Ahora, Ahora.AddHours(1), 1, 10);
+        MultiplicadorXp mayor = Multiplicador(2m, Ahora, Ahora.AddHours(1), 2, 10);
+
+        Assert.Same(mayor, XpMultiplicador.PromocionVigente([menor, mayor], 10, Ahora));
+    }
+
+    [Fact]
+    public void PromocionVigente_ExpiredPromotion_ReturnsNull()
+    {
+        Assert.Null(XpMultiplicador.PromocionVigente([Multiplicador(2m, Ahora.AddHours(-1), Ahora, userId: 10)], 10, Ahora));
     }
 
     [Theory]
@@ -129,21 +122,41 @@ public class XpMultiplicadorTests
     [Fact]
     public void Efectivo_NothingActive_ReturnsOne()
     {
-        Assert.Equal(1m, XpMultiplicador.Efectivo(null, null));
+        Assert.Equal(1m, XpMultiplicador.Efectivo(null, null, null));
     }
 
     [Fact]
-    public void Efectivo_OnlyMultiplier_ReturnsMultiplier()
+    public void Efectivo_OnlyGeneral_ReturnsGeneral()
     {
-        Assert.Equal(3m, XpMultiplicador.Efectivo(Multiplicador(3m, Ahora, Ahora.AddDays(1)), null));
+        Assert.Equal(3m, XpMultiplicador.Efectivo(Multiplicador(3m, Ahora, Ahora.AddDays(1)), null, null));
+    }
+
+    [Fact]
+    public void Efectivo_OnlyPromotion_ReturnsPromotion()
+    {
+        Assert.Equal(2m, XpMultiplicador.Efectivo(null, Multiplicador(2m, Ahora, Ahora.AddDays(1), userId: 10), null));
+    }
+
+    [Theory]
+    [InlineData(3.0, 2.0, 6.0)]
+    [InlineData(1.5, 1.5, 2.25)]
+    public void Efectivo_GeneralAndPromotion_MultipliesBoth(double general, double promocion, double esperado)
+    {
+        Assert.Equal((decimal)esperado, XpMultiplicador.Efectivo(
+            Multiplicador((decimal)general, Ahora, Ahora.AddDays(1)),
+            Multiplicador((decimal)promocion, Ahora, Ahora.AddDays(1), 2, 10),
+            null));
     }
 
     [Theory]
     [InlineData(6.0)]
     [InlineData(2.0)]
-    public void Efectivo_GrinchWithMultiplier_GrinchOverridesWithoutStacking(double grinch)
+    public void Efectivo_GrinchWithGeneralAndPromotion_GrinchOverridesBoth(double grinch)
     {
-        Assert.Equal((decimal)grinch, XpMultiplicador.Efectivo(Multiplicador(3m, Ahora, Ahora.AddDays(1)), (decimal)grinch));
+        Assert.Equal((decimal)grinch, XpMultiplicador.Efectivo(
+            Multiplicador(3m, Ahora, Ahora.AddDays(1)),
+            Multiplicador(2m, Ahora, Ahora.AddDays(1), 2, 10),
+            (decimal)grinch));
     }
 
     [Theory]

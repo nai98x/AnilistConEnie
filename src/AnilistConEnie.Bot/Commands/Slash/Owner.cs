@@ -271,9 +271,9 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         long id = await xpMultiplicadoresRepository.Crear(valor, desdeUtc, hastaUtc, null);
 
         string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc }, ahoraUtc) +
-                      $"\n\nSolo alcanza a quienes tengan rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor. La XP extra por mensaje se suma a la categoría **otros**.";
+                      $"\n\nSolo alcanza a quienes tengan rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor. La XP extra por mensaje se suma a la categoría **otros**. Si alguien tiene además una promoción vigente, se multiplican entre sí.";
         if (superpuestos.Count > 0)
-            desc += "\n\n⚠️ Se superpone con otros multiplicadores (mientras coincidan rige el mayor):\n" +
+            desc += "\n\n⚠️ Se superpone con otros multiplicadores generales (mientras coincidan rige el mayor):\n" +
                     string.Join("\n", superpuestos.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
@@ -325,9 +325,14 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
 
         string desc = DescribirMultiplicadorXp(new MultiplicadorXp { Id = id, Multiplicador = valor, Desde = desdeUtc, Hasta = hastaUtc, UserId = userId }, ahoraUtc) +
                       $"\n\n**+{porcentaje}%** de XP por mensaje, sin requisitos de rango ni antigüedad. La XP extra se suma a la categoría **otros**.";
-        if (superpuestos.Count > 0)
-            desc += "\n\n⚠️ Se superpone con otros multiplicadores (mientras coincidan rige el mayor):\n" +
-                    string.Join("\n", superpuestos.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
+        List<MultiplicadorXp> generales = superpuestos.Where(x => x.UserId is null).ToList();
+        if (generales.Count > 0)
+            desc += $"\n\n✖️ Coincide con multiplicadores generales (se multiplican entre sí si el usuario tiene rango **{XpMultiplicador.RangoMinimo}** o superior y al menos {xpSettings.MultiplicadorAntiguedadMinimaMeses} mes(es) en el servidor):\n" +
+                    string.Join("\n", generales.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
+        List<MultiplicadorXp> promociones = superpuestos.Where(x => x.UserId is not null).ToList();
+        if (promociones.Count > 0)
+            desc += "\n\n⚠️ Se superpone con otras promociones del usuario (mientras coincidan rige la mayor):\n" +
+                    string.Join("\n", promociones.Select(x => DescribirMultiplicadorXp(x, ahoraUtc)));
 
         await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithTitle("Promoción de XP creada")

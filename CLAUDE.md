@@ -81,7 +81,8 @@ inversas.
     valores por parámetro (no como `const`). No externalizar límites duros de Discord/AniList ni
     cosméticos.
 - **Secrets**: se resuelven todos por `IConfiguration` (env var en el server, User Secrets en local):
-  `discordToken`, `ConnectionStrings:Database`, `ConnectionStrings:Yumiko`, `Backups:RutaEstado` y
+  `discordToken`, `ConnectionStrings:Database`, `ConnectionStrings:Yumiko`, `Backups:RutaEstado`,
+  `Aniversario:Url`, `Aniversario:BotSecret` y
   `FIREBASE_CREDENTIALS_DIR` (carpeta que contiene `firebase-anilistconenie.json`). Nada de esto se
   versiona; el setup está en `deploy/README.md`.
 - **Aleatoriedad**: usar `Random.Shared` salvo cuando se necesita determinismo por semilla (signos/

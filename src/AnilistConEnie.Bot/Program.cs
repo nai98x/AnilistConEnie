@@ -3,6 +3,7 @@ using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Infrastructure.Anilist;
+using AnilistConEnie.Infrastructure.Aniversario;
 using AnilistConEnie.Infrastructure.Extensions;
 using DSharpPlus.Net.Gateway;
 using Microsoft.AspNetCore.Builder;
@@ -120,6 +121,14 @@ public static class Program
             : throw new InvalidOperationException("'VinculacionAnilist:ClientSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno VinculacionAnilist__ClientSecret (servidor)");
         AnilistOAuthCredenciales anilistOAuth = new(vinculacion.ClientId, anilistClientSecret, vinculacion.RedirectUri.OriginalString);
 
+        // Sitio del aniversario: la URL tampoco se versiona, y el secreto es el mismo BOT_SECRET que tiene configurado el sitio.
+        if (!Uri.TryCreate(host.Configuration["Aniversario:Url"], UriKind.Absolute, out Uri? aniversarioUrl) || (aniversarioUrl.Scheme != Uri.UriSchemeHttps && !aniversarioUrl.IsLoopback))
+            throw new InvalidOperationException("'Aniversario:Url' es obligatoria y debe ser una URL https (o http en localhost): configurala via User Secrets (local) o variable de entorno Aniversario__Url (servidor)");
+        string aniversarioSecret = host.Configuration["Aniversario:BotSecret"] is { Length: > 0 } botSecret
+            ? botSecret
+            : throw new InvalidOperationException("'Aniversario:BotSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno Aniversario__BotSecret (servidor)");
+        AniversarioCredenciales aniversario = new(aniversarioUrl, aniversarioSecret);
+
         host.WebHost.ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;
@@ -130,7 +139,7 @@ public static class Program
             .AddSingleton(botConfig)
             .AddBehaviorSettings(host.Configuration)
             .AddApplication()
-            .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth)
+            .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth, aniversario)
             .AddConfiguredDiscordClient(host.Configuration)
             .AddSerilog()
             .AddObservabilidad()

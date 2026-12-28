@@ -42,7 +42,8 @@ public class Challenges(
     DiscordLogService logService,
     InteractivityExtension interactivity,
     ChallengeEditorPanel challengeEditorPanel,
-    BotConfiguration config)
+    BotConfiguration config,
+    ImagenesSettings imagenes)
 {
     [Command("set")]
     [Description("Crea un challenge o edita uno existente (Staff)")]
@@ -367,7 +368,7 @@ public class Challenges(
                 Color = DiscordColor.Green,
                 Thumbnail = new DiscordEmbedBuilder.EmbedThumbnail
                 {
-                    Url = "https://media.discordapp.net/attachments/862568630365323264/990747470508204032/unknown.png"
+                    Url = imagenes.Logo
                 }
             });
 

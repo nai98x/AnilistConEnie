@@ -2,6 +2,8 @@ using SkiaSharp;
 
 namespace AnilistConEnie.Application.Helpers;
 
+public sealed record FormatoImagen(string Extension, string ContentType);
+
 public static class ImageHelper
 {
     private static readonly SKSamplingOptions Sampling = new(SKFilterMode.Linear, SKMipmapMode.None);
@@ -66,12 +68,22 @@ public static class ImageHelper
     }
 
     /// <summary>Verifica que los bytes correspondan a una imagen decodificable (no alcanza con el content-type declarado).</summary>
-    public static bool EsImagenValida(byte[] bytes)
+    /// <summary>Formato según el contenido (no la extensión), o null si no es una imagen soportada.</summary>
+    public static FormatoImagen? ObtenerFormato(byte[] bytes)
     {
-        if (bytes.Length == 0) return false;
+        if (bytes.Length == 0) return null;
         using SKData data = SKData.CreateCopy(bytes);
         using SKCodec? codec = SKCodec.Create(data);
-        return codec is not null;
+
+        return codec?.EncodedFormat switch
+        {
+            SKEncodedImageFormat.Png => new FormatoImagen("png", "image/png"),
+            SKEncodedImageFormat.Jpeg => new FormatoImagen("jpg", "image/jpeg"),
+            SKEncodedImageFormat.Gif => new FormatoImagen("gif", "image/gif"),
+            SKEncodedImageFormat.Webp => new FormatoImagen("webp", "image/webp"),
+            SKEncodedImageFormat.Bmp => new FormatoImagen("bmp", "image/bmp"),
+            _ => null
+        };
     }
 
     private static byte[] Encode(SKSurface surface)

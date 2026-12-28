@@ -6,13 +6,14 @@ using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Services;
 
-public class DiscordBotService(DiscordClient client, BotConfiguration config, ILogger<DiscordBotService> logger)
+public class DiscordBotService(DiscordClient client, BotConfiguration config, ImagenesSettings imagenes, ILogger<DiscordBotService> logger)
     : IHostedService
 {
     public DiscordClient Client => client;
     public bool Debug => BotEnvironment.EsDebug;
     public bool Inicializado { get; private set; } = false;
     public bool ErrorInicializacion { get; private set; } = false;
+    public string ImagenIniciando => imagenes.BotIniciando;
 
     private DiscordChannel? _logChannelInfo;
     private DiscordChannel? _logChannelErrors;

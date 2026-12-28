@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings)
+public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, ImagenesSettings imagenes)
 {
     private static readonly TimeSpan EsperaCargaMiembros = TimeSpan.FromSeconds(60);
 
@@ -215,8 +215,8 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
             builder.AddEmbed(new DiscordEmbedBuilder()
                 .WithTitle($"¡Felicitaciones {member.DisplayName}!")
                 .WithDescription(descripcion)
-                .WithImageUrl("https://media.discordapp.net/attachments/862410361595625522/864343455798919188/Omake_Gif_Anime.gif?ex=66d7d012&is=66d67e92&hm=02039c7a1566df59f6486bd013e38b8f1205e21b9c9b474f24727aad96a68d53&=")
-                .WithThumbnail("https://media.discordapp.net/attachments/879612956848062514/879628082921762826/imagen_2021-07-15_150953_1.png"));
+                .WithImageUrl(imagenes.SubidaRango)
+                .WithThumbnail(imagenes.Logo));
             builder.AddMention(new UserMention(member.Id));
 
             await channel.SendMessageAsync(builder);
@@ -254,7 +254,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                             new DiscordEmbedBuilder()
                                 .WithTitle($"¡Feliz cumpleaños {userBday.DisplayName}!")
                                 .WithDescription($"Todos mandenle saluditos a {userBday.Mention}")
-                                .WithImageUrl("https://media.discordapp.net/attachments/867856756901937202/1055623590235607070/3434c4b692a5176c13079980e94dd6df.gif")
+                                .WithImageUrl(imagenes.Cumple)
                                 .WithColor(DiscordColor.Blurple)
                                 .WithThumbnail(userBday.AvatarUrlPreferido())
                         );
@@ -309,7 +309,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                         .WithDescription($"{member.Mention} cumple **{yearsInServer} año(s)** en el servidor hoy.\n\nEntró el {Formatter.Timestamp(joinedAt, TimestampFormat.LongDateTime)}")
                         .WithColor(DiscordColor.Gold)
                         .WithThumbnail(member.AvatarUrlPreferido())
-                        .WithImageUrl("https://i.pinimg.com/originals/58/ee/7c/58ee7cf98c50002d1af055a407ae4d62.gif"));
+                        .WithImageUrl(imagenes.Aniversario));
                 }
                 catch (Exception ex)
                 {

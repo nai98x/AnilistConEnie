@@ -30,6 +30,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 public class Xp(
     BotConfiguration config,
     XpSettings xpSettings,
+    ImagenesSettings imagenes,
     RangoRoles rangoRoles,
     XpChartService xpChartService,
     XpRankService xpRankService,
@@ -39,8 +40,6 @@ public class Xp(
     DiscordBotService discordBotService,
     InteractivityExtension interactivity)
 {
-    private const string RankThumbnail = "https://media.discordapp.net/attachments/862568630365323264/990747470508204032/unknown.png";
-
     private ValueTask<DiscordEmoji> UmaPointsAsync(SlashCommandContext ctx) =>
         DiscordEmojiHelper.GetApplicationEmojiAsync(ctx.Client, config.Emotes.Bot.UmaPoints);
 
@@ -111,7 +110,7 @@ public class Xp(
             color: DiscordEmojiHelper.GetColor(),
             separarItems: true,
             indiceInicial: Math.Max(0, rankings.ToList().FindIndex(rk => rk.UserId == ctx.User.Id)),
-            headerThumbnail: RankThumbnail);
+            headerThumbnail: imagenes.Logo);
     }
 
     [Command("rank")]
@@ -198,7 +197,7 @@ public class Xp(
                 .AddEmbed(new DiscordEmbedBuilder()
                     .WithTitle("Top de experiencia")
                     .WithDescription($"Puestos del {start + 1} al {end} · {DescripcionPeriodo(periodo)}")
-                    .WithThumbnail(RankThumbnail)
+                    .WithThumbnail(imagenes.Logo)
                     .WithImageUrl($"attachment://{fileName}"))
                 .AddFile(fileName, image.ToMemoryStream());
 
@@ -367,7 +366,7 @@ public class Xp(
 
         await DiscordInteractivity.SwitchTabsContainerV2Async(ctx,
         [
-            new TabV2("genero", "Género", "## Top de experiencia por género", [], "(Sin datos)", DiscordEmojiHelper.GetColor(), RankThumbnail, Variantes: variantes)
+            new TabV2("genero", "Género", "## Top de experiencia por género", [], "(Sin datos)", DiscordEmojiHelper.GetColor(), imagenes.Logo, Variantes: variantes)
         ], porPagina: 5);
     }
 
@@ -437,7 +436,7 @@ public class Xp(
             color: DiscordEmojiHelper.GetColor(),
             separarItems: true,
             indiceInicial: Math.Max(0, rankings.ToList().FindIndex(rk => rk.UserId == ctx.User.Id)),
-            headerThumbnail: RankThumbnail);
+            headerThumbnail: imagenes.Logo);
     }
 
     [Command("proximos_rangos")]
@@ -484,7 +483,7 @@ public class Xp(
                       $"Le faltan **{x.NextXp.ToSpanish()}** {umaPoints} para llegar a **{((Enum)x.NextRango).GetDescription()}**",
                 accessory: new DiscordThumbnailComponent(x.Member.AvatarUrlPreferido())),
             color: DiscordColor.Green,
-            headerThumbnail: RankThumbnail);
+            headerThumbnail: imagenes.Logo);
     }
 
     [Command("beneficios")]

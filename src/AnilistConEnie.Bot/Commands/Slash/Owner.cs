@@ -34,7 +34,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ImagenesSettings imagenes, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -71,7 +71,7 @@ public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMa
                           "Una *section* es texto a la izquierda y un **accessory** a la derecha " +
                           "(thumbnail o botón). Acá va una imagen.",
                     accessory: new DiscordThumbnailComponent(
-                        "https://media.discordapp.net/attachments/879612956848062514/879628082921762826/imagen_2021-07-15_150953_1.png",
+                        imagenes.Logo,
                         description: "Logo")),
 
                 new DiscordSeparatorComponent(divider: false, spacing: DiscordSeparatorSpacing.Small),
@@ -88,10 +88,10 @@ public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMa
                 new DiscordMediaGalleryComponent(
                 [
                     new DiscordMediaGalleryItem(
-                        "https://media.discordapp.net/attachments/879612956848062514/879628082921762826/imagen_2021-07-15_150953_1.png",
+                        imagenes.Logo,
                         description: "Imagen 1"),
                     new DiscordMediaGalleryItem(
-                        "https://media.discordapp.net/attachments/879612956848062514/879628082921762826/imagen_2021-07-15_150953_1.png",
+                        imagenes.Logo,
                         description: "Imagen 2")
                 ])
             ],
@@ -552,7 +552,7 @@ public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMa
 
         DiscordMessageBuilder msgBuilder = new DiscordMessageBuilder()
             .AddEmbed(new DiscordEmbedBuilder()
-                .WithThumbnail("https://media.discordapp.net/attachments/879612956848062514/879628082921762826/imagen_2021-07-15_150953_1.png")
+                .WithThumbnail(imagenes.Logo)
                 .WithTitle("Vincula tu AniList")
                 .WithDescription(
                     "# Bienvenid@!\n\n" +

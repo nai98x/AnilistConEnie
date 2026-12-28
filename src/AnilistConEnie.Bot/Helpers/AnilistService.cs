@@ -15,7 +15,7 @@ using DSharpPlus.Exceptions;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-public class AnilistService(ChallengePostsState challengePostsState, FechaEntradaState fechaEntradaState, BotConfiguration config, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, DiscordLogService logService, AnilistServerScoreService scoreService, IYumikoRepository yumikoRepository, IUsuariosRepository usuariosRepository, IAnilistBaneadosRepository anilistBaneadosRepository, IAnilistApprovalRepository anilistApprovalRepository, IAnilistClient anilistClient, IXpUsuariosRepository xpUsuariosRepository)
+public class AnilistService(ChallengePostsState challengePostsState, FechaEntradaState fechaEntradaState, BotConfiguration config, LimpiezaMiembrosSettings limpiezaSettings, ImagenesSettings imagenes, RangoRoles rangoRoles, DiscordLogService logService, AnilistServerScoreService scoreService, IYumikoRepository yumikoRepository, IUsuariosRepository usuariosRepository, IAnilistBaneadosRepository anilistBaneadosRepository, IAnilistApprovalRepository anilistApprovalRepository, IAnilistClient anilistClient, IXpUsuariosRepository xpUsuariosRepository)
 {
     public async Task TerminarVinculacion(DiscordClient client, DiscordUser user, DiscordMember member, DiscordGuild guild, AnilistUser anilistUser, bool aprobadaManualmente)
     {
@@ -24,7 +24,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
             Title = $"¡Bienvenido {member.DisplayName}!",
             Description = $"Hola {member.Mention}, ¡Bienvenido a **Añilist**! Eres nuestro **miembro nº {guild.MemberCount}**\n\n" +
                           $"Puedes revocar el acceso del bot desde AniList en {Formatter.MaskedUrl("Settings → Apps", new Uri(VinculacionAnilistWeb.UrlAppsAnilist))}.",
-            ImageUrl = $"https://images-ext-2.discordapp.net/external/S1VMfYfgS0oqoMukCNxKw5HsZxZQTEvWkpG-4Q3qVyA/https/cdn-longterm.mee6.xyz/plugins/welcome/images/{config.GuildId}/20b91584d1b680f1905f5b2f5295a44907bd17e876c56ab10de43f1cd406d1db.gif",
+            ImageUrl = imagenes.Bienvenida,
             Color = DiscordEmojiHelper.GetColor()
         };
 

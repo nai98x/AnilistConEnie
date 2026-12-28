@@ -77,9 +77,10 @@ inversas.
     `appsettings.json`. `RequireUlong` falla si falta una clave.
   - Reglas de negocio tuneables (thresholds, cooldowns, durations, amounts) → **una sección por
     dominio** en `appsettings.json` (`AntiSpam`, `LimpiezaMiembros`, `Cooldowns`, `Xp`, `MensajesDiarios`,
-    `Confesiones`, `SubirImagen`, `Traduccion`, `Logs`), bindeadas en `BehaviorSettings.cs` con defaults. La lógica de Application recibe esos
+    `Confesiones`, `SubirImagen`, `Traduccion`, `Logs`, `Imagenes`, `Enlaces`), bindeadas en `BehaviorSettings.cs` con defaults. La lógica de Application recibe esos
     valores por parámetro (no como `const`). No externalizar límites duros de Discord/AniList ni
-    cosméticos.
+    cosméticos, salvo las URLs: las de imágenes van en `Imagenes` y las de formularios y APIs externas en `Enlaces`,
+    nunca hardcodeadas.
 - **Secrets**: se resuelven todos por `IConfiguration` (env var en el server, User Secrets en local):
   `discordToken`, `ConnectionStrings:Database`, `ConnectionStrings:Yumiko`, `Backups:RutaEstado`,
   `Aniversario:Url`, `Aniversario:BotSecret` (opcionales: sin ellos la integración queda apagada) y

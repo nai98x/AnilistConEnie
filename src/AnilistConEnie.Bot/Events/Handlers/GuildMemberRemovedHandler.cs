@@ -13,7 +13,7 @@ using DSharpPlus.EventArgs;
 
 namespace AnilistConEnie.Bot.Events.Handlers;
 
-public class GuildMemberRemovedHandler(DiscordBotService discordBotService, BotConfiguration config, RangoRoles rangoRoles, DiscordLogService logService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository)
+public class GuildMemberRemovedHandler(DiscordBotService discordBotService, BotConfiguration config, ImagenesSettings imagenes, RangoRoles rangoRoles, DiscordLogService logService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository)
 {
     public async Task Handle(DiscordClient client, GuildMemberRemovedEventArgs args)
     {
@@ -39,7 +39,7 @@ public class GuildMemberRemovedHandler(DiscordBotService discordBotService, BotC
                         embedBuilder.WithColor(DiscordColor.Red);
                         embedBuilder.WithDescription($"**{args.Member.DisplayName}** se fue del servidor {worrysad}, tenía {rank.Total} {umaPoints} y era rango {role.Mention}");
                         embedBuilder.WithThumbnail(args.Member.AvatarUrlPreferido());
-                        embedBuilder.WithImageUrl("https://i.imgur.com/qMLynhU.jpeg");
+                        embedBuilder.WithImageUrl(imagenes.Despedida);
 
                         DiscordGuild guild = client.Guilds[config.GuildId];
                         DiscordChannel channel = guild.Channels[config.Channels.General];

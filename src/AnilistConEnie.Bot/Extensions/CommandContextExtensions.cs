@@ -33,7 +33,7 @@ public static class CommandContextExtensions
                 Title = "El bot se está iniciando",
                 Description = "Espera unos segundos para volver a invocar el comando.",
                 Color = DiscordColor.Orange,
-                ImageUrl = "https://i.giphy.com/gQbVzXQQbGO7C.webp"
+                ImageUrl = discordBotService.ImagenIniciando
             };
 
         if (ctx is SlashCommandContext slashCtx)

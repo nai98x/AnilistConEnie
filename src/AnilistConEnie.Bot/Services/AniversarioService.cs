@@ -183,6 +183,6 @@ public class AniversarioService(
     {
         byte[] bytes = await httpClientFactory.CreateClient().GetByteArrayAsync(UrlAvatar(miembro));
         using MemoryStream stream = new(bytes);
-        return await firebaseRepository.UploadImageAsync(stream, ArchivoAvatar, miembro.Id);
+        return await firebaseRepository.UploadImageAsync(stream, $"{ArchivoAvatar}.png", "image/png", miembro.Id);
     }
 }

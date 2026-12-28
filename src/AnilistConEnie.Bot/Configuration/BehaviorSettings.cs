@@ -205,6 +205,58 @@ public record BackupsSettings
     }
 }
 
+public record ImagenesSettings
+{
+    public required string Logo { get; init; }
+    public required string Bienvenida { get; init; }
+    public required string Despedida { get; init; }
+    public required string SubidaRango { get; init; }
+    public required string Cumple { get; init; }
+    public required string Aniversario { get; init; }
+    public required string BotIniciando { get; init; }
+    public required string Pdd { get; init; }
+    public required string Boludito { get; init; }
+    public required IReadOnlyList<string> Confesiones { get; init; }
+
+    public static ImagenesSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Imagenes");
+        return new ImagenesSettings
+        {
+            Logo = section.RequireUrl("Logo"),
+            Bienvenida = section.RequireUrl("Bienvenida"),
+            Despedida = section.RequireUrl("Despedida"),
+            SubidaRango = section.RequireUrl("SubidaRango"),
+            Cumple = section.RequireUrl("Cumple"),
+            Aniversario = section.RequireUrl("Aniversario"),
+            BotIniciando = section.RequireUrl("BotIniciando"),
+            Pdd = section.RequireUrl("Pdd"),
+            Boludito = section.RequireUrl("Boludito"),
+            Confesiones = section.RequireUrls("Confesiones"),
+        };
+    }
+}
+
+public record EnlacesSettings
+{
+    public required string FormularioPdd { get; init; }
+    public required string FormularioHoroscopo { get; init; }
+    public required string ApiHoroscopo { get; init; }
+    public required string ApiFloridaMan { get; init; }
+
+    public static EnlacesSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Enlaces");
+        return new EnlacesSettings
+        {
+            FormularioPdd = section.RequireUrl("FormularioPdd"),
+            FormularioHoroscopo = section.RequireUrl("FormularioHoroscopo"),
+            ApiHoroscopo = section.RequireUrl("ApiHoroscopo"),
+            ApiFloridaMan = section.RequireUrl("ApiFloridaMan"),
+        };
+    }
+}
+
 // La redirect URI no va en appsettings.json (repo público): se pasa por variable de entorno
 // VinculacionAnilist__RedirectUri, igual que el client secret.
 public record VinculacionAnilistSettings
@@ -282,6 +334,23 @@ internal static class SettingsBindingExtensions
             throw new InvalidOperationException($"Configuración faltante o inválida en appsettings.json: {section.Path}:{key}");
         return value;
     }
+
+    public static string RequireUrl(this IConfigurationSection section, string key)
+    {
+        string? raw = section[key];
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out Uri? url) || (url.Scheme != Uri.UriSchemeHttps && url.Scheme != Uri.UriSchemeHttp))
+            throw new InvalidOperationException($"Configuración faltante o inválida en appsettings.json: {section.Path}:{key}");
+        return raw;
+    }
+
+    public static IReadOnlyList<string> RequireUrls(this IConfigurationSection section, string key)
+    {
+        IConfigurationSection lista = section.GetSection(key);
+        List<string> urls = lista.GetChildren().Select(x => lista.RequireUrl(x.Key)).ToList();
+        if (urls.Count == 0)
+            throw new InvalidOperationException($"Configuración faltante o inválida en appsettings.json: {section.Path}:{key}");
+        return urls;
+    }
 }
 
 public static class BehaviorSettingsExtensions
@@ -298,6 +367,8 @@ public static class BehaviorSettingsExtensions
             .AddSingleton(SubirImagenSettings.FromConfiguration(configuration))
             .AddSingleton(GrinchSettings.FromConfiguration(configuration))
             .AddSingleton(TraduccionSettings.FromConfiguration(configuration))
+            .AddSingleton(ImagenesSettings.FromConfiguration(configuration))
+            .AddSingleton(EnlacesSettings.FromConfiguration(configuration))
             .AddSingleton(GatewaySettings.FromConfiguration(configuration))
             .AddSingleton(VinculacionAnilistSettings.FromConfiguration(configuration));
 

@@ -43,6 +43,8 @@ public class Fun(
     SubirImagenState subirImagenState,
     SubirImagenSettings subirImagenSettings,
     TraduccionSettings traduccionSettings,
+    ImagenesSettings imagenes,
+    EnlacesSettings enlaces,
     IFirebaseRepository firebaseRepository,
     IUsuariosRepository usuariosRepository,
     IChartRenderer chartRenderer,
@@ -52,7 +54,6 @@ public class Fun(
 {
     private const string FrameLove = "frame-love.png";
     private const string FuckMarryKillTemplate = "fuckmarrykill.png";
-    private const string BoluditoImage = "https://media.discordapp.net/attachments/1106702589359292416/1293580545296568341/1258107870340448369.png";
 
     private static string ImagePath(string fileName) => Path.Join(AppContext.BaseDirectory, "Images", fileName);
 
@@ -250,7 +251,7 @@ public class Fun(
         client.MaxResponseContentBufferSize = subirImagenSettings.MaxTamanoBytes;
         byte[] bytes = await client.GetByteArrayAsync(imagen.Url);
 
-        if (!ImageHelper.EsImagenValida(bytes))
+        if (ImageHelper.ObtenerFormato(bytes) is not { } formato)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("El archivo no es una imagen válida")));
             return;
@@ -258,8 +259,8 @@ public class Fun(
 
         subirImagenState.RegistrarSubida(ctx.User.Id, DateTime.UtcNow.AddMinutes(subirImagenSettings.CooldownMinutos));
         using MemoryStream stream = new(bytes);
-        string fileName = StringHelper.CreateString(10);
-        string newUrl = await firebaseRepository.UploadImageAsync(stream, fileName, ctx.User.Id);
+        string fileName = $"{StringHelper.CreateString(10)}.{formato.Extension}";
+        string newUrl = await firebaseRepository.UploadImageAsync(stream, fileName, formato.ContentType, ctx.User.Id);
 
         if (!string.IsNullOrEmpty(newUrl))
         {
@@ -413,7 +414,7 @@ public class Fun(
             boluditosState.AddBoludito(ctx.User.Id);
             await ctx.Guild!.Channels[config.Channels.General].SendMessageAsync(new DiscordEmbedBuilder()
                 .WithTitle($"{member.DisplayName} ES UN BOLUDITO")
-                .WithImageUrl(BoluditoImage)
+                .WithImageUrl(imagenes.Boludito)
                 .WithColor(DiscordColor.Gold));
         }
 
@@ -539,7 +540,7 @@ public class Fun(
         HttpClient client = httpClientFactory.CreateClient();
 
         HttpResponseMessage response = await client.GetAsync(
-            $"https://horoscope-app-api.vercel.app/api/v1/get-horoscope/daily?sign={signoStrEnglish}&day={diaString}");
+            $"{enlaces.ApiHoroscopo}?sign={signoStrEnglish}&day={diaString}");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -587,7 +588,7 @@ public class Fun(
                 $"### Amor:\n{amor.Emote} {amor.Texto}\n\n" +
                 $"### Dinero:\n{dinero.Emote} {dinero.Texto}\n\n" +
                 $"### Bienestar:\n{bienestar.Emote} {bienestar.Texto}\n\n" +
-                $"### Envía una sugerencia {Formatter.MaskedUrl("aquí", new Uri("https://forms.gle/JMd42wysMQrQaekA6"), "Formulario de Google para enviar sugerencia de respuesta en apartados amor/dinero/bienestar.")}")
+                $"### Envía una sugerencia {Formatter.MaskedUrl("aquí", new Uri(enlaces.FormularioHoroscopo), "Formulario de Google para enviar sugerencia de respuesta en apartados amor/dinero/bienestar.")}")
             .WithAuthor($"{signoStr} {emote}")
             .WithFooter("Este horóscopo se basa mayor parte en su signo zodiacal y en menor parte en su persona.")
             .WithThumbnail(ctx.Member.AvatarUrlPreferido());
@@ -624,7 +625,7 @@ public class Fun(
         HttpClient client = httpClientFactory.CreateClient();
 
         HttpResponseMessage response = await client.GetAsync(
-            $"https://juliayxhuang.github.io/florida-man-api/api/{cumple.CumpleMes.Value:D2}/{cumple.CumpleDia.Value:D2}.json");
+            $"{enlaces.ApiFloridaMan}/{cumple.CumpleMes.Value:D2}/{cumple.CumpleDia.Value:D2}.json");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -684,20 +685,13 @@ public class Fun(
             return;
         }
 
-        List<string> imagenesUrl =
-        [
-            "https://media.discordapp.net/attachments/1106702589359292416/1339760645939269663/kirito-peeking-and-closing-eye-4bpv0ex5slkbib9y.webp",
-            "https://media.discordapp.net/attachments/1106702589359292416/1339760646455296122/9961412_orig.gif",
-            "https://media.discordapp.net/attachments/1106702589359292416/1339760647071600691/afad7e52e83cb89c4f38e942a9ccc133.gif"
-        ];
-
         DiscordChannel channel = ctx.Guild!.Channels[config.Channels.General];
         DiscordMessage message = await channel.SendMessageAsync(new DiscordEmbedBuilder()
             .WithTitle("Nueva Confesion")
             .WithDescription(confesion)
             .WithFooter("Reacciona con una ratita si quieres saber quien lo confesó")
             .WithColor(DiscordColor.Blue)
-            .WithImageUrl(imagenesUrl[NumberHelper.GetNumeroRandom(0, imagenesUrl.Count - 1)]));
+            .WithImageUrl(imagenes.Confesiones[NumberHelper.GetNumeroRandom(0, imagenes.Confesiones.Count - 1)]));
 
         confessionsState.AddDailyConfessionUser(ctx.User.Id, message.Id);
 

@@ -40,6 +40,8 @@ public class Admin(
     BotConfiguration config,
     CooldownsSettings cooldownsSettings,
     LimpiezaMiembrosSettings limpiezaSettings,
+    ImagenesSettings imagenes,
+    EnlacesSettings enlaces,
     DiscordBotService discordBotService,
     DiscordLogService logService,
     EmoteModeState emoteModeState,
@@ -56,9 +58,6 @@ public class Admin(
     // Límite de subida de Discord para bots.
     private const long MaxAdjuntoBytes = 10 * 1024 * 1024;
 
-    private const string PddSuggestionForm = "https://forms.gle/o3V3pgu2hfYRBVtu7";
-    private const string PddThumbnail = "https://images-ext-1.discordapp.net/external/2FcgVgNDv60ja04L_9-_3DsxW2wqOd8Byj5rjr8EEvE/%3Fv%3D1/https/cdn.discordapp.com/emojis/846813702434586694.png?format=webp&quality=lossless";
-    private const string PddFooterIcon = "https://media.discordapp.net/attachments/858877547336957986/865309515367841812/imagen_2021-07-15_150953_1.png";
 
     [Command("kick_no_verificados")]
     [Description("Expulsa del servidor a los miembros no verificados")]
@@ -612,11 +611,11 @@ public class Admin(
         DiscordRole rol = ctx.Guild.Roles[config.Roles.Pdd];
 
         DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
-            .WithThumbnail(PddThumbnail)
+            .WithThumbnail(imagenes.Pdd)
             .WithTitle(titulo)
-            .WithDescription($"{Formatter.Italic($"---- gif: {source}")}\n¿Que pregunta quieres que se haga? {Formatter.MaskedUrl("Click acá", new Uri(PddSuggestionForm))}")
+            .WithDescription($"{Formatter.Italic($"---- gif: {source}")}\n¿Que pregunta quieres que se haga? {Formatter.MaskedUrl("Click acá", new Uri(enlaces.FormularioPdd))}")
             .WithImageUrl(archivo?.Url ?? link!.Trim())
-            .WithFooter("Sugerir preguntas disminuye tu porcentaje de boludito", PddFooterIcon)
+            .WithFooter("Sugerir preguntas disminuye tu porcentaje de boludito", imagenes.Logo)
             .WithColor(DiscordColor.Blue);
 
         bool ok = await DiscordInteractivity.GetSiNoInteractivity(ctx, "Confirmar PDD", "Confirma la creación de esta pregunta del día", embed.Build());

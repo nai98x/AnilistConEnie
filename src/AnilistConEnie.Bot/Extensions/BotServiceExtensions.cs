@@ -19,7 +19,6 @@ public static class BotServiceExtensions
         services.AddSingleton<XpState>();
         services.AddSingleton<BoluditosState>();
         services.AddSingleton<ConfessionsState>();
-        services.AddSingleton<PermanentUsernameState>();
         services.AddSingleton<ChallengePostsState>();
         services.AddSingleton<SubirImagenState>();
         services.AddSingleton<FechaEntradaState>();

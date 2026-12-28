@@ -18,7 +18,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Helpers;
 
-public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings)
+public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, XpState xpState, InviteLinkState inviteLinkState, FechaEntradaState fechaEntradaState, BotConfiguration config, XpSettings xpSettings, LimpiezaMiembrosSettings limpiezaSettings, RangoRoles rangoRoles, RelojPais relojPais, DiscordLogService logService, DiscordBotService discordBotService, IUsuariosRepository usuariosRepository, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IXpDiarioRepository xpDiarioRepository, IChallengesRepository challengesRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings)
 {
     private static readonly TimeSpan EsperaCargaMiembros = TimeSpan.FromSeconds(60);
 
@@ -79,21 +79,26 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
     public async Task ManagePermanentUsernames(DiscordGuild guild)
     {
-        IReadOnlyDictionary<ulong, PermanentUsername> usernames = permanentUsernameState.GetPermanentUsernames();
-        foreach (KeyValuePair<ulong, PermanentUsername> username in usernames)
+        try
         {
-            try
+            foreach (NicknamePermanente permanente in await nicknamesPermanentesRepository.GetLista())
             {
-                if (!guild.Members.TryGetValue(username.Key, out DiscordMember? member))
-                    continue;
-
-                if (member.DisplayName != username.Value.Username)
+                try
                 {
-                    await member.ModifyAsync(x => x.Nickname = username.Value.Username);
+                    if (!guild.Members.TryGetValue((ulong)permanente.UserId, out DiscordMember? member))
+                        continue;
+
+                    // Mientras es el grinch manda el nickname del evento; al terminar el día se le devuelve este.
+                    if (member.Roles.Any(x => x.Id == config.Roles.Grinch))
+                        continue;
+
+                    if (member.DisplayName != permanente.Nickname)
+                        await member.ModifyAsync(x => x.Nickname = permanente.Nickname);
                 }
+                catch (Exception ex) { await logService.LogException(guild, ex, $"ManagePermanentUsernames ({permanente.UserId})"); }
             }
-            catch (Exception ex) { await logService.LogException(guild, ex, "ManagePermanentUsernames"); }
         }
+        catch (Exception ex) { await logService.LogException(guild, ex, "ManagePermanentUsernames"); }
     }
 
     public async Task GrantXpPorMensaje(DiscordGuild guild, ulong userId)

@@ -34,7 +34,7 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("owner")]
 [TestCommand]
 [RequireOwner]
-public class Owner(XpState xpState, PermanentUsernameState permanentUsernameState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ILogger<Owner> logger)
+public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ILogger<Owner> logger)
 {
     [Command("test")]
     [Description("Comando general para testear cosas")]
@@ -171,7 +171,14 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         [Parameter("Username")] [Description("El nickname")] string username)
     {
         await ctx.DeferEphemeralAsync();
-        permanentUsernameState.SetPermanentUsername(member.Id, username, member.Nickname);
+
+        if (await EsGrinchAsync(ctx, member)) return;
+
+        string? nicknameAnterior = member.Nickname;
+
+        // Se aplica antes de guardarlo: si Discord lo rechaza, la tarea por minuto fallaría siempre.
+        await member.ModifyAsync(x => x.Nickname = username);
+        await nicknamesPermanentesRepository.Upsert(member.Id, username, nicknameAnterior);
 
         await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
             .WithContent($"El usuario {member.Username} ahora tiene el nickname permanente '{username}'")
@@ -185,7 +192,10 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         [Parameter("Usuario")] [Description("El usuario del que quieres que tenga el nickname permanente")] DiscordMember member)
     {
         await ctx.DeferEphemeralAsync();
-        if (!permanentUsernameState.TryRemovePermanentUsername(member.Id, out PermanentUsername? permanentUsername))
+
+        if (await EsGrinchAsync(ctx, member)) return;
+
+        if (await nicknamesPermanentesRepository.Delete(member.Id) is not { } permanente)
         {
             await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
                 .WithContent($"El usuario {member.Username} no tiene un nickname permanente")
@@ -193,13 +203,24 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
             return;
         }
 
-        if (member.Nickname != permanentUsername.NicknameAnterior)
-            await member.ModifyAsync(x => x.Nickname = permanentUsername.NicknameAnterior ?? string.Empty);
+        if (member.Nickname != permanente.NicknameAnterior)
+            await member.ModifyAsync(x => x.Nickname = permanente.NicknameAnterior ?? string.Empty);
 
-        string restaurado = permanentUsername.NicknameAnterior is null ? "se le quitó el nickname" : $"se le restableció '{permanentUsername.NicknameAnterior}'";
+        string restaurado = permanente.NicknameAnterior is null ? "se le quitó el nickname" : $"se le restableció '{permanente.NicknameAnterior}'";
         await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
             .WithContent($"El usuario {member.Username} ya no tiene el nickname permanente: {restaurado}")
             .AsEphemeral());
+    }
+
+    // El grinch tiene su propio nickname forzado y el anterior guardado aparte: cambiarlo ese día los mezclaría.
+    private async Task<bool> EsGrinchAsync(SlashCommandContext ctx, DiscordMember member)
+    {
+        if (member.Roles.All(x => x.Id != config.Roles.Grinch)) return false;
+
+        await ctx.FollowupAsync(new DiscordFollowupMessageBuilder()
+            .WithContent($"El usuario {member.Username} es el grinch de hoy. Vuelve a intentarlo cuando termine el día")
+            .AsEphemeral());
+        return true;
     }
     
     [Command("set_fecha_entrada_usuario")]

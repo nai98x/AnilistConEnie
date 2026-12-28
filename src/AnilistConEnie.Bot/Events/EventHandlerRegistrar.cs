@@ -20,7 +20,6 @@ public static class EventHandlerRegistrar
         services.AddSingleton<GuildMemberRemovedHandler>();
         services.AddSingleton<GuildAuditLogCreatedHandler>();
         services.AddSingleton<SessionCreatedHandler>();
-        services.AddSingleton<SessionResumedHandler>();
         services.AddSingleton<ZombiedHandler>();
         if (aniversarioHabilitado)
             services.AddSingleton<AniversarioMiembrosHandler>();
@@ -51,7 +50,6 @@ public static class EventHandlerRegistrar
             .HandleGuildMemberRemoved((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildMemberRemovedHandler>().Handle(c, e)))
             .HandleGuildAuditLogCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildAuditLogCreatedHandler>().Handle(c, e)))
             .HandleSessionCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<SessionCreatedHandler>().Handle(c, e)))
-            .HandleSessionResumed((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<SessionResumedHandler>().Handle(c, e)))
             .HandleZombied((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<ZombiedHandler>().Handle(c, e)));
     }
 

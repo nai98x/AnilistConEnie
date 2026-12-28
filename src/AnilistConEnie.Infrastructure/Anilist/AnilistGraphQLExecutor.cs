@@ -92,6 +92,14 @@ internal sealed class AnilistGraphQLExecutor : IDisposable
         {
             throw new AnilistApiException($"AniList respondió HTTP {(int)ex.StatusCode} ({ex.StatusCode}).", ex);
         }
+        catch (HttpRequestException ex)
+        {
+            throw new AnilistNoDisponibleException("No se pudo conectar con AniList.", ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AnilistNoDisponibleException("AniList no respondió a tiempo.", ex);
+        }
     }
 
     private ResiliencePipeline BuildPipeline() =>

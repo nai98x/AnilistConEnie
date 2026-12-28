@@ -132,7 +132,7 @@ public class Challenges(
         {
             participantes = await anilistService.PostsFromChallengeAsync(challengeData);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;
@@ -281,7 +281,7 @@ public class Challenges(
                     codigoAnilist, "(Ningún badge asignado)", color)
             ], porPagina: ItemsPorPaginaUsuario);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
         }

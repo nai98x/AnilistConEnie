@@ -710,7 +710,7 @@ public class Admin(
         {
             perfil = await anilistClient.SearchUserAsync(userName);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;
@@ -755,7 +755,7 @@ public class Admin(
             {
                 encontrado = await anilistClient.SearchUserAsync(AnilistProfileUrl.ExtractUserName(perfil));
             }
-            catch (AnilistServerErrorException)
+            catch (AnilistNoDisponibleException)
             {
                 await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
                 return;
@@ -920,7 +920,7 @@ public class Admin(
         {
             anilistUser = await anilistClient.SearchUserAsync(nombre);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;

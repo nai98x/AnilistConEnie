@@ -17,7 +17,15 @@ public class MemberActivityState(IUsuariosRepository usuariosRepository, BotConf
         if (!_dailyActiveUsers.TryAdd((long)id, true)) return;
 
         DiscordRole inactivoRole = guild.Roles[config.Roles.Inactivo];
-        await usuariosRepository.SetLastActivity(id, FechaActividad());
+        try
+        {
+            await usuariosRepository.SetLastActivity(id, FechaActividad());
+        }
+        catch
+        {
+            _dailyActiveUsers.TryRemove((long)id, out _);
+            throw;
+        }
 
         if (guild.Members.TryGetValue(id, out DiscordMember? member) && member.Roles.Any(x => x.Id == inactivoRole.Id))
             await member.RevokeRoleAsync(inactivoRole);

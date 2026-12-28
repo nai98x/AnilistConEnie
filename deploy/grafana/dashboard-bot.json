@@ -224,18 +224,18 @@
     {
       "type": "stat",
       "title": "Comandos (rango)",
-      "description": "",
+      "description": "Contados en los logs: increase() pierde la primera ejecución de cada comando después de cada reinicio. No incluye los rechazados por falta de permisos.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${ds_prom}"
+        "type": "loki",
+        "uid": "${ds_loki}"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "${ds_prom}"
+            "type": "loki",
+            "uid": "${ds_loki}"
           },
-          "expr": "sum(increase(bot_command_duration_seconds_count{job=~\".*/anilistconenie\"}[$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"anilistconenie\"} |~ \"^(Comando ejecutado|Error no controlado: Comando )\" | command != \"\" [$__range])) or vector(0)",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -285,18 +285,18 @@
     {
       "type": "stat",
       "title": "Comandos con error (rango)",
-      "description": "",
+      "description": "Excepciones no controladas (no incluye falta de permisos).",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${ds_prom}"
+        "type": "loki",
+        "uid": "${ds_loki}"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "${ds_prom}"
+            "type": "loki",
+            "uid": "${ds_loki}"
           },
-          "expr": "sum(increase(bot_command_duration_seconds_count{job=~\".*/anilistconenie\", outcome=\"error\"}[$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service_name=\"anilistconenie\"} |= \"Error no controlado: Comando \" | command != \"\" [$__range])) or vector(0)",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -1075,16 +1075,16 @@
       "title": "Comandos más usados",
       "description": "Ejecuciones en el rango seleccionado.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${ds_prom}"
+        "type": "loki",
+        "uid": "${ds_loki}"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "${ds_prom}"
+            "type": "loki",
+            "uid": "${ds_loki}"
           },
-          "expr": "sort_desc(topk(15, sum by (command) (increase(bot_command_duration_seconds_count{job=~\".*/anilistconenie\"}[$__range])) > 0))",
+          "expr": "sort_desc(topk(15, sum by (command) (count_over_time({service_name=\"anilistconenie\"} |~ \"^(Comando ejecutado|Error no controlado: Comando )\" | command != \"\" [$__range]))))",
           "refId": "A",
           "legendFormat": "{{command}}",
           "instant": true,
@@ -1242,16 +1242,16 @@
       "title": "Errores por comando",
       "description": "Excepciones no controladas (no incluye falta de permisos).",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${ds_prom}"
+        "type": "loki",
+        "uid": "${ds_loki}"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "${ds_prom}"
+            "type": "loki",
+            "uid": "${ds_loki}"
           },
-          "expr": "sort_desc(sum by (command) (increase(bot_command_duration_seconds_count{job=~\".*/anilistconenie\", outcome=\"error\"}[$__range])) > 0)",
+          "expr": "sort_desc(sum by (command) (count_over_time({service_name=\"anilistconenie\"} |= \"Error no controlado: Comando \" | command != \"\" [$__range])) > 0)",
           "refId": "A",
           "legendFormat": "{{command}}",
           "instant": true,

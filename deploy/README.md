@@ -16,8 +16,20 @@ copiarlo al server a mano.
 El bot se deploya por **CI/CD en GitHub Actions** (`.github/workflows/deploy.yml`). El job corre en
 un runner **hosted de GitHub** (`ubuntu-latest`): `push` a `main` → restore → build → test →
 `dotnet publish -r linux-arm64 --no-self-contained` → empaqueta un `publish.tar.gz` → lo copia al
-server por **SCP** → lo descomprime en `~/bots/AnilistConEnie-app` y reinicia por **SSH** con
-`systemctl --user`.
+server por **SCP** → por **SSH** lo descomprime en una carpeta aparte, detiene el bot, la pone en lugar de
+`~/bots/AnilistConEnie-app` (los `logs/` se conservan) y lo arranca con `systemctl --user`. Si el paquete
+llega roto, el deploy falla sin tocar el bot que está corriendo. Los deploys van de a uno (`concurrency`).
+
+La versión reemplazada queda en `~/bots/AnilistConEnie-app.anterior`. Para volver a ella:
+
+```bash
+cd ~/bots
+systemctl --user stop anilistconenie
+rm -rf AnilistConEnie-app.fallida
+mv AnilistConEnie-app AnilistConEnie-app.fallida && mv AnilistConEnie-app.anterior AnilistConEnie-app
+mv AnilistConEnie-app.fallida/logs AnilistConEnie-app/logs
+systemctl --user start anilistconenie
+```
 
 El proceso lo administra **systemd (servicio de usuario)**: sobrevive a la sesión SSH del deploy,
 reinicia solo y loguea en journald.
@@ -220,6 +232,12 @@ systemctl --user restart anilistconenie
 
 **En local** (compilación DEBUG) no se exporta nada aunque las variables estén definidas: la
 observabilidad es solo del bot desplegado.
+
+**Contar ejecuciones o errores aislados**: con los logs (`count_over_time`), no con `increase()` sobre
+las métricas. Cada serie nace en 1 después de un reinicio, así que `increase()` no ve la primera
+ocurrencia. Además `outcome` queda en `ok` cuando falla solo un paso de una tarea programada. En las
+consultas de logs, `detected_level` y `task` son metadatos y se filtran después de las llaves
+(`{service_name="anilistconenie"} | detected_level="error"`): adentro no coinciden con nada.
 
 **Dashboard**: `grafana/dashboard-bot.json` se importa en Grafana (*Dashboards → New → Import →
 Upload dashboard JSON file*). Los datasources de métricas y logs se eligen con las variables de

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
@@ -10,17 +11,24 @@ using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Events.Handlers;
 
-public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, TriggersState triggersState, ILogger<GuildDownloadCompletedHandler> logger, BotConfiguration config, DiscordLogService logService, GuildMaintenanceService guildMaintenanceService, ITriggersRepository triggersRepository, DbConnectionFactory connectionFactory, YumikoDbConnectionFactory yumikoConnectionFactory)
+public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, TriggersState triggersState, ILogger<GuildDownloadCompletedHandler> logger, BotConfiguration config, DiscordLogService logService, GuildMaintenanceService guildMaintenanceService, ITriggersRepository triggersRepository, DbConnectionFactory connectionFactory, YumikoDbConnectionFactory yumikoConnectionFactory, IHostApplicationLifetime lifetime)
 {
+    private static readonly TimeSpan EsperaInicialBd = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan EsperaMaximaBd = TimeSpan.FromMinutes(1);
+
     public async Task Handle(DiscordClient client, GuildDownloadCompletedEventArgs args)
     {
         try
         {
             await InicializarAsync(client);
+        }
+        catch (OperationCanceledException) when (lifetime.ApplicationStopping.IsCancellationRequested)
+        {
         }
         catch (Exception ex)
         {
@@ -42,21 +50,7 @@ public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, 
 
         discordBotService.SetChannels();
 
-        #region Guard de conexión a la base de datos
-        try
-        {
-            await connectionFactory.EnsureConnectionAsync();
-        }
-        catch (Exception ex)
-        {
-            logger.LogCritical(ex, "No se pudo conectar a la base de datos relacional; se aborta la inicialización del bot");
-            discordBotService.SetErrorInicializacion();
-            await discordBotService.Playroom.SendMessageAsync(
-                "⚠️ **No se pudo conectar a la base de datos relacional.** No se cargaron triggers, XP ni se ejecutó el mantenimiento. " +
-                "Revisar la conexión (¿IP del servidor / túnel?).");
-            return;
-        }
-        #endregion
+        await EsperarBaseDeDatosAsync(guild);
 
         #region Guard de conexión a la base de Yumiko
         // No es crítica: sin ella solo se pierde el espejo del vínculo, el bot arranca igual.
@@ -151,5 +145,33 @@ public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, 
 
         await Task.Delay(500);
         await discordBotService.Playroom.SendMessageAsync(builder);
+    }
+
+    // GuildDownloadCompleted se dispara una sola vez por proceso: no hay otra oportunidad de inicializar.
+    private async Task EsperarBaseDeDatosAsync(DiscordGuild guild)
+    {
+        for (int intento = 1; ; intento++)
+        {
+            try
+            {
+                await connectionFactory.EnsureConnectionAsync();
+                return;
+            }
+            catch (Exception ex)
+            {
+                TimeSpan espera = EsperaReintento.Calcular(intento, EsperaInicialBd, EsperaMaximaBd);
+                logger.LogError(ex, "No se pudo conectar a la base de datos relacional (intento {Intento}); se reintenta en {Espera}", intento, espera);
+
+                if (intento == 1)
+                {
+                    discordBotService.SetErrorInicializacion();
+                    await logService.IntentarAsync(guild, "Inicialización - aviso de base de datos", () => discordBotService.Playroom.SendMessageAsync(
+                        "⚠️ **No se pudo conectar a la base de datos relacional.** Los comandos no están disponibles; el bot reintenta solo hasta que responda. " +
+                        "Revisar la conexión (¿IP del servidor / túnel?)."));
+                }
+
+                await Task.Delay(espera, lifetime.ApplicationStopping);
+            }
+        }
     }
 }

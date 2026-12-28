@@ -53,6 +53,47 @@ public class AniversarioCalculatorTests
     }
 
     [Theory]
+    [InlineData(2027, 2, 28, true)]
+    [InlineData(2027, 3, 1, false)]
+    [InlineData(2028, 2, 28, false)]
+    [InlineData(2028, 2, 29, true)]
+    public void EsAniversarioAhora_JoinedOnFeb29_FallsOnFeb28OnlyInNonLeapYears(int year, int month, int day, bool esperado)
+    {
+        DateTimeOffset entrada = new(2024, 2, 29, 14, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(esperado, AniversarioCalculator.EsAniversarioAhora(entrada, new DateTime(year, month, day, 14, 0, 0), GuildCreationYear));
+    }
+
+    [Theory]
+    [InlineData(28, true)]
+    [InlineData(29, false)]
+    public void EsAniversarioAhora_JoinedOnFeb28InLeapYear_IsNotRepeatedOnFeb29(int day, bool esperado)
+    {
+        DateTimeOffset entrada = new(2027, 2, 28, 14, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(esperado, AniversarioCalculator.EsAniversarioAhora(entrada, new DateTime(2028, 2, day, 14, 0, 0), GuildCreationYear));
+    }
+
+    [Fact]
+    public void EsAniversarioAhora_JoinedBeforeGuildExisted_ReturnsFalse()
+    {
+        DateTime now = new(2026, 6, 25, 14, 0, 0);
+        DateTimeOffset entrada = new(2019, 6, 25, 14, 0, 0, TimeSpan.Zero);
+
+        Assert.False(AniversarioCalculator.EsAniversarioAhora(entrada, now, GuildCreationYear));
+    }
+
+    [Theory]
+    [InlineData(27, 2)]
+    [InlineData(28, 3)]
+    public void AniosEnServidor_JoinedOnFeb29_CompletesYearOnFeb28InNonLeapYears(int day, int esperado)
+    {
+        DateTimeOffset entrada = new(2024, 2, 29, 0, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(esperado, AniversarioCalculator.AniosEnServidor(entrada, new DateTime(2027, 2, day)));
+    }
+
+    [Theory]
     [InlineData(2023, 6, 25, 3)]   // cumplió justo hoy
     [InlineData(2023, 6, 24, 3)]   // ya pasó el día
     [InlineData(2023, 6, 26, 2)]   // todavía no llega el día este año

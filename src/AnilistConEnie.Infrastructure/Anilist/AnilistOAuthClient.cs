@@ -33,7 +33,11 @@ internal sealed class AnilistOAuthClient(HttpClient http, AnilistOAuthCredencial
         }
         catch (HttpRequestException ex)
         {
-            throw new AnilistApiException("No se pudo conectar con AniList.", ex);
+            throw new AnilistNoDisponibleException("No se pudo conectar con AniList.", ex);
+        }
+        catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AnilistNoDisponibleException("AniList no respondió a tiempo.", ex);
         }
 
         using (response)

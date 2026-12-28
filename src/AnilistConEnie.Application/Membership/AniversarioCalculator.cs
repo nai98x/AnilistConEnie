@@ -7,20 +7,17 @@ public static class AniversarioCalculator
 {
     /// <summary>
     /// ¿La fecha de entrada cae en un aniversario (mismo día y hora actual) en este momento? Se consideran
-    /// los aniversarios desde hace 1 año hasta la antigüedad del servidor.
+    /// los aniversarios desde hace 1 año hasta la antigüedad del servidor. Quien entró un 29/2 cumple el 28/2
+    /// en los años no bisiestos.
     /// </summary>
     public static bool EsAniversarioAhora(DateTimeOffset fechaEntrada, DateTime now, int guildCreationYear)
     {
+        int years = now.Year - fechaEntrada.Year;
         int yearsGuildExists = now.Year - guildCreationYear;
 
-        for (int i = 1; i <= yearsGuildExists; i++)
-        {
-            DateTime aniversaryDate = now.AddYears(-i).Date;
-            if (fechaEntrada.Date == aniversaryDate && fechaEntrada.Hour == now.Hour)
-                return true;
-        }
-
-        return false;
+        return years >= 1 && years <= yearsGuildExists
+            && fechaEntrada.AddYears(years).Date == now.Date
+            && fechaEntrada.Hour == now.Hour;
     }
 
     /// <summary>Años cumplidos en el servidor a la fecha indicada.</summary>
@@ -28,7 +25,7 @@ public static class AniversarioCalculator
     {
         int years = now.Year - fechaEntrada.Year;
 
-        if (fechaEntrada.Month > now.Month || (fechaEntrada.Month == now.Month && fechaEntrada.Day > now.Day))
+        if (fechaEntrada.AddYears(years).Date > now.Date)
             years--;
 
         return years;

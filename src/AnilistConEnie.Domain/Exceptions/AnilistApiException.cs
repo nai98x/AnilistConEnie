@@ -13,10 +13,20 @@ public class AnilistApiException : Exception
 }
 
 /// <summary>
+/// AniList no pudo atender la consulta tras agotar los reintentos: error de red, timeout, error de servidor
+/// (<see cref="AnilistServerErrorException"/>) o rate limit (<see cref="AnilistRateLimitException"/>). Es un
+/// problema del servicio, no de la consulta.
+/// </summary>
+public class AnilistNoDisponibleException : AnilistApiException
+{
+    public AnilistNoDisponibleException(string message, Exception innerException) : base(message, innerException) { }
+}
+
+/// <summary>
 /// Se lanza cuando AniList responde con un error de servidor (5xx) tras agotar los reintentos.
 /// Suele indicar que la API está caída o degradada, no un problema de la consulta.
 /// </summary>
-public class AnilistServerErrorException : AnilistApiException
+public class AnilistServerErrorException : AnilistNoDisponibleException
 {
     public int StatusCode { get; }
 
@@ -32,7 +42,7 @@ public class AnilistServerErrorException : AnilistApiException
 /// <see cref="RetryAfter"/> indica cuánto esperar antes de volver a intentar, si el header
 /// <c>Retry-After</c> lo informó.
 /// </summary>
-public class AnilistRateLimitException : AnilistApiException
+public class AnilistRateLimitException : AnilistNoDisponibleException
 {
     public TimeSpan? RetryAfter { get; }
 

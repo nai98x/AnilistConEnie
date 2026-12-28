@@ -37,7 +37,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         {
             resultados = await anilistClient.SearchMediaAsync(mediaNombre, tipo);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;
@@ -79,7 +79,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         {
             view = await anilistService.GetServerScoresAsync(ctx.Guild!, media, includeUsersWithoutScore: true);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;
@@ -160,7 +160,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         {
             usuarioAnilist = await anilistClient.SearchUserAsync(buscar);
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;

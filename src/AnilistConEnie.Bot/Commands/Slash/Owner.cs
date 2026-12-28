@@ -595,7 +595,7 @@ public class Owner(XpState xpState, PermanentUsernameState permanentUsernameStat
         {
             rateLimit = await anilistClient.GetRateLimitAsync();
         }
-        catch (AnilistServerErrorException)
+        catch (AnilistNoDisponibleException)
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
             return;

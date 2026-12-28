@@ -14,7 +14,9 @@ public static class CumpleCalculator
         mes is >= 1 and <= 12 && dia >= 1 && dia <= DateTime.DaysInMonth(2024, mes);
 
     public static bool EsDelDia(Usuario usuario, DateTime dia) =>
-        usuario.CumpleDia == dia.Day && usuario.CumpleMes == dia.Month;
+        usuario is { CumpleDia: { } cumpleDia, CumpleMes: { } cumpleMes }
+        && EsFechaValida(cumpleDia, cumpleMes)
+        && Fecha(dia.Year, cumpleMes, cumpleDia) == dia.Date;
 
     public static List<UserCumple> Proximos(IReadOnlyList<Usuario> cumples, DateTime now, bool soloMes)
     {

@@ -41,6 +41,29 @@ public class CumpleCalculatorTests
         Assert.Equal(esperado, CumpleCalculator.EsDelDia(Cumple(1, dia, mes), new DateTime(2026, 7, 5)));
     }
 
+    [Theory]
+    [InlineData(2027, 2, 27, false)]
+    [InlineData(2027, 2, 28, true)]
+    [InlineData(2027, 3, 1, false)]
+    [InlineData(2028, 2, 28, false)]
+    [InlineData(2028, 2, 29, true)]
+    public void EsDelDia_Feb29Birthday_FallsOnFeb28OnlyInNonLeapYears(int anio, int mes, int dia, bool esperado)
+    {
+        Assert.Equal(esperado, CumpleCalculator.EsDelDia(Cumple(1, 29, 2), new DateTime(anio, mes, dia)));
+    }
+
+    [Fact]
+    public void EsDelDia_InvalidStoredDate_ReturnsFalse()
+    {
+        Assert.False(CumpleCalculator.EsDelDia(Cumple(1, 31, 2), new DateTime(2027, 2, 28)));
+    }
+
+    [Fact]
+    public void EsDelDia_NoBirthday_ReturnsFalse()
+    {
+        Assert.False(CumpleCalculator.EsDelDia(new Usuario { UserId = 1 }, new DateTime(2027, 2, 28)));
+    }
+
     [Fact]
     public void Proximos_Feb29InNonLeapYear_DoesNotThrow()
     {

@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
 
+# Los deploys van de a uno y en orden. Un push [ci-skip] usa su propio grupo: si entrara a este, cancelaría al
+# que esté en espera sin desplegar nada.
+concurrency:
+  group: ${{ contains(github.event.head_commit.message, '[ci-skip]') && github.run_id || 'deploy' }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -57,4 +63,25 @@ jobs:
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.PRIVATE_KEY }}
           script: |
-            bash -c 'set -e; export XDG_RUNTIME_DIR="/run/user/$(id -u)"; APP="$HOME/bots/AnilistConEnie-app"; systemctl --user stop anilistconenie || true; mkdir -p "$APP"; find "$APP" -mindepth 1 -maxdepth 1 ! -name logs -exec rm -rf {} +; tar xzf "$HOME/bots/publish.tar.gz" -C "$APP"; rm -f "$HOME/bots/publish.tar.gz"; chmod +x "$APP/AnilistConEnie.Bot"; systemctl --user start anilistconenie'
+            bash -c '
+              set -e
+              export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+              PAQUETE="$HOME/bots/publish.tar.gz"
+              APP="$HOME/bots/AnilistConEnie-app"
+              NUEVA="$APP.nueva"
+              ANTERIOR="$APP.anterior"
+
+              rm -rf "$NUEVA"
+              mkdir -p "$NUEVA"
+              tar xzf "$PAQUETE" -C "$NUEVA"
+              chmod +x "$NUEVA/AnilistConEnie.Bot"
+
+              rm -rf "$ANTERIOR"
+              systemctl --user stop anilistconenie || true
+              if [ -d "$APP" ]; then mv "$APP" "$ANTERIOR"; fi
+              mv "$NUEVA" "$APP"
+              if [ -d "$ANTERIOR/logs" ]; then mv "$ANTERIOR/logs" "$APP/logs"; fi
+              systemctl --user start anilistconenie
+
+              rm -f "$PAQUETE"
+            '

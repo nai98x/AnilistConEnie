@@ -5,46 +5,45 @@ public sealed record BloqueTexto(string Encabezado, IReadOnlyList<string> Lineas
 public static class PaginadorBloques
 {
     /// <summary>
-    /// Reparte bloques (encabezado + líneas) en páginas de hasta <paramref name="lineasPorPagina"/> líneas,
-    /// separados por una línea en blanco. Un bloque que no entra en lo que queda de la página empieza en
-    /// la siguiente; si no entra ni en una página entera, se parte y sigue con el encabezado marcado
-    /// como continuación.
+    /// Reparte bloques (encabezado + líneas) en páginas de hasta <paramref name="caracteresPorPagina"/>
+    /// caracteres, separados por una línea en blanco. Cada página se llena todo lo posible: un bloque que
+    /// no entra completo se parte y sigue en la siguiente con el encabezado marcado como continuación. Un
+    /// encabezado nunca queda al final de una página sin al menos una de sus líneas.
     /// </summary>
-    public static List<string> Paginar(IEnumerable<BloqueTexto> bloques, int lineasPorPagina)
+    public static List<string> Paginar(IEnumerable<BloqueTexto> bloques, int caracteresPorPagina)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(lineasPorPagina, 2);
+        ArgumentOutOfRangeException.ThrowIfLessThan(caracteresPorPagina, 1);
 
         List<string> paginas = [];
-        List<string> actual = [];
-
-        void Cerrar()
-        {
-            if (actual.Count == 0) return;
-            paginas.Add(string.Join('\n', actual));
-            actual.Clear();
-        }
+        string actual = string.Empty;
 
         foreach (BloqueTexto bloque in bloques)
         {
-            int separador = actual.Count > 0 ? 1 : 0;
-            if (actual.Count > 0 && actual.Count + separador + 1 + bloque.Lineas.Count > lineasPorPagina)
-                Cerrar();
+            string inicio = string.Join('\n', bloque.Lineas.Take(1).Prepend(bloque.Encabezado));
 
-            if (actual.Count > 0) actual.Add(string.Empty);
-            actual.Add(bloque.Encabezado);
-
-            foreach (string linea in bloque.Lineas)
+            if (actual.Length == 0)
+                actual = inicio;
+            else if (actual.Length + 2 + inicio.Length <= caracteresPorPagina)
+                actual += $"\n\n{inicio}";
+            else
             {
-                if (actual.Count >= lineasPorPagina)
+                paginas.Add(actual);
+                actual = inicio;
+            }
+
+            foreach (string linea in bloque.Lineas.Skip(1))
+            {
+                if (actual.Length + 1 + linea.Length <= caracteresPorPagina)
+                    actual += $"\n{linea}";
+                else
                 {
-                    Cerrar();
-                    actual.Add($"{bloque.Encabezado} (cont.)");
+                    paginas.Add(actual);
+                    actual = $"{bloque.Encabezado} (cont.)\n{linea}";
                 }
-                actual.Add(linea);
             }
         }
 
-        Cerrar();
+        if (actual.Length > 0) paginas.Add(actual);
         return paginas;
     }
 }

@@ -96,7 +96,7 @@ public class Xp(
         await DiscordInteractivity.PaginarContainerV2Async(
             ctx,
             rankings,
-            porPagina: 5,
+            porPagina: 7,
             header: $"## Ranking de experiencia [{((Enum)tipo).GetDescription().ToUpper()}]\n-# {positionDesc}",
             renderItem: rk =>
             {
@@ -416,7 +416,7 @@ public class Xp(
         await DiscordInteractivity.PaginarContainerV2Async(
             ctx,
             rankings,
-            porPagina: 5,
+            porPagina: 7,
             header: $"## Ranking de experiencia [{((Enum)rango).GetDescription().ToUpper()}]\n-# {positionDesc}",
             renderItem: rk =>
             {

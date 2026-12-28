@@ -8,7 +8,7 @@ public class PaginadorBloquesTests
         new(encabezado, [.. Enumerable.Range(1, lineas).Select(i => $"{encabezado}{i}")]);
 
     [Fact]
-    public void Paginar_BlocksFitInOnePage_SeparatesWithBlankLine()
+    public void Paginar_BlocksFitExactlyInOnePage_SeparatesWithBlankLine()
     {
         List<string> paginas = PaginadorBloques.Paginar([B("A", 1), B("B", 1)], 10);
 
@@ -16,19 +16,27 @@ public class PaginadorBloquesTests
     }
 
     [Fact]
-    public void Paginar_BlockDoesNotFitRemainingSpace_StartsNextPage()
+    public void Paginar_BlockDoesNotFitRemainingSpace_FillsPageAndContinues()
     {
-        List<string> paginas = PaginadorBloques.Paginar([B("A", 2), B("B", 2)], 5);
+        List<string> paginas = PaginadorBloques.Paginar([B("A", 1), B("B", 2)], 12);
 
-        Assert.Equal(["A\nA1\nA2", "B\nB1\nB2"], paginas);
+        Assert.Equal(["A\nA1\n\nB\nB1", "B (cont.)\nB2"], paginas);
+    }
+
+    [Fact]
+    public void Paginar_HeaderWouldBeLeftWithoutLines_StartsNextPage()
+    {
+        List<string> paginas = PaginadorBloques.Paginar([B("A", 1), B("B", 1)], 9);
+
+        Assert.Equal(["A\nA1", "B\nB1"], paginas);
     }
 
     [Fact]
     public void Paginar_BlockLongerThanPage_SplitsWithContinuationHeader()
     {
-        List<string> paginas = PaginadorBloques.Paginar([B("A", 4)], 3);
+        List<string> paginas = PaginadorBloques.Paginar([B("A", 5)], 15);
 
-        Assert.Equal(["A\nA1\nA2", "A (cont.)\nA3\nA4"], paginas);
+        Assert.Equal(["A\nA1\nA2\nA3\nA4", "A (cont.)\nA5"], paginas);
     }
 
     [Fact]
@@ -38,8 +46,8 @@ public class PaginadorBloquesTests
     }
 
     [Fact]
-    public void Paginar_PageSizeBelowTwo_Throws()
+    public void Paginar_PageSizeBelowOne_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => PaginadorBloques.Paginar([B("A", 1)], 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => PaginadorBloques.Paginar([B("A", 1)], 0));
     }
 }

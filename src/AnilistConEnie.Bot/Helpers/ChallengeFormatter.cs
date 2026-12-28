@@ -12,13 +12,13 @@ namespace AnilistConEnie.Bot.Helpers;
 public static class ChallengeFormatter
 {
     /// <summary>
-    /// Páginas de texto con los challenges bajo un encabezado por categoría, sin partir una categoría entre
-    /// páginas salvo que no entre en una sola.
+    /// Páginas de texto con los challenges bajo un encabezado por categoría, llenando cada página hasta
+    /// el límite de la descripción de un embed.
     /// </summary>
-    public static List<string> PaginasPorCategoria(IEnumerable<GrupoCategoria> grupos, int lineasPorPagina) =>
+    public static List<string> PaginasPorCategoria(IEnumerable<GrupoCategoria> grupos) =>
         PaginadorBloques.Paginar(
             grupos.Select(g => new BloqueTexto($"### {g.Categoria}", [.. g.Challenges.Select(Linea)])),
-            lineasPorPagina);
+            DiscordInteractivity.CaracteresDescripcionEmbed);
 
     private static string Linea(Challenge x)
     {

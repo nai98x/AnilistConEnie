@@ -123,14 +123,13 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         }
 
         bool hayAmbasListas = view.ConScore.Count > 0 && view.SinScore.Count > 0;
-        const int lineasPorPagina = 30;
 
         List<(string Id, string Label, IReadOnlyList<DiscordEmbed> Paginas)> tabs = [];
 
         if (view.ConScore.Count > 0)
         {
             string descripcion = string.Join('\n', view.ConScore);
-            IReadOnlyList<DiscordEmbed> paginas = DiscordInteractivity.GenerarPaginasPorLineas(descripcion, lineasPorPagina, BaseEmbed());
+            IReadOnlyList<DiscordEmbed> paginas = DiscordInteractivity.GenerarPaginasPorLineas(descripcion, BaseEmbed());
             tabs.Add(("con-score", "Con score", paginas));
         }
 
@@ -139,7 +138,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
             // Con las dos listas, el botón de la pestaña ya indica "Sin scores asignados"; evitar repetir la etiqueta.
             string encabezado = hayAmbasListas ? string.Empty : $"{Formatter.Bold("Sin scores asignados:")}\n";
             string descripcion = encabezado + string.Join('\n', view.SinScore);
-            IReadOnlyList<DiscordEmbed> paginas = DiscordInteractivity.GenerarPaginasPorLineas(descripcion, lineasPorPagina, BaseEmbed());
+            IReadOnlyList<DiscordEmbed> paginas = DiscordInteractivity.GenerarPaginasPorLineas(descripcion, BaseEmbed());
             tabs.Add(("sin-score", "Sin scores asignados", paginas));
         }
 

@@ -226,7 +226,7 @@ public class Usuarios(
         await DiscordInteractivity.PaginarContainerV2Async(
             ctx,
             miembrosFundadores,
-            porPagina: 7,
+            porPagina: 8,
             header: "# Miembros fundadores del servidor\n" +
                     "Personas que entraron al server en sus primeras 24 horas.",
             renderItem: miembro =>

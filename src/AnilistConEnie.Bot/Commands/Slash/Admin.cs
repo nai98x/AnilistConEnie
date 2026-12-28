@@ -808,7 +808,7 @@ public class Admin(
         await DiscordInteractivity.PaginarContainerV2Async(
             ctx,
             baneados.OrderBy(x => x.AnilistUserId).ToList(),
-            porPagina: 20,
+            porPagina: 30,
             header: $"## Perfiles de AniList baneados\n-# Total: {baneados.Count}",
             renderItem: x => new DiscordTextDisplayComponent($"- {EnlaceBaneado(x)}"),
             color: DiscordColor.Red);

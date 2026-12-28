@@ -237,22 +237,19 @@ public static class DiscordInteractivity
     private static IEnumerable<DiscordButtonComponent> BuildTabButtons(IEnumerable<string> keys, string activeTab, bool disabled) =>
         keys.Select(key => new DiscordButtonComponent(DiscordButtonStyle.Primary, key, key, disabled || key == activeTab)).ToList();
 
-    /// <summary>
-    /// Parte <paramref name="texto"/> en páginas de a lo sumo <paramref name="lineasPorPagina"/> líneas,
-    /// devolviendo un embed por página construido a partir de <paramref name="plantilla"/> (el mismo
-    /// título/fields/imágenes en todas, description distinta por página, con footer "Página x/x" cuando
-    /// hay más de una). A diferencia de <see cref="InteractivityExtension.GeneratePagesInEmbed"/> (que
-    /// trae 15 líneas por página fijas, sin forma de configurarlo), esto permite elegir el tamaño.
-    /// </summary>
-    public static IReadOnlyList<DiscordEmbed> GenerarPaginasPorLineas(string texto, int lineasPorPagina, DiscordEmbedBuilder plantilla)
-    {
-        string[] lineas = texto.Split('\n');
-        List<string> paginas = [];
-        for (int i = 0; i < lineas.Length; i += lineasPorPagina)
-            paginas.Add(string.Join('\n', lineas.Skip(i).Take(lineasPorPagina)));
+    // Límite de Discord para la descripción de un embed.
+    public const int CaracteresDescripcionEmbed = 4096;
 
-        return GenerarPaginas(paginas, plantilla);
-    }
+    // Con líneas cortas el límite de caracteres daría páginas larguísimas.
+    private const int MaxLineasPorPagina = 40;
+
+    /// <summary>
+    /// Parte <paramref name="texto"/> entre líneas, llenando cada página hasta el límite de la descripción de
+    /// un embed o <see cref="MaxLineasPorPagina"/> líneas, y devuelve un embed por página construido a partir de
+    /// <paramref name="plantilla"/> (ver <see cref="GenerarPaginas"/>).
+    /// </summary>
+    public static IReadOnlyList<DiscordEmbed> GenerarPaginasPorLineas(string texto, DiscordEmbedBuilder plantilla) =>
+        GenerarPaginas(PaginadorLineas.Paginar(texto.Split('\n'), CaracteresDescripcionEmbed, MaxLineasPorPagina), plantilla);
 
     /// <summary>
     /// Un embed por página a partir de <paramref name="plantilla"/>, con "Página x/n" en el pie si hay más de una.

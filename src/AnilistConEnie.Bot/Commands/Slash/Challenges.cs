@@ -73,7 +73,7 @@ public class Challenges(
             List<GrupoCategoria> grupos = ChallengeListado.PorCategoria(lista, categorias, porVencimiento);
             List<string> paginas = grupos.Count == 0
                 ? ["(Ningún challenge en esta categoría)"]
-                : ChallengeFormatter.PaginasPorCategoria(grupos, LineasPorPagina);
+                : ChallengeFormatter.PaginasPorCategoria(grupos);
             DiscordEmbedBuilder plantilla = new DiscordEmbedBuilder().WithTitle(titulo).WithColor(color);
             return (id, label, DiscordInteractivity.GenerarPaginas(paginas, plantilla));
         }
@@ -417,8 +417,6 @@ public class Challenges(
         return ChallengeBadges.Elegidos(badges, resultado.Result.Values);
     }
 
-    private const int LineasPorPagina = 20;
-
     // Discord admite hasta 4000 caracteres de texto por mensaje con Components V2; se deja margen para el
     // encabezado y las marcas del bloque de código.
     private const int CaracteresCodigoPorPagina = 3500;
@@ -426,5 +424,5 @@ public class Challenges(
     private const int ItemsPorPaginaUsuario = 8;
 
     private static IReadOnlyList<DiscordEmbed> Paginas(string descripcion, DiscordEmbedBuilder plantilla) =>
-        DiscordInteractivity.GenerarPaginasPorLineas(descripcion.TrimEnd('\n'), LineasPorPagina, plantilla);
+        DiscordInteractivity.GenerarPaginasPorLineas(descripcion.TrimEnd('\n'), plantilla);
 }

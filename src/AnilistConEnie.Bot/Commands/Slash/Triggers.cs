@@ -109,12 +109,10 @@ public class Triggers(ITriggersRepository triggersRepository, TriggersState trig
                         .Select(x => $"- {Formatter.InlineCode(StringHelper.Recortar(x.Key.ReplaceLineEndings(" "), MaxLargoListado))}"));
                     DiscordEmbedBuilder plantilla = new DiscordEmbedBuilder().WithTitle($"Triggers del server: {nombreTipo}").WithColor(DiscordColor.Green);
 
-                    return ($"tipo-{tipo.Key}", $"{nombreTipo} ({tipo.Count()})", DiscordInteractivity.GenerarPaginasPorLineas(lineas, TriggersPorPagina, plantilla));
+                    return ($"tipo-{tipo.Key}", $"{nombreTipo} ({tipo.Count()})", DiscordInteractivity.GenerarPaginasPorLineas(lineas, plantilla));
                 })
         ]);
     }
-
-    private const int TriggersPorPagina = 20;
 
     private const int MaxLargoListado = 100;
 }

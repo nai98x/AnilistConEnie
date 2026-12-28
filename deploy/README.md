@@ -186,11 +186,12 @@ El bot exporta por **OTLP** (Grafana Cloud) logs, trazas y métricas:
   más las propias del bot:
   - `bot_command_duration_seconds` (histograma) — por `command`, `type` (slash/text/user/message) y
     `outcome` (`ok`/`error`/`checks_failed`). Su `_count` es la cantidad de ejecuciones.
-    Mide el **tiempo activo**: las esperas de interacción del usuario (botones, selects, modales)
-    marcadas con `.EsperandoUsuario()` se descuentan. Toda espera nueva de interactivity tiene que
-    llevarlo; en la traza el total de espera queda como `bot.user_wait.duration`.
+    Mide el **tiempo de respuesta**: el tramo de trabajo más largo entre esperas de interacción del
+    usuario (botones, selects, modales), o sea la carga inicial o la peor respuesta a un botón, sin sumar
+    las páginas que se recorran. Toda espera nueva de interactivity tiene que llevar
+    `.EsperandoUsuario()`; en la traza el total de espera queda como `bot.user_wait.duration`.
   - `bot_event_duration_seconds` — por `event` (ej. `MessageCreated`) y `outcome`, también en tiempo
-    activo.
+    de respuesta.
   - `bot_task_duration_seconds` — por `task` (ej. `DailyScheduledService`) y `outcome`.
   - `bot_gateway_latency_milliseconds` — latencia del heartbeat con el gateway de Discord.
   - `bot_anilist_up` / `bot_anilist_latency_milliseconds` — sonda a la API de AniList que corre cada

@@ -3,13 +3,14 @@ using System.Diagnostics;
 namespace AnilistConEnie.Bot.Observabilidad;
 
 // Medición en curso del comando/evento/tarea que se está ejecutando. La duración que se reporta como
-// métrica es el tiempo activo: se descuenta lo que el bot pasa esperando que el usuario toque un botón
-// o complete un modal, que no es tiempo de procesamiento.
+// métrica es el tiempo de respuesta: el tramo de trabajo más largo entre esperas de interacción del
+// usuario (botones, selects, modales). Ni las esperas ni la cantidad de páginas que se recorran lo inflan.
 public sealed class Medicion
 {
     private static readonly AsyncLocal<Medicion?> MedicionActual = new();
 
-    private readonly long _inicio = Stopwatch.GetTimestamp();
+    private long _inicioTramo = Stopwatch.GetTimestamp();
+    private TimeSpan _tramoMasLargo;
 
     private Medicion()
     {
@@ -21,11 +22,18 @@ public sealed class Medicion
 
     public TimeSpan EsperaUsuario { get; private set; }
 
-    public TimeSpan TiempoActivo => Stopwatch.GetElapsedTime(_inicio) - EsperaUsuario;
+    public TimeSpan TiempoRespuesta => MasLargo(_tramoMasLargo, Stopwatch.GetElapsedTime(_inicioTramo));
 
     public static Medicion Iniciar() => MedicionActual.Value = new Medicion();
 
-    public void SumarEspera(TimeSpan espera) => EsperaUsuario += espera;
+    public void RegistrarEspera(long inicio, long fin)
+    {
+        _tramoMasLargo = MasLargo(_tramoMasLargo, Stopwatch.GetElapsedTime(_inicioTramo, inicio));
+        _inicioTramo = fin;
+        EsperaUsuario += Stopwatch.GetElapsedTime(inicio, fin);
+    }
+
+    private static TimeSpan MasLargo(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }
 
 public static class EsperaUsuarioExtensions
@@ -40,7 +48,7 @@ public static class EsperaUsuarioExtensions
         }
         finally
         {
-            Medicion.Actual?.SumarEspera(Stopwatch.GetElapsedTime(inicio));
+            Medicion.Actual?.RegistrarEspera(inicio, Stopwatch.GetTimestamp());
         }
     }
 }

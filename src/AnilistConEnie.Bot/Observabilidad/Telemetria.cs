@@ -40,7 +40,7 @@ public static class Telemetria
     };
 
     public static readonly Histogram<double> DuracionComandos = Medidor.CreateHistogram(
-        "bot.command.duration", "s", "Duración de la ejecución de comandos", advice: BucketsDuracion);
+        "bot.command.duration", "s", "Tiempo de respuesta de los comandos", advice: BucketsDuracion);
 
     private static readonly Histogram<double> DuracionEventos = Medidor.CreateHistogram(
         "bot.event.duration", "s", "Duración del manejo de eventos de Discord", advice: BucketsDuracion);
@@ -152,7 +152,7 @@ public static class Telemetria
         finally
         {
             RegistrarEspera(activity, medicion);
-            duracion.Record(medicion.TiempoActivo.TotalSeconds, etiqueta, new KeyValuePair<string, object?>("outcome", medicion.Resultado));
+            duracion.Record(medicion.TiempoRespuesta.TotalSeconds, etiqueta, new KeyValuePair<string, object?>("outcome", medicion.Resultado));
         }
     }
 }

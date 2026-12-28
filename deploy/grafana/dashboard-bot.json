@@ -1186,7 +1186,7 @@
     {
       "type": "bargauge",
       "title": "Comandos más lentos (p95)",
-      "description": "Percentil 95 del tiempo activo en el rango (sin la espera de botones o modales). Con pocas ejecuciones es aproximado; el tope es 10 s.",
+      "description": "Percentil 95 del tiempo de respuesta en el rango: la carga inicial o, si tardó más, la peor respuesta a un botón o modal. Con pocas ejecuciones es aproximado; el tope es 10 s.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds_prom}"

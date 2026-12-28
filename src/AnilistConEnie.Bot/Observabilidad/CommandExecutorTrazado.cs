@@ -44,7 +44,7 @@ public class CommandExecutorTrazado : DefaultCommandExecutor
         {
             Telemetria.RegistrarEspera(activity, medicion);
             Telemetria.DuracionComandos.Record(
-                medicion.TiempoActivo.TotalSeconds,
+                medicion.TiempoRespuesta.TotalSeconds,
                 new KeyValuePair<string, object?>("command", comando),
                 new KeyValuePair<string, object?>("type", tipo),
                 new KeyValuePair<string, object?>("outcome", medicion.Resultado));

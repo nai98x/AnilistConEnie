@@ -19,6 +19,12 @@ public interface IChallengesRepository
     Task<List<UsuarioChallenge>> GetChallengesUsuario(ulong userId);
     Task<List<ChallengeBadge>> GetBadges(string challenge);
     Task<List<UsuarioBadge>> GetBadgesUsuario(ulong userId);
+
+    /// <summary>
+    /// Reemplaza los badges que tiene el usuario en un challenge que ya completó, sin tocar su XP ni la cantidad
+    /// de completados. Devuelve false si el usuario no completó ese challenge.
+    /// </summary>
+    Task<bool> SetBadgesUsuario(string challenge, ulong userId, IReadOnlyList<long> badgeIds);
     Task<List<ChallengeBadgePrincipal>> GetBadgesPrincipales();
 
     /// <summary>

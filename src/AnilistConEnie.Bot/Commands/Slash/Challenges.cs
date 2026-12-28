@@ -25,7 +25,6 @@ using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Interactivity;
 using AnilistConEnie.Bot.Extensions;
-using AnilistConEnie.Bot.Observabilidad;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
@@ -336,12 +335,13 @@ public class Challenges(
         bool huboEleccion = ChallengeBadges.RequiereEleccion(badges);
         if (huboEleccion)
         {
-            List<ChallengeBadge>? elegidos = await ElegirBadgesAsync(ctx, challenge, usuario, badges);
-            if (elegidos is null)
-            {
-                await ctx.ResponderErrorAsync($"Se agotó el tiempo para elegir los badges. No se registró el challenge `{challenge}` para {usuario.Mention}.");
-                return;
-            }
+            List<ChallengeBadge>? elegidos = await ElegirBadgesAsync(ctx, new EleccionBadges(
+                "Elige los badges obtenidos",
+                $"Selecciona los badges del `{challenge}` que le corresponden a {usuario.Mention} y confirma.",
+                $"**XP:** {xp.ToSpanish()}",
+                $"No se registró el challenge `{challenge}` para {usuario.Mention}.",
+                badges, []));
+            if (elegidos is null) return;
 
             badges = elegidos;
         }
@@ -373,8 +373,7 @@ public class Challenges(
             });
 
         foreach (ChallengeBadge badge in badges)
-            builder.AddEmbed(new DiscordEmbedBuilder { Color = DiscordColor.Blurple, ImageUrl = badge.Url }
-                .WithFooter(BadgesUsuario.CodigoAnilist(badge.Url)));
+            builder.AddEmbed(EmbedBadge(badge));
 
         await ctx.FollowupAsync(builder);
 
@@ -389,34 +388,157 @@ public class Challenges(
         }
     }
 
-    private async Task<List<ChallengeBadge>?> ElegirBadgesAsync(SlashCommandContext ctx, string challenge, DiscordUser usuario, List<ChallengeBadge> badges)
+    [Command("corregir_badges")]
+    [Description("Corrige los badges que obtuvo un usuario en un challenge que ya completó (Staff)")]
+    [RequireStaff]
+    public async Task CorregirBadges(
+        SlashCommandContext ctx,
+        [Parameter("Usuario")] [Description("Usuario que completó el challenge")] DiscordUser usuario,
+        [Parameter("Challenge")] [Description("Challenge completado por el usuario; elige primero el usuario")] [SlashAutoCompleteProvider<ChallengesEditablesAutoCompleteProvider>] string challenge)
     {
-        const string customId = $"{ChallengeEditorPanel.PrefijoComponentes}badges";
+        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        await ctx.DeferResponseAsync();
+
+        List<UsuarioChallenge> completados = await challengesRepository.GetChallengesUsuario(usuario.Id);
+        if (completados.All(x => x.Challenge.Nombre != challenge))
+        {
+            await ctx.ResponderErrorAsync($"{usuario.Mention} no tiene completado el challenge `{challenge}`.");
+            return;
+        }
+
+        List<ChallengeBadge> badges = await challengesRepository.GetBadges(challenge);
+        List<UsuarioBadge> badgesUsuario = await challengesRepository.GetBadgesUsuario(usuario.Id);
+        if (badges.Count == 0 || !ChallengeBadges.Editables(completados, badgesUsuario).Contains(challenge))
+        {
+            await ctx.ResponderErrorAsync($"El challenge `{challenge}` no tiene otros badges para elegir: no hay nada que corregir.");
+            return;
+        }
+
+        List<ChallengeBadge> actuales = ChallengeBadges.DelUsuario(badges, badgesUsuario);
+        string antes = ChallengeBadges.Etiquetas(badges, actuales);
+
+        List<ChallengeBadge>? elegidos = await ElegirBadgesAsync(ctx, new EleccionBadges(
+            "Corrige los badges obtenidos",
+            $"Selecciona los badges del `{challenge}` que le corresponden a {usuario.Mention} y confirma. Su XP no cambia.",
+            $"**Actuales:** {antes}",
+            $"No se modificaron los badges de {usuario.Mention} en el `{challenge}`.",
+            badges, actuales));
+        if (elegidos is null) return;
+
+        if (!await challengesRepository.SetBadgesUsuario(challenge, usuario.Id, [.. elegidos.Select(x => x.Id)]))
+        {
+            await ctx.ResponderErrorAsync($"{usuario.Mention} ya no tiene completado el challenge `{challenge}`: no se modificaron sus badges.");
+            return;
+        }
 
         DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
             .AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Elige los badges obtenidos")
-                .WithDescription($"Selecciona los badges del `{challenge}` que le corresponden a {usuario.Mention}.")
+                .WithTitle("Badges actualizados")
+                .WithDescription(
+                    $"Se corrigieron los badges de {usuario.Mention} en el `{challenge}`.\n\n" +
+                    $"**Antes:** {antes}\n**Ahora:** {ChallengeBadges.Etiquetas(badges, elegidos)}")
+                .WithColor(DiscordColor.Green));
+
+        foreach (ChallengeBadge badge in elegidos)
+            builder.AddEmbed(EmbedBadge(badge));
+
+        await ctx.EditResponseAsync(builder);
+    }
+
+    private static DiscordEmbedBuilder EmbedBadge(ChallengeBadge badge) =>
+        new DiscordEmbedBuilder { Color = DiscordColor.Blurple, ImageUrl = badge.Url }
+            .WithFooter(BadgesUsuario.CodigoAnilist(badge.Url));
+
+    private sealed record EleccionBadges(
+        string Titulo, string Instruccion, string Detalle, string SinEfecto, List<ChallengeBadge> Badges, List<ChallengeBadge> Actuales);
+
+    /// <summary>
+    /// Pide los badges obtenidos, partiendo de los actuales, y espera a que se confirmen; hasta entonces la
+    /// selección se puede cambiar. Devuelve null si se cancela o se agota el tiempo, ya avisado a quien ejecutó
+    /// el comando.
+    /// </summary>
+    private async Task<List<ChallengeBadge>?> ElegirBadgesAsync(SlashCommandContext ctx, EleccionBadges eleccion)
+    {
+        DateTimeOffset limite = ctx.Interaction.CreationTimestamp.Add(VidaEleccionBadges);
+        List<ChallengeBadge> elegidos = eleccion.Actuales;
+
+        while (true)
+        {
+            DiscordMessage mensaje = await ctx.EditResponseAsync(RenderEleccionBadges(eleccion, elegidos));
+
+            TimeSpan restante = limite - DateTimeOffset.UtcNow;
+            (ComponentInteractionCreatedEventArgs? componente, _) = restante <= TimeSpan.Zero
+                ? (null, null)
+                : await DiscordInteractivity.EsperarInteraccionAsync(interactivity, mensaje, ctx.User, null, haySelect: true,
+                    restante < InactividadEleccionBadges ? restante : InactividadEleccionBadges);
+
+            if (componente is null)
+            {
+                await ctx.ResponderErrorAsync($"Se agotó el tiempo para confirmar los badges. {eleccion.SinEfecto}");
+                return null;
+            }
+
+            await componente.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+
+            switch (componente.Id)
+            {
+                case SelectBadges:
+                    elegidos = ChallengeBadges.Elegidos(eleccion.Badges, componente.Values);
+                    break;
+                case BotonConfirmarBadges when ChallengeBadges.PuedeConfirmarse(elegidos, eleccion.Actuales):
+                    return elegidos;
+                case BotonCancelarBadges:
+                    await ctx.DeleteResponseAsync();
+                    await ctx.FollowupAsync(new DiscordEmbedBuilder()
+                        .WithTitle("Operación cancelada")
+                        .WithDescription(eleccion.SinEfecto)
+                        .WithColor(DiscordColor.Gray), ephemeral: true);
+                    return null;
+            }
+        }
+    }
+
+    private static DiscordWebhookBuilder RenderEleccionBadges(EleccionBadges eleccion, List<ChallengeBadge> elegidos)
+    {
+        List<ChallengeBadge> badges = eleccion.Badges;
+
+        DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
+            .AddEmbed(new DiscordEmbedBuilder()
+                .WithTitle(eleccion.Titulo)
+                .WithDescription(
+                    $"{eleccion.Instruccion} Puedes cambiar la selección todas las veces que quieras antes de confirmar.\n\n" +
+                    $"{eleccion.Detalle}\n**Seleccionados ({elegidos.Count}/{badges.Count}):** {ChallengeBadges.Etiquetas(badges, elegidos)}")
                 .WithColor(DiscordColor.Blurple));
 
         for (int i = 0; i < badges.Count; i++)
-            builder.AddEmbed(new DiscordEmbedBuilder().WithTitle(ChallengeBadges.Etiqueta(i)).WithImageUrl(badges[i].Url).WithColor(DiscordColor.Blurple));
+        {
+            bool elegido = elegidos.Contains(badges[i]);
+            builder.AddEmbed(new DiscordEmbedBuilder()
+                .WithTitle($"{(elegido ? "✅ " : string.Empty)}{ChallengeBadges.Etiqueta(i)}")
+                .WithImageUrl(badges[i].Url)
+                .WithColor(elegido ? DiscordColor.Green : DiscordColor.Gray));
+        }
 
-        builder.AddActionRowComponent(new DiscordSelectComponent(customId, "Badges obtenidos",
-            badges.Select((_, i) => new DiscordSelectComponentOption(ChallengeBadges.Etiqueta(i), i.ToString(CultureInfo.InvariantCulture))),
-            minOptions: 1, maxOptions: badges.Count));
-
-        DiscordMessage mensaje = await ctx.EditResponseAsync(builder);
-
-        InteractivityResult<ComponentInteractionCreatedEventArgs> resultado =
-            await interactivity.WaitForSelectAsync(mensaje, ctx.User, customId, TimeSpan.FromMinutes(3)).EsperandoUsuario();
-
-        if (resultado.TimedOut) return null;
-
-        await resultado.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-
-        return ChallengeBadges.Elegidos(badges, resultado.Result.Values);
+        return builder
+            .AddActionRowComponent(new DiscordSelectComponent(SelectBadges, "Badges obtenidos",
+                badges.Select((x, i) => new DiscordSelectComponentOption(
+                    ChallengeBadges.Etiqueta(i), i.ToString(CultureInfo.InvariantCulture), isDefault: elegidos.Contains(x))),
+                minOptions: 1, maxOptions: badges.Count))
+            .AddActionRowComponent(
+                new DiscordButtonComponent(DiscordButtonStyle.Success, BotonConfirmarBadges, "Confirmar",
+                    !ChallengeBadges.PuedeConfirmarse(elegidos, eleccion.Actuales)),
+                new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonCancelarBadges, "Cancelar"));
     }
+
+    private const string SelectBadges = $"{ChallengeEditorPanel.PrefijoComponentes}badges";
+    private const string BotonConfirmarBadges = $"{ChallengeEditorPanel.PrefijoComponentes}badges-confirmar";
+    private const string BotonCancelarBadges = $"{ChallengeEditorPanel.PrefijoComponentes}badges-cancelar";
+
+    private static readonly TimeSpan InactividadEleccionBadges = TimeSpan.FromMinutes(3);
+
+    // El token de la interacción vence a los 15 minutos; se corta antes para alcanzar a registrar o avisar.
+    private static readonly TimeSpan VidaEleccionBadges = TimeSpan.FromMinutes(14);
 
     // Discord admite hasta 4000 caracteres de texto por mensaje con Components V2; se deja margen para el
     // encabezado y las marcas del bloque de código.

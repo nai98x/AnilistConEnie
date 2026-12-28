@@ -25,6 +25,15 @@ public class ChallengesRepository(DbConnectionFactory connectionFactory) : IChal
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
+    public async Task<bool> SetBadgesUsuario(string challenge, ulong userId, IReadOnlyList<long> badgeIds)
+    {
+        using var connection = await connectionFactory.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<bool>(
+            "challenge_usuario_badges_guardar",
+            new { p_challenge = challenge, p_user_id = (long)userId, p_badges = badgeIds.ToArray() },
+            commandType: CommandType.StoredProcedure);
+    }
+
     public async Task<List<ChallengeBadgePrincipal>> GetBadgesPrincipales()
     {
         using var connection = await connectionFactory.OpenConnectionAsync();

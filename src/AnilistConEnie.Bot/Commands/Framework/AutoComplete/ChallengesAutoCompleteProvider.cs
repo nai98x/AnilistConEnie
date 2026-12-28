@@ -17,12 +17,17 @@ public class ChallengesAutoCompleteProvider : IAutoCompleteProvider
         IChallengesRepository challengesRepository = context.ServiceProvider.GetRequiredService<IChallengesRepository>();
         List<Challenge> challenges = await challengesRepository.GetLista();
 
-        string valor = context.UserInput?.ToString() ?? string.Empty;
+        return Opciones(challenges.Select(x => x.Nombre), context.UserInput);
+    }
 
-        return challenges
-            .Where(x => x.Nombre.Length <= MaxOpcion && x.Nombre.Contains(valor, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(x => x.Nombre.StartsWith(valor, StringComparison.OrdinalIgnoreCase))
+    internal static IEnumerable<DiscordAutoCompleteChoice> Opciones(IEnumerable<string> nombres, string? ingresado)
+    {
+        string valor = ingresado ?? string.Empty;
+
+        return nombres
+            .Where(x => x.Length <= MaxOpcion && x.Contains(valor, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(x => x.StartsWith(valor, StringComparison.OrdinalIgnoreCase))
             .Take(25)
-            .Select(x => new DiscordAutoCompleteChoice(x.Nombre, x.Nombre));
+            .Select(x => new DiscordAutoCompleteChoice(x, x));
     }
 }

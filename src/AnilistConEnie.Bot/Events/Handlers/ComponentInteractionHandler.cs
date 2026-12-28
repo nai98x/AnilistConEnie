@@ -91,7 +91,17 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
             if (!await EsStaffAsync(args)) return;
 
             string[] parts = args.Id.Split('-');
-            if (parts.Length < 3 || !bool.TryParse(parts[1], out bool aprobado) || !long.TryParse(parts[2], out long discordId)) return;
+            if (parts.Length < 3 || !long.TryParse(parts[2], out long discordId)) return;
+
+            // "false" es el botón Denegar de las solicitudes publicadas antes de separar Kick y Ban.
+            ResolucionVinculacion? resolucion = parts[1] switch
+            {
+                "true" => ResolucionVinculacion.Aprobar,
+                "kick" or "false" => ResolucionVinculacion.Kick,
+                "ban" => ResolucionVinculacion.Ban,
+                _ => null
+            };
+            if (resolucion is null) return;
 
             await args.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
@@ -103,7 +113,7 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
 
             try
             {
-                await ResolverVinculacionAsync(client, args, aprobado, discordId);
+                await ResolverVinculacionAsync(client, args, resolucion.Value, discordId);
             }
             catch
             {
@@ -180,8 +190,16 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
         }
     }
 
-    private async Task ResolverVinculacionAsync(DiscordClient client, ComponentInteractionCreatedEventArgs args, bool aprobado, long discordId)
+    private enum ResolucionVinculacion
     {
+        Aprobar,
+        Kick,
+        Ban
+    }
+
+    private async Task ResolverVinculacionAsync(DiscordClient client, ComponentInteractionCreatedEventArgs args, ResolucionVinculacion resolucion, long discordId)
+    {
+        bool aprobado = resolucion == ResolucionVinculacion.Aprobar;
         UserApprovalAnilist? userApproval = await anilistApprovalRepository.Obtener(discordId);
         if (userApproval is null)
         {
@@ -220,14 +238,20 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
             }
             else
             {
+                const string motivo = "Solicitud de vinculación rechazada por el staff";
                 string detalle = "el usuario fue expulsado del servidor.";
-                if (member is null)
+                if (resolucion == ResolucionVinculacion.Ban)
+                {
+                    await args.Guild.BanMemberAsync((ulong)discordId, TimeSpan.Zero, motivo);
+                    detalle = "el usuario fue baneado del servidor.";
+                }
+                else if (member is null)
                 {
                     detalle = "el usuario ya no estaba en el servidor.";
                 }
                 else
                 {
-                    await args.Guild.RemoveMemberAsync((ulong)discordId, "Solicitud de vinculación rechazada por el staff");
+                    await args.Guild.RemoveMemberAsync((ulong)discordId, motivo);
                 }
 
                 resuelto

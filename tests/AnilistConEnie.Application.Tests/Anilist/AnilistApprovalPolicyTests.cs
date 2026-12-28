@@ -44,34 +44,34 @@ public class AnilistApprovalPolicyTests
     }
 
     [Fact]
-    public void Evaluar_RecentDiscordAccount_FlagsCuentaReciente()
+    public void Evaluar_RecentDiscordAccount_FlagsOnlyDiscordReciente()
     {
         IReadOnlyList<MotivoAprobacionDetalle> motivos = AnilistApprovalPolicy.Evaluar(
             [], discordUserId: 222, anilistViewerId: 888,
             discordCreatedAt: Ahora.AddDays(-3), anilistCreatedAt: Vieja, cuentaNuevaMeses: 1, ahora: Ahora);
 
-        Assert.Equal(MotivoAprobacion.CuentaReciente, Assert.Single(motivos).Motivo);
+        Assert.Equal(MotivoAprobacion.DiscordReciente, Assert.Single(motivos).Motivo);
     }
 
     [Fact]
-    public void Evaluar_RecentAnilistAccount_FlagsCuentaReciente()
+    public void Evaluar_RecentAnilistAccount_FlagsOnlyAnilistReciente()
     {
         IReadOnlyList<MotivoAprobacionDetalle> motivos = AnilistApprovalPolicy.Evaluar(
             [], discordUserId: 222, anilistViewerId: 888,
             discordCreatedAt: Vieja, anilistCreatedAt: Ahora.AddDays(-3), cuentaNuevaMeses: 1, ahora: Ahora);
 
-        Assert.Equal(MotivoAprobacion.CuentaReciente, Assert.Single(motivos).Motivo);
+        Assert.Equal(MotivoAprobacion.AnilistReciente, Assert.Single(motivos).Motivo);
     }
 
     [Fact]
-    public void Evaluar_MultipleReasons_ReturnsMulticuentaFirst()
+    public void Evaluar_AllReasons_ReturnsEachSeparatelyWithMulticuentaFirst()
     {
         IReadOnlyList<MotivoAprobacionDetalle> motivos = AnilistApprovalPolicy.Evaluar(
             [Vinculado(111, 999)], discordUserId: 222, anilistViewerId: 999,
-            discordCreatedAt: Ahora.AddDays(-3), anilistCreatedAt: Vieja, cuentaNuevaMeses: 1, ahora: Ahora);
+            discordCreatedAt: Ahora.AddDays(-3), anilistCreatedAt: Ahora.AddDays(-3), cuentaNuevaMeses: 1, ahora: Ahora);
 
         Assert.Equal(
-            new[] { MotivoAprobacion.PosibleMulticuenta, MotivoAprobacion.CuentaReciente },
+            new[] { MotivoAprobacion.PosibleMulticuenta, MotivoAprobacion.DiscordReciente, MotivoAprobacion.AnilistReciente },
             motivos.Select(m => m.Motivo));
     }
 }

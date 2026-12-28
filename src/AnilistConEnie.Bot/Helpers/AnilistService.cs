@@ -196,15 +196,16 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
                     string otroNombre = otroMiembro?.DisplayName ?? "desconocido";
                     lineas.Add($"Su AniList ya está vinculado a otro miembro activo ({Formatter.InlineCode(otroNombre)} | Id: {Formatter.InlineCode(((ulong)r.OtroMiembroId.Value).ToString())}), posible multicuenta");
                 }
-                else
-                    lineas.Add("Su cuenta de Discord o AniList es muy reciente:\n" +
-                               $"  - Discord: {user.CreationTimestamp:dd/MM/yyyy}\n" +
-                               $"  - AniList: {viewer.CreatedAt.ToLocalTime():dd/MM/yyyy}");
+                else if (r.Motivo == MotivoAprobacion.DiscordReciente)
+                    lineas.Add($"Su cuenta de Discord es muy reciente (creada el {user.CreationTimestamp:dd/MM/yyyy})");
+                else if (r.Motivo == MotivoAprobacion.AnilistReciente)
+                    lineas.Add($"Su cuenta de AniList es muy reciente (creada el {viewer.CreatedAt.ToLocalTime():dd/MM/yyyy})");
             }
             string motivos = string.Concat(lineas.Select(m => $"- {m}\n"));
 
             DiscordButtonComponent aprobar = new(DiscordButtonStyle.Success, $"sync-true-{user.Id}", "Aprobar");
-            DiscordButtonComponent denegar = new(DiscordButtonStyle.Danger, $"sync-false-{user.Id}", "Denegar");
+            DiscordButtonComponent kick = new(DiscordButtonStyle.Danger, $"sync-kick-{user.Id}", "Kick");
+            DiscordButtonComponent ban = new(DiscordButtonStyle.Danger, $"sync-ban-{user.Id}", "Ban");
 
             DiscordMessageBuilder msgBuilderApproval = new DiscordMessageBuilder()
                 .AddEmbed(new DiscordEmbedBuilder
@@ -214,7 +215,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
                     Description =
                         $"La vinculacion de {Formatter.InlineCode(member.DisplayName)} | Id: {Formatter.InlineCode(user.Id.ToString())} ({Formatter.MaskedUrl("AniList", new Uri(viewer.SiteUrl))}) debe ser aprobada manualmente por los siguientes motivos:\n{motivos}",
                 })
-                .AddActionRowComponent(aprobar, denegar);
+                .AddActionRowComponent(aprobar, kick, ban);
 
             DiscordMessage mensajeAprobacion = await guild.Channels[config.Channels.Moderacion].SendMessageAsync(msgBuilderApproval);
 

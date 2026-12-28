@@ -5,7 +5,8 @@ namespace AnilistConEnie.Application.Anilist;
 public enum MotivoAprobacion
 {
     PosibleMulticuenta,
-    CuentaReciente
+    DiscordReciente,
+    AnilistReciente
 }
 
 public sealed record MotivoAprobacionDetalle(MotivoAprobacion Motivo, long? OtroMiembroId = null);
@@ -34,8 +35,10 @@ public static class AnilistApprovalPolicy
         }
 
         DateTimeOffset umbral = ahora.AddMonths(-cuentaNuevaMeses);
-        if (discordCreatedAt > umbral || anilistCreatedAt > umbral)
-            motivos.Add(new(MotivoAprobacion.CuentaReciente));
+        if (discordCreatedAt > umbral)
+            motivos.Add(new(MotivoAprobacion.DiscordReciente));
+        if (anilistCreatedAt > umbral)
+            motivos.Add(new(MotivoAprobacion.AnilistReciente));
 
         return motivos;
     }

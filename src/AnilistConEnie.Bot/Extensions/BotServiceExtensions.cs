@@ -8,7 +8,7 @@ namespace AnilistConEnie.Bot.Extensions;
 
 public static class BotServiceExtensions
 {
-    public static IServiceCollection AddBotServices(this IServiceCollection services)
+    public static IServiceCollection AddBotServices(this IServiceCollection services, bool aniversarioHabilitado)
     {
         // Estado en memoria del bot, separado por responsabilidad
         services.AddSingleton<EmoteModeState>();
@@ -52,6 +52,12 @@ public static class BotServiceExtensions
         services.AddHostedService<HourlyScheduledService>();
         services.AddHostedService<DailyScheduledService>();
         services.AddHostedService<GatewayWatchdogService>();
+
+        if (aniversarioHabilitado)
+        {
+            services.AddSingleton<AniversarioService>();
+            services.AddHostedService(sp => sp.GetRequiredService<AniversarioService>());
+        }
 
 #if !DEBUG
         // El backup de la base es del bot desplegado: en debug no corre ni se pide su configuración.

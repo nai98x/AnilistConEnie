@@ -12,7 +12,7 @@ namespace AnilistConEnie.Infrastructure.Extensions;
 
 public static class InfrastructureServiceExtensions
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string firebaseCredentialsDir, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, AniversarioCredenciales aniversario)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string firebaseCredentialsDir, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, AniversarioCredenciales? aniversario)
     {
         services.AddSingleton(new FirebaseService(firebaseCredentialsDir));
         services.AddSingleton(new DbConnectionFactory(dbConnectionString));
@@ -46,13 +46,17 @@ public static class InfrastructureServiceExtensions
         services.AddHttpClient<IAnilistOAuthClient, AnilistOAuthClient>(http => http.Timeout = TimeSpan.FromSeconds(30));
 
         // Sitio del aniversario (externo): sin redirecciones, para no reenviar el secreto a otro destino.
-        services.AddSingleton(aniversario);
-        services.AddHttpClient<IAniversarioClient, AniversarioClient>(http =>
-            {
-                http.Timeout = TimeSpan.FromSeconds(10);
-                http.MaxResponseContentBufferSize = 16 * 1024;
-            })
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        if (aniversario is not null)
+        {
+            services.AddSingleton(aniversario);
+            services.AddSingleton<IAniversarioParticipantesRepository, AniversarioParticipantesRepository>();
+            services.AddHttpClient<IAniversarioClient, AniversarioClient>(http =>
+                {
+                    http.Timeout = TimeSpan.FromSeconds(10);
+                    http.MaxResponseContentBufferSize = 16 * 1024;
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        }
 
         // Renderer de charts local (ScottPlot/SkiaSharp).
         services.AddSingleton<IChartRenderer, ScottPlotChartRenderer>();

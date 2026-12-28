@@ -20,9 +20,9 @@ namespace AnilistConEnie.Bot.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddConfiguredDiscordClient(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddConfiguredDiscordClient(this IServiceCollection services, IConfiguration configuration, bool aniversarioHabilitado)
     {
-        services.AddDiscordEventHandlers();
+        services.AddDiscordEventHandlers(aniversarioHabilitado);
 
         string token = configuration.GetValue<string>("discordToken")
             ?? throw new InvalidOperationException("'discordToken' es obligatorio: configuralo via User Secrets (local) o variable de entorno 'discordToken' (servidor)");
@@ -42,12 +42,12 @@ public static class ServiceCollectionExtensions
             ButtonBehavior = ButtonPaginationBehavior.Disable
         });
 
-        services.ConfigureEventHandlers(events => events.BindEventHandlers());
+        services.ConfigureEventHandlers(events => events.BindEventHandlers(aniversarioHabilitado));
 
         services.AddCommandsExtension((provider, extension) =>
         {
             BotConfiguration config = provider.GetRequiredService<BotConfiguration>();
-            extension.AddDiscoveredSlashCommands(config.GuildId);
+            extension.AddDiscoveredSlashCommands(config.GuildId, aniversarioHabilitado);
             extension.AddDiscoveredContextMenuCommands(config.GuildId);
             extension.AddDiscoveredTextCommands();
 

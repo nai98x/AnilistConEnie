@@ -8,7 +8,7 @@ namespace AnilistConEnie.Bot.Events;
 
 public static class EventHandlerRegistrar
 {
-    public static IServiceCollection AddDiscordEventHandlers(this IServiceCollection services)
+    public static IServiceCollection AddDiscordEventHandlers(this IServiceCollection services, bool aniversarioHabilitado)
     {
         services.AddSingleton<GuildDownloadCompletedHandler>();
         services.AddSingleton<MessageCreatedHandler>();
@@ -22,6 +22,8 @@ public static class EventHandlerRegistrar
         services.AddSingleton<SessionCreatedHandler>();
         services.AddSingleton<SessionResumedHandler>();
         services.AddSingleton<ZombiedHandler>();
+        if (aniversarioHabilitado)
+            services.AddSingleton<AniversarioMiembrosHandler>();
         return services;
     }
 
@@ -29,8 +31,15 @@ public static class EventHandlerRegistrar
     // c.ServiceProvider (el contenedor del Host, que comparte el DiscordClient). Esto evita el ciclo
     // DiscordClient -> Handler -> DiscordBotService -> DiscordClient en el arranque,
     // permitiendo que los handlers inyecten DiscordBotService y los servicios de estado por constructor.
-    public static EventHandlingBuilder BindEventHandlers(this EventHandlingBuilder builder)
+    public static EventHandlingBuilder BindEventHandlers(this EventHandlingBuilder builder, bool aniversarioHabilitado)
     {
+        if (aniversarioHabilitado)
+        {
+            builder
+                .HandleGuildMemberUpdated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<AniversarioMiembrosHandler>().Handle(c, e)))
+                .HandleGuildMemberRemoved((c, e) => c.ServiceProvider.GetRequiredService<AniversarioMiembrosHandler>().Handle(c, e));
+        }
+
         return builder
             .HandleGuildDownloadCompleted((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildDownloadCompletedHandler>().Handle(c, e)))
             .HandleMessageCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<MessageCreatedHandler>().Handle(c, e)))

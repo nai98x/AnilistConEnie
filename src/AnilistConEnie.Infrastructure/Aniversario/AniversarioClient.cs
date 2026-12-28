@@ -3,7 +3,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AnilistConEnie.Application.Aniversario;
+using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Exceptions;
 using AnilistConEnie.Domain.Interfaces;
 using Polly;
@@ -13,6 +15,9 @@ namespace AnilistConEnie.Infrastructure.Aniversario;
 
 internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales credenciales) : IAniversarioClient
 {
+    // Para el sitio, un avatarUrl en null borra la foto guardada: los campos sin valor se omiten.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
     private static readonly ResiliencePipeline Pipeline = new ResiliencePipelineBuilder()
         .AddRetry(new RetryStrategyOptions
         {
@@ -26,21 +31,45 @@ internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales
         })
         .Build();
 
-    public async Task<string> ObtenerEnlaceAsync(ulong guildId, ulong userId, string nombre, IReadOnlyCollection<ulong> roles, CancellationToken cancellationToken = default)
+    public async Task<AccesoAniversario> ObtenerEnlaceAsync(MiembroAniversario miembro, CancellationToken cancellationToken = default)
     {
-        var cuerpo = new
-        {
-            op = "link",
-            guild = guildId.ToString(CultureInfo.InvariantCulture),
-            uid = userId.ToString(CultureInfo.InvariantCulture),
-            name = nombre,
-            roles = roles.Select(rol => rol.ToString(CultureInfo.InvariantCulture)).ToArray()
-        };
+        Respuesta respuesta = await EnviarAsync(CuerpoMiembro("link", miembro), cancellationToken);
 
-        string? enlace;
+        return EnlaceAniversario.EsValido(credenciales.Url, respuesta.Link)
+            ? new AccesoAniversario(respuesta.Link!, respuesta.AvatarWarning is null)
+            : throw new AniversarioApiException("El sitio del aniversario devolvió un enlace con un formato u origen inesperado.");
+    }
+
+    public async Task<bool> ActualizarMiembroAsync(MiembroAniversario miembro, EventoAniversario evento, CancellationToken cancellationToken = default)
+    {
+        Respuesta respuesta = await EnviarAsync(CuerpoMiembro("member_update", miembro, evento), cancellationToken);
+        return respuesta.AvatarWarning is null;
+    }
+
+    public async Task InformarSalidaAsync(ulong guildId, ulong userId, EventoAniversario evento, CancellationToken cancellationToken = default) =>
+        await EnviarAsync(new Pedido("member_leave", Id(guildId), Id(userId), EventId: evento.Id, OccurredAt: Fecha(evento)), cancellationToken);
+
+    private static Pedido CuerpoMiembro(string op, MiembroAniversario miembro, EventoAniversario? evento = null) =>
+        new(op, Id(miembro.GuildId), Id(miembro.UserId),
+            evento?.Id,
+            evento is null ? null : Fecha(evento),
+            miembro.Nombre,
+            miembro.Apodo,
+            miembro.NombreGlobal,
+            miembro.Username,
+            miembro.Roles.Select(Id).ToArray(),
+            miembro.AvatarUrl);
+
+    private static string Id(ulong id) => id.ToString(CultureInfo.InvariantCulture);
+
+    private static string Fecha(EventoAniversario evento) =>
+        evento.Fecha.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+    private async Task<Respuesta> EnviarAsync(Pedido pedido, CancellationToken cancellationToken)
+    {
         try
         {
-            enlace = await Pipeline.ExecuteAsync(async token => await PedirEnlaceAsync(cuerpo, token), cancellationToken);
+            return await Pipeline.ExecuteAsync(async token => await EnviarUnaVezAsync(pedido, token), cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -54,18 +83,14 @@ internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales
         {
             throw new AniversarioApiException("El sitio del aniversario devolvió un JSON inválido.", ex);
         }
-
-        return EnlaceAniversario.EsValido(credenciales.Url, enlace)
-            ? enlace!
-            : throw new AniversarioApiException("El sitio del aniversario devolvió un enlace con un formato u origen inesperado.");
     }
 
-    private async Task<string?> PedirEnlaceAsync(object cuerpo, CancellationToken cancellationToken)
+    private async Task<Respuesta> EnviarUnaVezAsync(Pedido pedido, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, new Uri(credenciales.Url, "/api/event"));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credenciales.BotSecret);
         // El sitio exige el Content-Type exacto: con el charset que agrega JsonContent por defecto responde 400.
-        request.Content = JsonContent.Create(cuerpo, new MediaTypeHeaderValue("application/json"));
+        request.Content = JsonContent.Create(pedido, new MediaTypeHeaderValue("application/json"), Json);
 
         using HttpResponseMessage response = await http.SendAsync(request, cancellationToken);
         int status = (int)response.StatusCode;
@@ -77,8 +102,22 @@ internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales
         if (!response.IsSuccessStatusCode || tipo != "application/json")
             throw new AniversarioApiException($"El sitio del aniversario rechazó el pedido (HTTP {status}, {tipo ?? "sin Content-Type"}).");
 
-        return (await response.Content.ReadFromJsonAsync<EnlaceResponse>(cancellationToken))?.Link;
+        return await response.Content.ReadFromJsonAsync<Respuesta>(Json, cancellationToken)
+            ?? throw new AniversarioApiException("El sitio del aniversario devolvió una respuesta vacía.");
     }
 
-    private sealed record EnlaceResponse(string? Link);
+    private sealed record Pedido(
+        string Op,
+        string Guild,
+        string Uid,
+        string? EventId = null,
+        string? OccurredAt = null,
+        string? Name = null,
+        string? Nick = null,
+        string? GlobalName = null,
+        string? Username = null,
+        string[]? Roles = null,
+        string? AvatarUrl = null);
+
+    private sealed record Respuesta(string? Link, string? AvatarWarning);
 }

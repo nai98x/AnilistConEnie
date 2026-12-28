@@ -1,5 +1,6 @@
 using System.Reflection;
 using AnilistConEnie.Bot.Commands.Framework.Attributes;
+using AnilistConEnie.Bot.Commands.Slash;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Trees.Metadata;
 
@@ -17,9 +18,10 @@ public static class CommandsExtensionExtensions
     /// En RELEASE registra todas; en DEBUG solo las marcadas con <see cref="TestCommandAttribute"/>.
     /// Una clase nueva queda registrada automáticamente, sin tocar este método.
     /// </summary>
-    public static void AddDiscoveredSlashCommands(this CommandsExtension extension, ulong guildId)
+    public static void AddDiscoveredSlashCommands(this CommandsExtension extension, ulong guildId, bool aniversarioHabilitado)
     {
-        IEnumerable<Type> commandTypes = DiscoverCommandTypes(SlashCommandsNamespace);
+        IEnumerable<Type> commandTypes = DiscoverCommandTypes(SlashCommandsNamespace)
+            .Where(type => aniversarioHabilitado || type != typeof(Aniversario));
         extension.AddCommands(commandTypes.ToArray(), guildId);
     }
 

@@ -22,7 +22,7 @@ server por **SCP** → lo descomprime en `~/bots/AnilistConEnie-app` y reinicia 
 El proceso lo administra **systemd (servicio de usuario)**: sobrevive a la sesión SSH del deploy,
 reinicia solo y loguea en journald.
 
-El bot necesita **nueve claves** para arrancar, ninguna versionada:
+El bot necesita **siete claves** para arrancar, ninguna versionada:
 
 - `discordToken` — token del bot de Discord.
 - `FIREBASE_CREDENTIALS_DIR` — carpeta que contiene el `firebase-anilistconenie.json` (credenciales
@@ -37,14 +37,22 @@ El bot necesita **nueve claves** para arrancar, ninguna versionada:
   [Vinculación de AniList](#vinculación-de-anilist-tailscale-funnel)).
 - `VinculacionAnilist:RedirectUri` — URL pública del callback (la de Tailscale Funnel). No es un
   secreto, pero no va en `appsettings.json` porque el repo es público.
-- `Aniversario:Url` — origen del sitio del aniversario que usa `/aniversario`, sin ruta.
-- `Aniversario:BotSecret` — secreto compartido con ese sitio (su `BOT_SECRET`). Es exclusivo para esto
-  y se genera con `openssl rand -base64 32`; si se rota, hay que cambiarlo en los dos lados.
 
-Las nueve se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de
+Las siete se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de
 entorno (las setea el unit de systemd) y en local por User Secrets. Son obligatorias; si falta
 cualquiera, el bot falla al arrancar. La excepción es `Backups:RutaEstado`: el chequeo de backup es
 del bot desplegado, así que en compilaciones DEBUG no se registra ni se pide.
+
+La integración con el sitio del aniversario (`/aniversario` y los avisos de cambios y salidas) usa dos
+claves más, por el mismo mecanismo. Son opcionales: si faltan, el bot arranca igual, sin la integración,
+y deja un warning.
+
+- `Aniversario:Url` — origen del sitio, sin ruta.
+- `Aniversario:BotSecret` — secreto compartido con el sitio (su `BOT_SECRET`). Es exclusivo para esto
+  y se genera con `openssl rand -hex 32`; si se rota, hay que cambiarlo en los dos lados.
+
+Se apaga entera con `Aniversario:Habilitado` en `false` en `appsettings.json` (o
+`Aniversario__Habilitado=false` en el servidor) y reiniciando el bot: tampoco se registra el comando.
 
 El resto de la configuración sí se versiona, en `src/AnilistConEnie.Bot/appsettings.json`: la sección
 `Ids` (servidor, canales, roles, emotes y timezones; se bindea en `BotConfiguration.cs`) y una sección

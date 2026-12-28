@@ -121,13 +121,7 @@ public static class Program
             : throw new InvalidOperationException("'VinculacionAnilist:ClientSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno VinculacionAnilist__ClientSecret (servidor)");
         AnilistOAuthCredenciales anilistOAuth = new(vinculacion.ClientId, anilistClientSecret, vinculacion.RedirectUri.OriginalString);
 
-        // Sitio del aniversario: la URL tampoco se versiona, y el secreto es el mismo BOT_SECRET que tiene configurado el sitio.
-        if (!Uri.TryCreate(host.Configuration["Aniversario:Url"], UriKind.Absolute, out Uri? aniversarioUrl) || (aniversarioUrl.Scheme != Uri.UriSchemeHttps && !aniversarioUrl.IsLoopback))
-            throw new InvalidOperationException("'Aniversario:Url' es obligatoria y debe ser una URL https (o http en localhost): configurala via User Secrets (local) o variable de entorno Aniversario__Url (servidor)");
-        string aniversarioSecret = host.Configuration["Aniversario:BotSecret"] is { Length: > 0 } botSecret
-            ? botSecret
-            : throw new InvalidOperationException("'Aniversario:BotSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno Aniversario__BotSecret (servidor)");
-        AniversarioCredenciales aniversario = new(aniversarioUrl, aniversarioSecret);
+        AniversarioCredenciales? aniversario = CredencialesAniversario(host.Configuration);
 
         host.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -140,13 +134,29 @@ public static class Program
             .AddBehaviorSettings(host.Configuration)
             .AddApplication()
             .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth, aniversario)
-            .AddConfiguredDiscordClient(host.Configuration)
+            .AddConfiguredDiscordClient(host.Configuration, aniversario is not null)
             .AddSerilog()
             .AddObservabilidad()
-            .AddBotServices();
+            .AddBotServices(aniversario is not null);
 
         WebApplication app = host.Build();
         app.MapVinculacionAnilist();
         return app;
+    }
+
+    // Integración accesoria: apagada por appsettings.json o mal configurada, el bot arranca igual sin ella.
+    private static AniversarioCredenciales? CredencialesAniversario(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Aniversario");
+        if (!bool.TryParse(section["Habilitado"], out bool habilitado) || !habilitado)
+            return null;
+
+        if (Uri.TryCreate(section["Url"], UriKind.Absolute, out Uri? url)
+            && (url.Scheme == Uri.UriSchemeHttps || url.IsLoopback)
+            && section["BotSecret"] is { Length: > 0 } secreto)
+            return new AniversarioCredenciales(url, secreto);
+
+        Log.Warning("Aniversario deshabilitado: 'Aniversario:Url' (https, o http en localhost) y 'Aniversario:BotSecret' tienen que estar configuradas via User Secrets (local) o variables de entorno Aniversario__Url y Aniversario__BotSecret (servidor)");
+        return null;
     }
 }

@@ -4,7 +4,7 @@ using Google.Cloud.Storage.V1;
 
 namespace AnilistConEnie.Infrastructure.Repositories;
 
-// Única superficie Firebase del bot: la subida de imágenes a Storage (/subirimagen).
+// Única superficie Firebase del bot: la subida de imágenes a Storage (/subirimagen y el avatar de /aniversario).
 public class FirebaseRepository(FirebaseService firebase) : IFirebaseRepository
 {
     public async Task<string> UploadImageAsync(Stream stream, string fileName, ulong userId)

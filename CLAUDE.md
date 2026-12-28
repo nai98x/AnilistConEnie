@@ -32,7 +32,7 @@ inversas.
 - **AnilistConEnie.Application** — lógica de negocio. Sin dependencias de Discord ni infraestructura.
 - **AnilistConEnie.Infrastructure** — repositorios PostgreSQL (Dapper + SPs), incluido
   `YumikoRepository` (base de Yumiko: espejo del vínculo de AniList), `FirebaseService` y
-  `FirebaseRepository` (única superficie Firebase que queda: Storage de `/subirimagen`),
+  `FirebaseRepository` (única superficie Firebase que queda: Storage de `/subirimagen` y del avatar de `/aniversario`),
   cliente AniList.
 - **AnilistConEnie.Bot** — entry point, comandos, handlers, scheduling, estado, configuración, DI.
 
@@ -82,7 +82,7 @@ inversas.
     cosméticos.
 - **Secrets**: se resuelven todos por `IConfiguration` (env var en el server, User Secrets en local):
   `discordToken`, `ConnectionStrings:Database`, `ConnectionStrings:Yumiko`, `Backups:RutaEstado`,
-  `Aniversario:Url`, `Aniversario:BotSecret` y
+  `Aniversario:Url`, `Aniversario:BotSecret` (opcionales: sin ellos la integración queda apagada) y
   `FIREBASE_CREDENTIALS_DIR` (carpeta que contiene `firebase-anilistconenie.json`). Nada de esto se
   versiona; el setup está en `deploy/README.md`.
 - **Aleatoriedad**: usar `Random.Shared` salvo cuando se necesita determinismo por semilla (signos/

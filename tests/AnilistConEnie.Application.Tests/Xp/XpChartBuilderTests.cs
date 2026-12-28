@@ -70,12 +70,25 @@ public class XpChartBuilderTests
 
         XpChartResult result = XpChartBuilder.Build(UserId, history, today, includeZeroXp: false, fillMissingDays: true);
 
-        // Solo los días generados (2, 4, 5) con xp != 0 se marcan para persistir; los reales no.
-        Assert.Equal(3, result.MissingDaysToPersist.Count);
+        // Solo los días generados anteriores a hoy (2 y 4) con xp != 0 se marcan para persistir; los reales no.
+        Assert.Equal(2, result.MissingDaysToPersist.Count);
         Assert.All(result.MissingDaysToPersist, d => Assert.NotEqual(0, d.Xp));
         Assert.Equal(
-            [new DateTime(2026, 1, 2), new DateTime(2026, 1, 4), new DateTime(2026, 1, 5)],
+            [new DateTime(2026, 1, 2), new DateTime(2026, 1, 4)],
             result.MissingDaysToPersist.Select(d => d.Date).OrderBy(d => d));
+    }
+
+    [Fact]
+    public void Build_WithFillAndTodayMissing_ShowsTodayWithoutPersistingIt()
+    {
+        DateTime today = new(2026, 1, 5);
+        List<UserDailyXp> history = [Day(2026, 1, 4, 300)];
+
+        XpChartResult result = XpChartBuilder.Build(UserId, history, today, includeZeroXp: false, fillMissingDays: true);
+
+        Assert.Equal(today, result.Points[^1].Date);
+        Assert.Equal(300, result.Points[^1].Xp);
+        Assert.Empty(result.MissingDaysToPersist);
     }
 
     [Fact]

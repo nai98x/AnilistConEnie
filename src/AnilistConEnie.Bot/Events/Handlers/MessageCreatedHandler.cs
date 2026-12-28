@@ -87,7 +87,13 @@ public class MessageCreatedHandler(
 
         #region YepMode
         if (emoteModeState.YepMode && args.Channel.Id == config.Channels.General)
-            await args.Message.CreateReactionAsync(emoteModeState.Emote!);
+        {
+            try
+            {
+                await args.Message.CreateReactionAsync(emoteModeState.Emote!);
+            }
+            catch (Exception ex) { await logService.LogException(args.Guild, ex, "Reacción de YepMode"); }
+        }
         #endregion
 
         #region Automute hacked accounts
@@ -127,7 +133,11 @@ public class MessageCreatedHandler(
                             .Build()
                     );
 
-                await args.Message.RespondAsync(messageBuilder);
+                try
+                {
+                    await args.Message.RespondAsync(messageBuilder);
+                }
+                catch (Exception ex) { await logService.LogException(args.Guild, ex, "Respuesta de trigger"); }
             }
         }
         #endregion

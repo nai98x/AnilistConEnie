@@ -95,6 +95,11 @@ public class GuildDownloadCompletedHandler(DiscordBotService discordBotService, 
         await Paso("Cuentas sin vincular", () => guildMaintenanceService.ManageUnlinkedAccounts(client));
         await Paso("Fundadores", () => guildMaintenanceService.ManageFundadores(guild));
         await Paso("Colores por rango", () => guildMaintenanceService.ManageColoresRango(guild));
+        await Paso("Challenges vencidos", () => guildMaintenanceService.ManageChallenges(guild));
+
+        // Sin la lista completa, el día quedaría registrado solo para los conectados y ya no se reintentaría.
+        if (miembrosCompletos)
+            await Paso("Historial de XP", () => guildMaintenanceService.RecuperarXpUserHistory(guild));
 
         discordBotService.SetInicializado();
         sw.Stop();

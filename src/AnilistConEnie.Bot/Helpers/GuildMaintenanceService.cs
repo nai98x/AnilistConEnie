@@ -451,6 +451,8 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
     public async Task ManageChallenges(DiscordGuild guild)
     {
+        if (discordBotService.Debug) return;
+
         List<Challenge> challenges = await challengesRepository.GetLista();
         DateTime hoy = RelojServidor.Hoy;
         List<Challenge> cerrados = [];
@@ -477,6 +479,19 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
     {
         List<UserXp> rankings = await xpUsuariosRepository.ObtenerRankingDelGuild(guild);
         await xpDiarioRepository.Snapshot(DateOnly.FromDateTime(RelojServidor.Hoy), rankings);
+    }
+
+    /// <summary>Toma el snapshot de hoy si la tarea diaria no llegó a hacerlo (bot apagado a medianoche).</summary>
+    public async Task RecuperarXpUserHistory(DiscordGuild guild)
+    {
+        if (discordBotService.Debug) return;
+
+        DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
+        // Volver a tomarlo a mitad del día le sumaría al inicio la XP ya ganada hoy.
+        if (await xpDiarioRepository.ExisteDia(hoy)) return;
+
+        await ManageXpUserHistory(guild);
+        logger.LogWarning("Faltaba el historial de XP del {Fecha}: se tomó en el arranque", hoy);
     }
     
     public async Task ManageUnlinkedAccounts(DiscordClient client)

@@ -5,16 +5,20 @@ RETURNS TABLE(user_id bigint, primera_fecha timestamp, primer_xp bigint, ultima_
 LANGUAGE sql
 STABLE
 AS $$
-    WITH primeros AS (
-        SELECT DISTINCT ON (user_id) user_id, fecha, xp
-        FROM xp_diario
-        ORDER BY user_id, fecha
-    ), ultimos AS (
-        SELECT DISTINCT ON (user_id) user_id, fecha, xp
-        FROM xp_diario
-        ORDER BY user_id, fecha DESC
-    )
-    SELECT p.user_id, p.fecha::timestamp, p.xp, u.fecha::timestamp, u.xp
-    FROM primeros p
-    JOIN ultimos u ON u.user_id = p.user_id;
+    SELECT u.user_id, p.fecha::timestamp, p.xp, l.fecha::timestamp, l.xp
+    FROM usuarios u
+    CROSS JOIN LATERAL (
+        SELECT x.fecha, x.xp
+        FROM xp_diario x
+        WHERE x.user_id = u.user_id
+        ORDER BY x.fecha
+        LIMIT 1
+    ) p
+    CROSS JOIN LATERAL (
+        SELECT x.fecha, x.xp
+        FROM xp_diario x
+        WHERE x.user_id = u.user_id
+        ORDER BY x.fecha DESC
+        LIMIT 1
+    ) l;
 $$;

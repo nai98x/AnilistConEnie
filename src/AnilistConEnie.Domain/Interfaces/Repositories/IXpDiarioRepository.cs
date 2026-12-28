@@ -8,5 +8,6 @@ public interface IXpDiarioRepository
     Task<List<UserDailyXp>> ObtenerChart(ulong userId);
     Task<List<UserDailyXp>> ObtenerBaseline(DateOnly fecha);
     Task<List<XpDiarioExtremos>> ObtenerExtremos();
+    Task<bool> ExisteDia(DateOnly fecha);
     Task Snapshot(DateOnly fecha, IReadOnlyList<UserXp> usuarios);
 }

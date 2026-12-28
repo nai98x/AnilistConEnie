@@ -57,7 +57,8 @@ public static class XpChartBuilder
                     UserDailyXp filled = new() { Date = day, UserId = userId, Xp = lastXp };
                     points.Add(filled);
 
-                    if (lastXp != 0)
+                    // El registro de hoy lo crea solo el snapshot diario: su ausencia indica que falta tomarlo.
+                    if (lastXp != 0 && day < todayDate)
                         missingDays.Add(filled);
                 }
 

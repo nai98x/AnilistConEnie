@@ -24,34 +24,43 @@ public class GuildMemberRemovedHandler(DiscordBotService discordBotService, BotC
             #region Mensaje de despedida
             UserXp rank = await xpUsuariosRepository.Obtener(args.Member.Id) ?? new UserXp();
 
-            if (args.Member.Roles.Any(x => x.Id == config.Roles.Miembro))
+            try
             {
-                DiscordEmoji umaPoints = await DiscordEmojiHelper.GetApplicationEmojiAsync(client, config.Emotes.Bot.UmaPoints);
-                DiscordEmoji worrysad = await DiscordEmojiHelper.GetApplicationEmojiAsync(client, config.Emotes.Bot.Worrysad);
-                DiscordRole role = rangoRoles.GetRoleByXp(args.Guild, rank.Total);
-
-                if (rank.Total > RangoXp.XpRequerida(RangoEnum.Casual))
+                if (args.Member.Roles.Any(x => x.Id == config.Roles.Miembro))
                 {
-                    DiscordEmbedBuilder embedBuilder = new();
-                    embedBuilder.WithTitle($"Tenemos una baja");
-                    embedBuilder.WithColor(DiscordColor.Red);
-                    embedBuilder.WithDescription($"**{args.Member.DisplayName}** se fue del servidor {worrysad}, tenía {rank.Total} {umaPoints} y era rango {role.Mention}");
-                    embedBuilder.WithThumbnail(args.Member.AvatarUrlPreferido());
-                    embedBuilder.WithImageUrl("https://i.imgur.com/qMLynhU.jpeg");
+                    DiscordEmoji umaPoints = await DiscordEmojiHelper.GetApplicationEmojiAsync(client, config.Emotes.Bot.UmaPoints);
+                    DiscordEmoji worrysad = await DiscordEmojiHelper.GetApplicationEmojiAsync(client, config.Emotes.Bot.Worrysad);
+                    DiscordRole role = rangoRoles.GetRoleByXp(args.Guild, rank.Total);
 
-                    DiscordGuild guild = client.Guilds[config.GuildId];
-                    DiscordChannel channel = guild.Channels[config.Channels.General];
+                    if (rank.Total > RangoXp.XpRequerida(RangoEnum.Casual))
+                    {
+                        DiscordEmbedBuilder embedBuilder = new();
+                        embedBuilder.WithTitle($"Tenemos una baja");
+                        embedBuilder.WithColor(DiscordColor.Red);
+                        embedBuilder.WithDescription($"**{args.Member.DisplayName}** se fue del servidor {worrysad}, tenía {rank.Total} {umaPoints} y era rango {role.Mention}");
+                        embedBuilder.WithThumbnail(args.Member.AvatarUrlPreferido());
+                        embedBuilder.WithImageUrl("https://i.imgur.com/qMLynhU.jpeg");
 
-                    await channel.SendMessageAsync(embedBuilder.Build());
+                        DiscordGuild guild = client.Guilds[config.GuildId];
+                        DiscordChannel channel = guild.Channels[config.Channels.General];
+
+                        await channel.SendMessageAsync(embedBuilder.Build());
+                    }
                 }
             }
+            catch (Exception ex) { await logService.LogException(args.Guild, ex, $"Despedida de {args.Member.Id}"); }
             #endregion
 
             #region Log de miembros
             UsuarioAnilist? usuario = await usuariosRepository.GetPerfil(args.Member.Id);
             if (usuario != null)
             {
-                await logService.BorrarMensajeUsuarioAnilist(args.Guild, usuario.MessageId);
+                try
+                {
+                    await logService.BorrarMensajeUsuarioAnilist(args.Guild, usuario.MessageId);
+                }
+                catch (Exception ex) { await logService.LogException(args.Guild, ex, $"Borrar mensaje de perfil de {args.Member.Id}"); }
+
                 await usuariosRepository.Desvincular(args.Member.Id);
                 await logService.GrabarLogUsuarioOutAnilist(args.Guild, args.Member, usuario, rank);
             }

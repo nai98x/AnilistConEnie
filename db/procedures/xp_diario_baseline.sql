@@ -6,8 +6,13 @@ RETURNS TABLE(user_id bigint, "date" timestamp, xp bigint)
 LANGUAGE sql
 STABLE
 AS $$
-    SELECT DISTINCT ON (user_id) user_id, fecha::timestamp, xp
-    FROM xp_diario
-    WHERE fecha <= p_fecha
-    ORDER BY user_id, fecha DESC;
+    SELECT u.user_id, d.fecha::timestamp, d.xp
+    FROM usuarios u
+    CROSS JOIN LATERAL (
+        SELECT x.fecha, x.xp
+        FROM xp_diario x
+        WHERE x.user_id = u.user_id AND x.fecha <= p_fecha
+        ORDER BY x.fecha DESC
+        LIMIT 1
+    ) d;
 $$;

@@ -51,6 +51,15 @@ public class XpDiarioRepository(DbConnectionFactory connectionFactory) : IXpDiar
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
+    public async Task<bool> ExisteDia(DateOnly fecha)
+    {
+        using var connection = await connectionFactory.OpenConnectionAsync();
+        return await connection.QuerySingleAsync<bool>(
+            "xp_diario_existe_dia",
+            new { p_fecha = fecha },
+            commandType: CommandType.StoredProcedure);
+    }
+
     public async Task Snapshot(DateOnly fecha, IReadOnlyList<UserXp> usuarios)
     {
         if (usuarios.Count == 0) return;

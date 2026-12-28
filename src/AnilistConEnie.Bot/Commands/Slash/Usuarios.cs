@@ -96,7 +96,8 @@ public class Usuarios(
                 string mes = x.Cumple.Proximo.ToString("MMMM", es);
                 return new DiscordSectionComponent(
                     text: $"### {x.Miembro.DisplayName}\n" +
-                          $"Cumple el {dia} {x.Cumple.Proximo.Day} de {mes}",
+                          $"Cumple el {dia} {x.Cumple.Proximo.Day} de {mes}" +
+                          (rangoRoles.EsInactivo(x.Miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(x.Miembro.AvatarUrlPreferido()));
             },
             separarItems: true);
@@ -237,7 +238,8 @@ public class Usuarios(
                 return new DiscordSectionComponent(
                     text: $"### {miembro.DisplayName}\n" +
                           $"Entró el {Formatter.Timestamp(entrada, TimestampFormat.LongDateTime)}\n" +
-                          $"{xp.ToSpanish()} {umaPoints} - {rango.Mention}",
+                          $"{xp.ToSpanish()} {umaPoints} - {rango.Mention}" +
+                          (rangoRoles.EsInactivo(miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },
             separarItems: true);
@@ -264,11 +266,9 @@ public class Usuarios(
 
         await ctx.DeferResponseAsync();
 
-        bool EsInactivo(DiscordMember miembro) => miembro.Roles.Any(x => x.Id == config.Roles.Inactivo);
-
         List<DiscordMember> miembros = guild.Members.Values
             .Where(x => !x.IsBot && x.Roles.Any(y => y.Id == rolPais.Id))
-            .OrderBy(EsInactivo)
+            .OrderBy(rangoRoles.EsInactivo)
             .ThenBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -293,7 +293,7 @@ public class Usuarios(
                     text: $"### {miembro.DisplayName}\n" +
                           $"{miembro.Mention}\n" +
                           $"{xp.ToSpanish()} {umaPoints} - {rango.Mention}" +
-                          (EsInactivo(miembro) ? "\n*Usuario inactivo*" : ""),
+                          (rangoRoles.EsInactivo(miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },
             separarItems: true);

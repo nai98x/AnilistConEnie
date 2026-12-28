@@ -104,7 +104,8 @@ public class Xp(
                 return new DiscordSectionComponent(
                     text: $"### #{rk.Rank} {miembro.DisplayName}\n" +
                           $"{rk.Score.ToSpanish()} {umaPoints}" +
-                          (promedios.TryGetValue(rk.UserId, out double promedio) ? $"\n*Promedio diario: {promedio.ToSpanish()}*" : ""),
+                          (promedios.TryGetValue(rk.UserId, out double promedio) ? $"\n*Promedio diario: {promedio.ToSpanish()}*" : "") +
+                          (rangoRoles.EsInactivo(miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },
             color: DiscordEmojiHelper.GetColor(),
@@ -332,7 +333,12 @@ public class Xp(
             {
                 items.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Small));
                 items.Add(new DiscordTextDisplayComponent($"### Top 3 {Nombre(genero.GeneroId)}\n" +
-                    string.Join("\n", genero.Top.Select(x => $"{x.Rank}. **{ctx.Guild!.Members[x.UserId].DisplayName}**: {x.Score.ToSpanish()} {umaPoints}"))));
+                    string.Join("\n", genero.Top.Select(x =>
+                    {
+                        DiscordMember miembro = ctx.Guild!.Members[x.UserId];
+                        return $"{x.Rank}. **{miembro.DisplayName}**: {x.Score.ToSpanish()} {umaPoints}" +
+                               (rangoRoles.EsInactivo(miembro) ? $" · {RangoRoles.LeyendaInactivo}" : "");
+                    }))));
             }
 
             List<PieSlice> slices = generos
@@ -424,7 +430,8 @@ public class Xp(
                 return new DiscordSectionComponent(
                     text: $"### #{rk.Rank} {miembro.DisplayName}\n" +
                           $"{rk.Score.ToSpanish()} {umaPoints}" +
-                          (mostrarPromedio ? $"\n*Promedio diario: {XpRankingParcial.PromedioDiario(rk.Score, inicio, hoy).ToSpanish()}*" : ""),
+                          (mostrarPromedio ? $"\n*Promedio diario: {XpRankingParcial.PromedioDiario(rk.Score, inicio, hoy).ToSpanish()}*" : "") +
+                          (rangoRoles.EsInactivo(miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
             },
             color: DiscordEmojiHelper.GetColor(),
@@ -451,7 +458,7 @@ public class Xp(
             long nextXp = RangoXp.XpRequerida(nextRango) - member.Total;
 
             if (nextXp <= 0 || !ctx.Guild!.Members.TryGetValue((ulong)member.UserId, out DiscordMember? user)) continue;
-            if (user.Roles.Any(x => x.Id == config.Roles.Inactivo)) continue;
+            if (rangoRoles.EsInactivo(user)) continue;
 
             if (XpProgression.EstaProximoASubir(nextRango, nextXp)) ret.Add((user, nextXp, nextRango));
         }

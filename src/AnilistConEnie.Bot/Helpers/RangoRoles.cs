@@ -9,9 +9,13 @@ namespace AnilistConEnie.Bot.Helpers;
 /// <summary>Resolución de rangos y roles del servidor a partir de la configuración (seam dominio &lt;-&gt; Discord).</summary>
 public class RangoRoles(BotConfiguration config)
 {
+    public const string LeyendaInactivo = "*Usuario Inactivo*";
+
+    public bool EsInactivo(DiscordMember member) => member.Roles.Any(x => x.Id == config.Roles.Inactivo);
+
     public bool RangoAPartirDe(DiscordGuild guild, DiscordMember member, RangoEnum rango, bool verificarActivo)
     {
-        if (verificarActivo && member.Roles.Any(x => x.Id ==  config.Roles.Inactivo))
+        if (verificarActivo && EsInactivo(member))
             return false;
 
         if (rango < RangoEnum.Tama) return true;

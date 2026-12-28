@@ -332,8 +332,7 @@ public class Challenges(
         }
 
         List<ChallengeBadge> badges = await challengesRepository.GetBadges(challenge);
-        bool huboEleccion = ChallengeBadges.RequiereEleccion(badges);
-        if (huboEleccion)
+        if (ChallengeBadges.RequiereEleccion(badges))
         {
             List<ChallengeBadge>? elegidos = await ElegirBadgesAsync(ctx, new EleccionBadges(
                 "Elige los badges obtenidos",
@@ -358,27 +357,27 @@ public class Challenges(
 
         string progreso = challengeData.MaxCompletados > 1 ? $" ({completados}/{challengeData.MaxCompletados})" : string.Empty;
 
-        DiscordFollowupMessageBuilder builder = new DiscordFollowupMessageBuilder()
+        DiscordMessageBuilder builder = new DiscordMessageBuilder()
             .WithContent(usuario.Mention)
-            .AddMention(new UserMention(usuario.Id))
+            .WithAllowedMention(new UserMention(usuario.Id))
             .AddEmbed(new DiscordEmbedBuilder
             {
-                Title = "Challenges completado",
+                Title = "Challenge completado",
                 Description = $"¡Felicitaciones {usuario.Mention}! Completaste el `{challenge}`{progreso} y ganaste **{xp} {umaPoints} de xp**.",
                 Color = DiscordColor.Green,
                 Thumbnail = new DiscordEmbedBuilder.EmbedThumbnail
                 {
                     Url = imagenes.Logo
                 }
-            });
+            }.AddField("Revisor", ctx.User.Mention));
 
         foreach (ChallengeBadge badge in badges)
             builder.AddEmbed(EmbedBadge(badge));
 
-        await ctx.FollowupAsync(builder);
-
-        if (huboEleccion)
+        if (await logService.IntentarAsync(ctx.Guild!, $"Challenge completado - anuncio de {usuario.Id}", () => ctx.Channel.SendMessageAsync(builder)))
             await ctx.DeleteResponseAsync();
+        else
+            await ctx.ResponderErrorAsync($"El challenge `{challenge}` quedó registrado para {usuario.Mention}, pero no se pudo enviar el mensaje en este canal.");
 
         if (ctx.Guild!.Members.TryGetValue(usuario.Id, out DiscordMember? miembro)
             && await xpUsuariosRepository.Obtener(usuario.Id) is { } xpActual)

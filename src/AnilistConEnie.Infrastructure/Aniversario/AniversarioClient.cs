@@ -15,7 +15,7 @@ namespace AnilistConEnie.Infrastructure.Aniversario;
 
 internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales credenciales) : IAniversarioClient
 {
-    // Para el sitio, un avatarUrl en null borra la foto guardada: los campos sin valor se omiten.
+    // Para el sitio, un avatar en null borra la foto guardada: los campos sin valor se omiten.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
     private static readonly ResiliencePipeline Pipeline = new ResiliencePipelineBuilder()
@@ -58,7 +58,7 @@ internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales
             miembro.NombreGlobal,
             miembro.Username,
             miembro.Roles.Select(Id).ToArray(),
-            miembro.AvatarUrl);
+            miembro.Avatar);
 
     private static string Id(ulong id) => id.ToString(CultureInfo.InvariantCulture);
 
@@ -117,7 +117,7 @@ internal sealed class AniversarioClient(HttpClient http, AniversarioCredenciales
         string? GlobalName = null,
         string? Username = null,
         string[]? Roles = null,
-        string? AvatarUrl = null);
+        string? Avatar = null);
 
     private sealed record Respuesta(string? Link, string? AvatarWarning);
 }

@@ -20,14 +20,10 @@ namespace AnilistConEnie.Bot.Services;
 public class AniversarioService(
     IAniversarioClient client,
     IAniversarioParticipantesRepository participantesRepository,
-    IFirebaseRepository firebaseRepository,
     IHttpClientFactory httpClientFactory,
     BotConfiguration config,
     ILogger<AniversarioService> logger) : BackgroundService
 {
-    // Nombre fijo: cada subida pisa la anterior, así Storage guarda un solo avatar por miembro.
-    private const string ArchivoAvatar = "aniversario-avatar";
-    private const ushort TamanioAvatar = 128;
     private const int CapacidadCola = 1000;
     private static readonly TimeSpan TimeoutAvatar = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan EsperaReintentoCarga = TimeSpan.FromMinutes(5);
@@ -142,7 +138,7 @@ public class AniversarioService(
 
     private bool EsAdmin(DiscordMember miembro) => miembro.Roles.Any(x => x.Id == config.Roles.KamiSama);
 
-    private static string UrlAvatar(DiscordMember miembro) => miembro.AvatarUrlPreferido(MediaFormat.Png, TamanioAvatar);
+    private static string UrlAvatar(DiscordMember miembro) => miembro.AvatarUrlPreferido(MediaFormat.Png, AvatarAniversario.LadoMaximo);
 
     private string Huella(DiscordMember miembro) =>
         HuellaAniversario.Calcular(miembro.Nickname, miembro.GlobalName, miembro.Username, UrlAvatar(miembro), EsAdmin(miembro));
@@ -153,7 +149,7 @@ public class AniversarioService(
         if (!avatarCopiado)
             logger.LogWarning("Aniversario: el sitio no pudo copiar el avatar de {UserId}", datos.UserId);
 
-        return avatarCopiado && datos.AvatarUrl is not null ? huella : null;
+        return avatarCopiado && datos.Avatar is not null ? huella : null;
     }
 
     private async Task<MiembroAniversario> DatosAsync(DiscordMember miembro) => new(
@@ -164,25 +160,19 @@ public class AniversarioService(
         miembro.GlobalName,
         miembro.Username,
         EsAdmin(miembro) ? [config.Roles.KamiSama] : [],
-        await SubirAvatarAsync(miembro));
+        await AvatarAsync(miembro));
 
-    private async Task<string?> SubirAvatarAsync(DiscordMember miembro)
+    private async Task<string?> AvatarAsync(DiscordMember miembro)
     {
         try
         {
-            return await DescargarYSubirAsync(miembro).WaitAsync(TimeoutAvatar);
+            byte[] bytes = await httpClientFactory.CreateClient().GetByteArrayAsync(UrlAvatar(miembro)).WaitAsync(TimeoutAvatar);
+            return AvatarAniversario.DataUri(bytes) ?? throw new InvalidDataException("La imagen del avatar no es válida.");
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Aniversario: no se pudo subir el avatar de {UserId}", miembro.Id);
+            logger.LogWarning(ex, "Aniversario: no se pudo preparar el avatar de {UserId}", miembro.Id);
             return null;
         }
-    }
-
-    private async Task<string> DescargarYSubirAsync(DiscordMember miembro)
-    {
-        byte[] bytes = await httpClientFactory.CreateClient().GetByteArrayAsync(UrlAvatar(miembro));
-        using MemoryStream stream = new(bytes);
-        return await firebaseRepository.UploadImageAsync(stream, $"{ArchivoAvatar}.png", "image/png", miembro.Id);
     }
 }

@@ -37,8 +37,6 @@ reinicia solo y loguea en journald.
 El bot necesita **diez claves** para arrancar, ninguna versionada:
 
 - `discordToken` — token del bot de Discord.
-- `FIREBASE_CREDENTIALS_DIR` — carpeta que contiene el `firebase-anilistconenie.json` (credenciales
-  de Storage).
 - `ConnectionStrings:Database` — connection string de la base de datos.
 - `ConnectionStrings:Yumiko` — connection string de la base de **Yumiko** (otra base, con su propio
   rol), donde se espeja el vínculo de AniList.
@@ -52,6 +50,8 @@ El bot necesita **diez claves** para arrancar, ninguna versionada:
 - `Badges:AccountId`, `Badges:KvId` y `Badges:Token` — cuenta, namespace de Workers KV y token de
   Cloudflare con los que `/challenges set` sube las imágenes de los badges. El token solo necesita el
   permiso de escritura de *Workers KV Storage*.
+- `SubirImagen:KvId` — namespace de Workers KV donde `/fun subirimagen` guarda las imágenes. Usa la
+  cuenta y el token de `Badges`.
 
 Las diez se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de
 entorno (las setea el unit de systemd) y en local por User Secrets. Son obligatorias; si falta
@@ -78,8 +78,6 @@ por dominio con las reglas de negocio configurables (se bindean en `BehaviorSett
 ```bash
 dotnet user-secrets --project src/AnilistConEnie.Bot set discordToken "TU_TOKEN"
 dotnet user-secrets --project src/AnilistConEnie.Bot \
-  set FIREBASE_CREDENTIALS_DIR /ruta/a/src/AnilistConEnie.Bot
-dotnet user-secrets --project src/AnilistConEnie.Bot \
   set "ConnectionStrings:Database" 'Host=...;Port=...;Database=...;Username=...;Password=...'
 dotnet user-secrets --project src/AnilistConEnie.Bot \
   set "ConnectionStrings:Yumiko" 'Host=...;Port=...;Database=...;Username=...;Password=...'
@@ -89,6 +87,7 @@ dotnet user-secrets --project src/AnilistConEnie.Bot \
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:AccountId" '...'
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:KvId" '...'
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:Token" '...'
+dotnet user-secrets --project src/AnilistConEnie.Bot set "SubirImagen:KvId" '...'
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Aniversario:Url" https://<sitio>
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Aniversario:BotSecret" '...'
 ```
@@ -97,8 +96,6 @@ El bot hostea el callback con Kestrel, así que además del runtime de .NET nece
 (en Arch: `aspnet-runtime` y `aspnet-targeting-pack`).
 
 (`Backups:RutaEstado` no hace falta en local: en DEBUG el chequeo de backup no corre).
-
-(la carpeta de `FIREBASE_CREDENTIALS_DIR` debe contener el `firebase-anilistconenie.json`).
 
 > Si la password tiene `$`, usá comillas **simples** al setear el secret: en fish/bash las dobles lo
 > expanden y la guardan incompleta.
@@ -112,7 +109,6 @@ El bot hostea el callback con Kestrel, así que además del runtime de .NET nece
    ```
 
 2. Colocar en `~/bots/secrets/` los archivos que **no se versionan**:
-   - `firebase-anilistconenie.json`
    - `anilistconenie.env` con el token de Discord y las connection strings (acá lo lee systemd, no un
      shell: los valores van literales, sin comillas):
 
@@ -126,6 +122,7 @@ El bot hostea el callback con Kestrel, así que además del runtime de .NET nece
      Badges__AccountId=...
      Badges__KvId=...
      Badges__Token=...
+     SubirImagen__KvId=...
      Aniversario__Url=https://<sitio>
      Aniversario__BotSecret=...
      OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-<region>.grafana.net/otlp
@@ -383,8 +380,8 @@ pg_restore -d <base_destino> --no-owner --clean --if-exists /tmp/v.dump
 `--no-owner` porque el dump lo genera `backup_ro` y el restore corre con otro rol.
 
 El dump cubre una sola base: **no incluye los roles ni sus permisos**, que se recrean con el SQL de
-arriba y lo de `db/README.md`. Tampoco cubre los JSON de credenciales de Firebase de
-`~/bots/secrets/`, que no están versionados.
+arriba y lo de `db/README.md`. Tampoco cubre el `anilistconenie.env` de
+`~/bots/secrets/`, que no está versionado.
 
 ## Aviso de fallos
 

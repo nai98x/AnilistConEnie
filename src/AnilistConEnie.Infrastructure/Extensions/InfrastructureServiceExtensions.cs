@@ -3,7 +3,6 @@ using AnilistConEnie.Infrastructure.Aniversario;
 using AnilistConEnie.Infrastructure.Charts;
 using AnilistConEnie.Infrastructure.Cloudflare;
 using AnilistConEnie.Infrastructure.Database;
-using AnilistConEnie.Infrastructure.Firebase;
 using AnilistConEnie.Infrastructure.Repositories;
 using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
@@ -13,9 +12,8 @@ namespace AnilistConEnie.Infrastructure.Extensions;
 
 public static class InfrastructureServiceExtensions
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string firebaseCredentialsDir, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, CloudflareKvCredenciales cloudflareKv, AniversarioCredenciales? aniversario)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, CloudflareKvCredenciales cloudflareKv, AniversarioCredenciales? aniversario)
     {
-        services.AddSingleton(new FirebaseService(firebaseCredentialsDir));
         services.AddSingleton(new DbConnectionFactory(dbConnectionString));
         services.AddSingleton(new YumikoDbConnectionFactory(yumikoConnectionString));
         services.AddSingleton<IUsuariosRepository, UsuariosRepository>();
@@ -36,9 +34,6 @@ public static class InfrastructureServiceExtensions
         // Base de Yumiko: el vínculo de AniList se espeja ahí (otra base, otro rol).
         services.AddSingleton<IYumikoRepository, YumikoRepository>();
 
-        // Firebase: Storage (subir imágenes).
-        services.AddSingleton<IFirebaseRepository, FirebaseRepository>();
-
         // Cliente de AniList: el executor (que posee el GraphQLHttpClient) y el cliente de alto
         // nivel son singletons para reutilizar la conexión HTTP entre todas las consultas.
         services.AddSingleton<AnilistGraphQLExecutor>();
@@ -47,9 +42,10 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton(anilistOAuth);
         services.AddHttpClient<IAnilistOAuthClient, AnilistOAuthClient>(http => http.Timeout = TimeSpan.FromSeconds(30));
 
-        // Imágenes de los badges de challenges: Workers KV de Cloudflare.
+        // Imágenes de los badges de challenges y de /subirimagen: Workers KV de Cloudflare.
         services.AddSingleton(cloudflareKv);
         services.AddHttpClient<IBadgesStorage, CloudflareBadgesStorage>(http => http.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<IImagenesUsuariosStorage, CloudflareImagenesUsuariosStorage>(http => http.Timeout = TimeSpan.FromSeconds(60));
 
         // Sitio del aniversario (externo): sin redirecciones, para no reenviar el secreto a otro destino.
         if (aniversario is not null)

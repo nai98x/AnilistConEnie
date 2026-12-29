@@ -131,6 +131,9 @@ public record ConfesionesSettings
 
 public record SubirImagenSettings
 {
+    public required string UrlBase { get; init; }
+    public required int LadoMaximo { get; init; }
+    public required int CalidadWebp { get; init; }
     public required long MaxTamanoBytes { get; init; }
     public required int CooldownMinutos { get; init; }
 
@@ -139,6 +142,9 @@ public record SubirImagenSettings
         IConfigurationSection section = configuration.GetSection("SubirImagen");
         return new SubirImagenSettings
         {
+            UrlBase = section.RequireUrl("UrlBase"),
+            LadoMaximo = section.RequireInt("LadoMaximo"),
+            CalidadWebp = section.RequireInt("CalidadWebp"),
             MaxTamanoBytes = section.RequireLong("MaxTamanoBytes"),
             CooldownMinutos = section.RequireInt("CooldownMinutos"),
         };

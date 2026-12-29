@@ -100,11 +100,6 @@ public static class Program
 
         BotConfiguration botConfig = BotConfiguration.FromConfiguration(host.Configuration);
 
-        // Carpeta con los firebase-*.json: local via User Secrets, en el servidor via variable de entorno (FIREBASE_CREDENTIALS_DIR).
-        string firebaseCredentialsDir = host.Configuration.GetValue<string>("FIREBASE_CREDENTIALS_DIR") is { Length: > 0 } dir
-            ? dir
-            : throw new InvalidOperationException("'FIREBASE_CREDENTIALS_DIR' es obligatorio: configuralo via User Secrets (local) o variable de entorno (servidor)");
-
         // Connection string de la base de datos: local via User Secrets (apuntando al túnel SSH), en el servidor via variable de entorno (ConnectionStrings__Database).
         string dbConnectionString = host.Configuration.GetConnectionString("Database") is { Length: > 0 } db
             ? db
@@ -122,12 +117,13 @@ public static class Program
             : throw new InvalidOperationException("'VinculacionAnilist:ClientSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno VinculacionAnilist__ClientSecret (servidor)");
         AnilistOAuthCredenciales anilistOAuth = new(vinculacion.ClientId, anilistClientSecret, vinculacion.RedirectUri.OriginalString);
 
-        // Workers KV de Cloudflare, donde se guardan las imágenes de los badges de challenges.
+        // Workers KV de Cloudflare: un namespace para las imágenes de los badges de challenges y otro para las de /subirimagen.
         CloudflareKvCredenciales cloudflareKv = new(
             new Uri(EnlacesSettings.FromConfiguration(host.Configuration).ApiCloudflare),
-            ClaveBadges(host.Configuration, "AccountId"),
-            ClaveBadges(host.Configuration, "KvId"),
-            ClaveBadges(host.Configuration, "Token"));
+            ClaveCloudflare(host.Configuration, "Badges", "AccountId"),
+            ClaveCloudflare(host.Configuration, "Badges", "Token"),
+            ClaveCloudflare(host.Configuration, "Badges", "KvId"),
+            ClaveCloudflare(host.Configuration, "SubirImagen", "KvId"));
 
         AniversarioCredenciales? aniversario = CredencialesAniversario(host.Configuration);
 
@@ -141,7 +137,7 @@ public static class Program
             .AddSingleton(botConfig)
             .AddBehaviorSettings(host.Configuration)
             .AddApplication()
-            .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth, cloudflareKv, aniversario)
+            .AddInfrastructure(dbConnectionString, yumikoConnectionString, anilistOAuth, cloudflareKv, aniversario)
             .AddConfiguredDiscordClient(host.Configuration, aniversario is not null)
             .AddSerilog()
             .AddObservabilidad()
@@ -152,10 +148,10 @@ public static class Program
         return app;
     }
 
-    private static string ClaveBadges(IConfiguration configuration, string clave) =>
-        configuration[$"Badges:{clave}"] is { Length: > 0 } valor
+    private static string ClaveCloudflare(IConfiguration configuration, string seccion, string clave) =>
+        configuration[$"{seccion}:{clave}"] is { Length: > 0 } valor
             ? valor
-            : throw new InvalidOperationException($"'Badges:{clave}' es obligatorio: configuralo via User Secrets (local) o variable de entorno Badges__{clave} (servidor)");
+            : throw new InvalidOperationException($"'{seccion}:{clave}' es obligatorio: configuralo via User Secrets (local) o variable de entorno {seccion}__{clave} (servidor)");
 
     // Integración accesoria: apagada por appsettings.json o mal configurada, el bot arranca igual sin ella.
     private static AniversarioCredenciales? CredencialesAniversario(IConfiguration configuration)

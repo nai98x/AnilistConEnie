@@ -16,6 +16,7 @@ using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Enum;
+using AnilistConEnie.Domain.Exceptions;
 using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
@@ -31,7 +32,7 @@ using AnilistConEnie.Bot.Extensions;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-//[TestCommand]
+[TestCommand]
 [Command("fun")]
 public class Fun(
     BotConfiguration config,
@@ -45,7 +46,7 @@ public class Fun(
     TraduccionSettings traduccionSettings,
     ImagenesSettings imagenes,
     EnlacesSettings enlaces,
-    IFirebaseRepository firebaseRepository,
+    IImagenesUsuariosStorage imagenesUsuariosStorage,
     IUsuariosRepository usuariosRepository,
     IChartRenderer chartRenderer,
     IHttpClientFactory httpClientFactory,
@@ -258,22 +259,25 @@ public class Fun(
         }
 
         subirImagenState.RegistrarSubida(ctx.User.Id, DateTime.UtcNow.AddMinutes(subirImagenSettings.CooldownMinutos));
-        using MemoryStream stream = new(bytes);
-        string fileName = $"{StringHelper.CreateString(10)}.{formato.Extension}";
-        string newUrl = await firebaseRepository.UploadImageAsync(stream, fileName, formato.ContentType, ctx.User.Id);
+        ImagenComprimida comprimida = CompresorImagen.Comprimir(bytes, formato, subirImagenSettings.LadoMaximo, subirImagenSettings.CalidadWebp);
+        string clave = ImagenUsuarioClave.Nueva(ctx.User.Id, comprimida.Formato.Extension);
 
-        if (!string.IsNullOrEmpty(newUrl))
+        try
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-                .WithTitle("Imagen subida con exito")
-                .WithDescription($"## Url:\n{Formatter.BlockCode(newUrl)}")
-                .WithImageUrl(imagen.Url!)
-                .WithColor(DiscordColor.Green)));
+            await imagenesUsuariosStorage.SubirAsync(clave, comprimida.Bytes, comprimida.Formato.ContentType);
         }
-        else
+        catch (ImagenesStorageException ex)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se pudo subir la imagen")));
+            logger.LogError(ex, "SubirImagen: no se pudo subir la imagen de {UserId}", ctx.User.Id);
+            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se pudo subir la imagen. Prueba de nuevo en unos minutos.")));
+            return;
         }
+
+        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Imagen subida con exito")
+            .WithDescription($"## Url:\n{Formatter.BlockCode(ImagenUsuarioClave.Url(subirImagenSettings.UrlBase, clave))}")
+            .WithImageUrl(imagen.Url!)
+            .WithColor(DiscordColor.Green)));
     }
 
     [Command("fuck_marry_kill")]

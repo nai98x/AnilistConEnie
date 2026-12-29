@@ -28,8 +28,6 @@
 
 ## Dependencias externas
 
-Servicios ajenos al bot:
-
 | Servicio | Para qué se usa |
 |---|---|
 | **Discord** | Todo el bot |
@@ -45,30 +43,3 @@ Servicios ajenos al bot:
 | **Grafana Cloud** | Logs, métricas, trazas y alertas |
 | **Backblaze B2** | Backup diario de la base de datos |
 | **GitHub Actions** | Build, tests y deploy |
-
-## Requisitos y ejecución
-
-- .NET 10 SDK.
-- Restaurar paquetes (algunos de DSharpPlus son *preview*, hay que permitir versiones preliminares):
-
-```bash
-dotnet restore
-```
-
-- Configurar el bot (token, credenciales y connection strings): ver
-  [Setup en local](deploy/README.md#setup-en-local-una-sola-vez).
-- Ejecutar el bot:
-
-```bash
-dotnet run --project src/AnilistConEnie.Bot
-```
-
-## Tests
-
-`tests/AnilistConEnie.Application.Tests` (xUnit) cubre la lógica de negocio de Application con tests
-unitarios puros: un archivo por clase y métodos nombrados `Metodo_Escenario_Resultado`. Infrastructure
-y Bot no tienen tests (dependen de Discord, la base de datos o el render de imágenes).
-
-```bash
-dotnet test
-```

@@ -24,6 +24,26 @@
 - **Serilog** — logging a consola, archivo y OTLP.
 - **OpenTelemetry / Grafana Cloud** — logs, trazas y métricas del bot desplegado.
 
+## Dependencias externas
+
+Servicios ajenos al bot que pueden fallar por su cuenta (sin contar las bases de datos):
+
+| Servicio | Para qué se usa |
+|---|---|
+| **Discord** | Todo el bot |
+| **AniList** | Perfiles, puntajes, búsquedas y vinculación de cuentas |
+| **Tailscale Funnel** | Publicar el callback de la vinculación de AniList |
+| **Cloudflare** | Imágenes de los badges de challenges y de `/fun subirimagen` |
+| **Firebase Storage** | Imágenes fijas del bot (bienvenida, despedida, cumpleaños, confesiones, etc.) e imágenes antiguas subidas con `/fun subirimagen` |
+| **Sitio del aniversario** | `/aniversario` y avisos de cambios y salidas de participantes |
+| **LibreTranslate** | Traducir mensajes, `/fun horoscopo` y `/fun florida_man` |
+| **Horoscope API** | `/fun horoscopo` |
+| **Florida Man API** | `/fun florida_man` |
+| **Google Forms** | Formularios de sugerencias de la PDD y del horóscopo |
+| **Grafana Cloud** | Logs, métricas, trazas y alertas |
+| **Backblaze B2** | Backup diario de la base de datos |
+| **GitHub Actions** | Build, tests y deploy |
+
 ## Requisitos y ejecución
 
 - .NET 10 SDK.

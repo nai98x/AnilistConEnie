@@ -145,6 +145,22 @@ public record SubirImagenSettings
     }
 }
 
+public record BadgesSettings
+{
+    public required string UrlBase { get; init; }
+    public required long MaxTamanoBytes { get; init; }
+
+    public static BadgesSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Badges");
+        return new BadgesSettings
+        {
+            UrlBase = section.RequireUrl("UrlBase"),
+            MaxTamanoBytes = section.RequireLong("MaxTamanoBytes"),
+        };
+    }
+}
+
 public record GrinchSettings
 {
     public required int TamanoPool { get; init; }
@@ -243,6 +259,7 @@ public record EnlacesSettings
     public required string FormularioHoroscopo { get; init; }
     public required string ApiHoroscopo { get; init; }
     public required string ApiFloridaMan { get; init; }
+    public required string ApiCloudflare { get; init; }
 
     public static EnlacesSettings FromConfiguration(IConfiguration configuration)
     {
@@ -253,6 +270,7 @@ public record EnlacesSettings
             FormularioHoroscopo = section.RequireUrl("FormularioHoroscopo"),
             ApiHoroscopo = section.RequireUrl("ApiHoroscopo"),
             ApiFloridaMan = section.RequireUrl("ApiFloridaMan"),
+            ApiCloudflare = section.RequireUrl("ApiCloudflare"),
         };
     }
 }
@@ -365,6 +383,7 @@ public static class BehaviorSettingsExtensions
             .AddSingleton(MensajesDiariosSettings.FromConfiguration(configuration))
             .AddSingleton(ConfesionesSettings.FromConfiguration(configuration))
             .AddSingleton(SubirImagenSettings.FromConfiguration(configuration))
+            .AddSingleton(BadgesSettings.FromConfiguration(configuration))
             .AddSingleton(GrinchSettings.FromConfiguration(configuration))
             .AddSingleton(TraduccionSettings.FromConfiguration(configuration))
             .AddSingleton(ImagenesSettings.FromConfiguration(configuration))

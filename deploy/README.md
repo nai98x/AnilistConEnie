@@ -34,7 +34,7 @@ systemctl --user start anilistconenie
 El proceso lo administra **systemd (servicio de usuario)**: sobrevive a la sesión SSH del deploy,
 reinicia solo y loguea en journald.
 
-El bot necesita **siete claves** para arrancar, ninguna versionada:
+El bot necesita **diez claves** para arrancar, ninguna versionada:
 
 - `discordToken` — token del bot de Discord.
 - `FIREBASE_CREDENTIALS_DIR` — carpeta que contiene el `firebase-anilistconenie.json` (credenciales
@@ -49,8 +49,11 @@ El bot necesita **siete claves** para arrancar, ninguna versionada:
   [Vinculación de AniList](#vinculación-de-anilist-tailscale-funnel)).
 - `VinculacionAnilist:RedirectUri` — URL pública del callback (la de Tailscale Funnel). No es un
   secreto, pero no va en `appsettings.json` porque el repo es público.
+- `Badges:AccountId`, `Badges:KvId` y `Badges:Token` — cuenta, namespace de Workers KV y token de
+  Cloudflare con los que `/challenges set` sube las imágenes de los badges. El token solo necesita el
+  permiso de escritura de *Workers KV Storage*.
 
-Las siete se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de
+Las diez se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de
 entorno (las setea el unit de systemd) y en local por User Secrets. Son obligatorias; si falta
 cualquiera, el bot falla al arrancar. La excepción es `Backups:RutaEstado`: el chequeo de backup es
 del bot desplegado, así que en compilaciones DEBUG no se registra ni se pide.
@@ -83,6 +86,9 @@ dotnet user-secrets --project src/AnilistConEnie.Bot \
 dotnet user-secrets --project src/AnilistConEnie.Bot set "VinculacionAnilist:ClientSecret" '...'
 dotnet user-secrets --project src/AnilistConEnie.Bot \
   set "VinculacionAnilist:RedirectUri" https://<maquina>.<tailnet>.ts.net/anilist/callback
+dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:AccountId" '...'
+dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:KvId" '...'
+dotnet user-secrets --project src/AnilistConEnie.Bot set "Badges:Token" '...'
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Aniversario:Url" https://<sitio>
 dotnet user-secrets --project src/AnilistConEnie.Bot set "Aniversario:BotSecret" '...'
 ```
@@ -117,6 +123,9 @@ El bot hostea el callback con Kestrel, así que además del runtime de .NET nece
      Backups__RutaEstado=/home/USUARIO/.config/anilist-backup/ultimo-ok
      VinculacionAnilist__ClientSecret=...
      VinculacionAnilist__RedirectUri=https://<maquina>.<tailnet>.ts.net/anilist/callback
+     Badges__AccountId=...
+     Badges__KvId=...
+     Badges__Token=...
      Aniversario__Url=https://<sitio>
      Aniversario__BotSecret=...
      OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-<region>.grafana.net/otlp

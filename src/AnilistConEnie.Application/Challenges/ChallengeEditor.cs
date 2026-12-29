@@ -5,9 +5,9 @@ using AnilistConEnie.Domain.Entities;
 
 namespace AnilistConEnie.Application.Challenges;
 
-public sealed record ResultadoAgregarBadges(ChallengeBorrador Borrador, int Agregadas, int Invalidas, int Repetidas, int Excedidas);
+public sealed record ResultadoAgregarBadges(ChallengeBorrador Borrador, int Agregadas, int Invalidas, int Excedidas);
 
-public enum ResultadoReemplazoBadge { Reemplazado, SinCambios, UrlInvalida, Repetida, IndiceInvalido }
+public enum ResultadoReemplazoBadge { Reemplazado, ImagenInvalida, IndiceInvalido }
 
 /// <summary>
 /// Reglas del editor de challenges: validación del borrador, transiciones de estado y edición de sus badges.
@@ -94,27 +94,31 @@ public static class ChallengeEditor
     }
 
     /// <summary>
-    /// Agrega las URLs al final, en orden: ignora las vacías, las inválidas, las ya cargadas y las que
-    /// superen el máximo de badges.
+    /// Formatos de imagen que se aceptan para un badge.
     /// </summary>
-    public static ResultadoAgregarBadges AgregarBadges(ChallengeBorrador borrador, IEnumerable<string> urls, int maximo)
+    public static bool EsFormatoPermitido(string? contentType) => contentType is "image/png" or "image/jpeg" or "image/gif" or "image/webp";
+
+    /// <summary>
+    /// Agrega las imágenes al final, en orden: ignora las de un formato no permitido, las que pesen más que
+    /// <paramref name="maxTamano"/> bytes y las que superen el máximo de badges.
+    /// </summary>
+    public static ResultadoAgregarBadges AgregarBadges(ChallengeBorrador borrador, IEnumerable<ImagenAdjunta> imagenes, int maximo, long maxTamano)
     {
         List<BadgeBorrador> badges = [.. borrador.Badges];
-        int agregadas = 0, invalidas = 0, repetidas = 0, excedidas = 0;
+        int agregadas = 0, invalidas = 0, excedidas = 0;
 
-        foreach (string url in urls.Select(u => u.Trim()).Where(u => u.Length > 0))
+        foreach (ImagenAdjunta imagen in imagenes)
         {
-            if (!UrlHelper.EsHttp(url)) invalidas++;
-            else if (badges.Any(b => b.Url == url)) repetidas++;
+            if (!EsValida(imagen, maxTamano)) invalidas++;
             else if (badges.Count >= maximo) excedidas++;
             else
             {
-                badges.Add(new BadgeBorrador(null, url));
+                badges.Add(new BadgeBorrador(null, null, imagen.Url));
                 agregadas++;
             }
         }
 
-        return new ResultadoAgregarBadges(borrador with { Badges = badges }, agregadas, invalidas, repetidas, excedidas);
+        return new ResultadoAgregarBadges(borrador with { Badges = badges }, agregadas, invalidas, excedidas);
     }
 
     public static ChallengeBorrador QuitarBadge(ChallengeBorrador borrador, int indice) =>
@@ -123,22 +127,22 @@ public static class ChallengeEditor
             : borrador with { Badges = [.. borrador.Badges.Where((_, i) => i != indice)] };
 
     /// <summary>
-    /// Cambia la URL del badge en <paramref name="indice"/> conservando su identidad: los usuarios que ya lo
-    /// obtuvieron lo siguen teniendo. No admite una URL que ya use otro badge del challenge.
+    /// Cambia la imagen del badge en <paramref name="indice"/> conservando su identidad y su link: los usuarios
+    /// que ya lo obtuvieron lo siguen teniendo.
     /// </summary>
-    public static (ChallengeBorrador Borrador, ResultadoReemplazoBadge Resultado) ReemplazarBadge(ChallengeBorrador borrador, int indice, string url)
+    public static (ChallengeBorrador Borrador, ResultadoReemplazoBadge Resultado) ReemplazarBadge(
+        ChallengeBorrador borrador, int indice, ImagenAdjunta? imagen, long maxTamano)
     {
         if (indice < 0 || indice >= borrador.Badges.Count) return (borrador, ResultadoReemplazoBadge.IndiceInvalido);
-
-        url = url.Trim();
-        if (!UrlHelper.EsHttp(url)) return (borrador, ResultadoReemplazoBadge.UrlInvalida);
-        if (borrador.Badges[indice].Url == url) return (borrador, ResultadoReemplazoBadge.SinCambios);
-        if (borrador.Badges.Any(b => b.Url == url)) return (borrador, ResultadoReemplazoBadge.Repetida);
+        if (imagen is null || !EsValida(imagen, maxTamano)) return (borrador, ResultadoReemplazoBadge.ImagenInvalida);
 
         List<BadgeBorrador> badges = [.. borrador.Badges];
-        badges[indice] = badges[indice] with { Url = url };
+        badges[indice] = badges[indice] with { ImagenNueva = imagen.Url };
         return (borrador with { Badges = badges }, ResultadoReemplazoBadge.Reemplazado);
     }
+
+    private static bool EsValida(ImagenAdjunta imagen, long maxTamano) =>
+        UrlHelper.EsHttp(imagen.Url) && EsFormatoPermitido(imagen.ContentType) && imagen.Tamano <= maxTamano;
 
     public static bool HayCambios(ChallengeBorrador original, ChallengeBorrador actual) =>
         original.Nombre != actual.Nombre

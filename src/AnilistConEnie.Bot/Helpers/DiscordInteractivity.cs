@@ -55,6 +55,12 @@ public static class DiscordInteractivity
             ? texto.Value.Trim()
             : string.Empty;
 
+    /// <summary>Archivos adjuntados en un campo de <paramref name="modal"/>, en orden; vacío si no se adjuntó ninguno.</summary>
+    public static IReadOnlyList<DiscordAttachment> ArchivosModal(ModalSubmittedEventArgs modal, string inputId) =>
+        modal.Values.TryGetValue(inputId, out IModalSubmission? valor) && valor is FileUploadModalSubmission archivos
+            ? archivos.UploadedFiles
+            : [];
+
     /// <summary>
     /// Muestra un mensaje de confirmación (botones "Si"/"No") como followup y devuelve la respuesta del
     /// usuario. Devuelve <c>false</c> si se agota el tiempo de espera. Requiere que la interacción ya

@@ -17,6 +17,7 @@
 - **DSharpPlus** — librería de Discord (se usan paquetes *nightly/preview*).
 - **PostgreSQL (Dapper)** — *database-first* y accedida vía stored procedures.
 - **Firebase** — Uso en Storage (imágenes de `/subirimagen`).
+- **Cloudflare (Workers + KV)** — imágenes de los badges de challenges, con link fijo.
 - **AniList GraphQL API** — datos de animes, mangas y perfiles.
 - **ASP.NET Core (Kestrel) / Tailscale Funnel** — callback OAuth de la vinculación de AniList.
 - **LibreTranslate** — traducciones, con una instancia local.

@@ -4,6 +4,7 @@ using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Infrastructure.Anilist;
 using AnilistConEnie.Infrastructure.Aniversario;
+using AnilistConEnie.Infrastructure.Cloudflare;
 using AnilistConEnie.Infrastructure.Extensions;
 using DSharpPlus.Net.Gateway;
 using Microsoft.AspNetCore.Builder;
@@ -121,6 +122,13 @@ public static class Program
             : throw new InvalidOperationException("'VinculacionAnilist:ClientSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno VinculacionAnilist__ClientSecret (servidor)");
         AnilistOAuthCredenciales anilistOAuth = new(vinculacion.ClientId, anilistClientSecret, vinculacion.RedirectUri.OriginalString);
 
+        // Workers KV de Cloudflare, donde se guardan las imágenes de los badges de challenges.
+        CloudflareKvCredenciales cloudflareKv = new(
+            new Uri(EnlacesSettings.FromConfiguration(host.Configuration).ApiCloudflare),
+            ClaveBadges(host.Configuration, "AccountId"),
+            ClaveBadges(host.Configuration, "KvId"),
+            ClaveBadges(host.Configuration, "Token"));
+
         AniversarioCredenciales? aniversario = CredencialesAniversario(host.Configuration);
 
         host.WebHost.ConfigureKestrel(kestrel =>
@@ -133,7 +141,7 @@ public static class Program
             .AddSingleton(botConfig)
             .AddBehaviorSettings(host.Configuration)
             .AddApplication()
-            .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth, aniversario)
+            .AddInfrastructure(firebaseCredentialsDir, dbConnectionString, yumikoConnectionString, anilistOAuth, cloudflareKv, aniversario)
             .AddConfiguredDiscordClient(host.Configuration, aniversario is not null)
             .AddSerilog()
             .AddObservabilidad()
@@ -143,6 +151,11 @@ public static class Program
         app.MapVinculacionAnilist();
         return app;
     }
+
+    private static string ClaveBadges(IConfiguration configuration, string clave) =>
+        configuration[$"Badges:{clave}"] is { Length: > 0 } valor
+            ? valor
+            : throw new InvalidOperationException($"'Badges:{clave}' es obligatorio: configuralo via User Secrets (local) o variable de entorno Badges__{clave} (servidor)");
 
     // Integración accesoria: apagada por appsettings.json o mal configurada, el bot arranca igual sin ella.
     private static AniversarioCredenciales? CredencialesAniversario(IConfiguration configuration)

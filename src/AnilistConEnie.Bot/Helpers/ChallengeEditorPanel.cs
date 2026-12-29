@@ -1,7 +1,9 @@
 using System.Globalization;
 using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Application.Helpers;
+using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Observabilidad;
+using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Commands.Processors.SlashCommands;
@@ -15,14 +17,13 @@ namespace AnilistConEnie.Bot.Helpers;
 /// Panel de <c>/challenges set</c>: crea o edita un challenge sobre un borrador que solo se escribe en la base
 /// al tocar "Guardar".
 /// </summary>
-public class ChallengeEditorPanel(IChallengesRepository challengesRepository, InteractivityExtension interactivity)
+public class ChallengeEditorPanel(
+    IChallengesRepository challengesRepository, InteractivityExtension interactivity, BadgesPublicador badgesPublicador, BadgesSettings settings)
 {
     public const int MaxBadgesPorChallenge = 9;
 
     // Los componentes de challenges responden su propia interacción: el handler global no debe diferirlos.
     public const string PrefijoComponentes = "challenge-";
-
-    private const int CamposBadgesPorModal = 5;
 
     private const int OpcionesPorSelect = 25;
 
@@ -48,8 +49,9 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     private const string InputLink = "link";
     private const string InputVencimiento = "vencimiento";
     private const string InputVeces = "veces";
-    private const string InputBadge = "badge-";
-    private const string InputReemplazo = "reemplazo";
+    private const string InputImagenes = "imagenes";
+
+    private static readonly string[] ExtensionesImagen = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
 
     private enum TipoModal { NombreLink, Vencimiento, Reabrir, Veces, Badges, ReemplazarBadge }
 
@@ -282,7 +284,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                     break;
                 case SelectReemplazarBadge:
                     if (IndiceElegido(componente) is { } reemplazar && reemplazar < sesion.Borrador.Badges.Count)
-                        modalAbierto = await AbrirModalAsync(interaccion, TipoModal.ReemplazarBadge, id => ModalReemplazarBadge(id, sesion.Borrador, reemplazar), reemplazar);
+                        modalAbierto = await AbrirModalAsync(interaccion, TipoModal.ReemplazarBadge, id => ModalReemplazarBadge(id, reemplazar), reemplazar);
                     else
                         await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
                     break;
@@ -320,16 +322,26 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             return false;
         }
 
-        ChallengeBorrador b = sesion.Borrador;
+        ResultadoPublicarBadges publicacion = await badgesPublicador.PublicarAsync(sesion.Borrador);
+        if (publicacion.Error is not null)
+        {
+            sesion.Borrador = publicacion.Borrador;
+            sesion.Aviso = $"No se guardó: {publicacion.Error}";
+            return false;
+        }
+
+        ChallengeBorrador vista = sesion.Borrador;
+        ChallengeBorrador b = publicacion.Borrador;
         long? id = await challengesRepository.Guardar(b.Id, b.Nombre.Trim(), b.Link.Trim(), b.Disponible, b.Vencimiento, b.MaxCompletados, b.CategoriaId!.Value,
-            [.. b.Badges.Select(x => (x.Id, x.Url))]);
+            [.. b.Badges.Select(x => (x.Id, x.Url!))]);
         if (id is null)
         {
+            sesion.Borrador = b;
             sesion.Aviso = "No se guardó: el challenge ya no existe.";
             return false;
         }
 
-        sesion.Borrador = b with { Id = id };
+        sesion.Borrador = vista with { Id = id };
         return true;
     }
 
@@ -344,7 +356,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
     private static int? IndiceElegido(ComponentInteractionCreatedEventArgs componente) =>
         int.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out int indice) ? indice : null;
 
-    private static void AplicarModal(Sesion sesion, TipoModal tipo, int indice, ModalSubmittedEventArgs modal)
+    private void AplicarModal(Sesion sesion, TipoModal tipo, int indice, ModalSubmittedEventArgs modal)
     {
         switch (tipo)
         {
@@ -375,34 +387,35 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
                 break;
 
             case TipoModal.Badges:
-                IEnumerable<string> urls = Enumerable.Range(0, CamposBadgesPorModal).Select(i => DiscordInteractivity.TextoModal(modal, $"{InputBadge}{i}"));
-                ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(sesion.Borrador, urls, MaxBadgesPorChallenge);
+                ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(sesion.Borrador, Imagenes(modal), MaxBadgesPorChallenge, settings.MaxTamanoBytes);
                 sesion.Borrador = resultado.Borrador;
                 sesion.Aviso = AvisoBadges(resultado);
                 break;
 
             case TipoModal.ReemplazarBadge:
                 (ChallengeBorrador reemplazado, ResultadoReemplazoBadge resultadoReemplazo) =
-                    ChallengeEditor.ReemplazarBadge(sesion.Borrador, indice, DiscordInteractivity.TextoModal(modal, InputReemplazo));
+                    ChallengeEditor.ReemplazarBadge(sesion.Borrador, indice, Imagenes(modal).FirstOrDefault(), settings.MaxTamanoBytes);
                 sesion.Borrador = reemplazado;
-                string etiqueta = ChallengeBadges.Etiqueta(indice);
                 sesion.Aviso = resultadoReemplazo switch
                 {
-                    ResultadoReemplazoBadge.Reemplazado => $"Se reemplazó la imagen del {etiqueta}. Los usuarios que lo tenían lo conservan.",
-                    ResultadoReemplazoBadge.SinCambios => $"La URL del {etiqueta} es la misma: no hubo cambios.",
-                    ResultadoReemplazoBadge.UrlInvalida => "No se reemplazó: la URL no es válida (debe empezar con http:// o https://).",
-                    ResultadoReemplazoBadge.Repetida => "No se reemplazó: esa URL ya la usa otro badge de este challenge.",
+                    ResultadoReemplazoBadge.Reemplazado =>
+                        $"Se reemplazó la imagen del {ChallengeBadges.Etiqueta(indice)}: se publica al guardar. Los usuarios que lo tenían lo conservan.",
+                    ResultadoReemplazoBadge.ImagenInvalida => $"No se reemplazó: el archivo debe ser {RequisitosImagen}.",
                     _ => "No se reemplazó: el badge ya no existe."
                 };
                 break;
         }
     }
 
-    private static string AvisoBadges(ResultadoAgregarBadges r)
+    private string RequisitosImagen => $"una imagen PNG, JPG, GIF o WebP de hasta {settings.MaxTamanoBytes / (1024 * 1024)} MB";
+
+    private static IEnumerable<ImagenAdjunta> Imagenes(ModalSubmittedEventArgs modal) =>
+        DiscordInteractivity.ArchivosModal(modal, InputImagenes).Select(x => new ImagenAdjunta(x.Url ?? string.Empty, x.MediaType, x.FileSize));
+
+    private string AvisoBadges(ResultadoAgregarBadges r)
     {
         List<string> partes = [$"Se agregaron {r.Agregadas} badge(s)."];
-        if (r.Invalidas > 0) partes.Add($"{r.Invalidas} ignorada(s) por no ser una URL válida.");
-        if (r.Repetidas > 0) partes.Add($"{r.Repetidas} ignorada(s) por estar repetida(s).");
+        if (r.Invalidas > 0) partes.Add($"{r.Invalidas} ignorada(s): cada archivo debe ser {RequisitosImagen}.");
         if (r.Excedidas > 0) partes.Add($"{r.Excedidas} ignorada(s) por superar el máximo de {MaxBadgesPorChallenge}.");
         return string.Join(' ', partes);
     }
@@ -425,23 +438,17 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
         .AddTextInput(new DiscordTextInputComponent(InputVeces, "1", b.MaxCompletados.ToString(CultureInfo.InvariantCulture), true, DiscordTextInputStyle.Short, 1, 3),
             "Cuántas veces puede completarlo un usuario", "Usa 1 si el challenge se hace una sola vez.");
 
-    private static DiscordModalBuilder ModalBadges(string id, ChallengeBorrador b)
-    {
-        DiscordModalBuilder modal = new DiscordModalBuilder().WithCustomId(id).WithTitle("Agregar badges");
-        int campos = Math.Min(CamposBadgesPorModal, MaxBadgesPorChallenge - b.Badges.Count);
-        for (int i = 0; i < campos; i++)
-        {
-            modal.AddTextInput(new DiscordTextInputComponent($"{InputBadge}{i}", "https://...", null, i == 0, DiscordTextInputStyle.Short, 0, 1000),
-                $"URL del badge {b.Badges.Count + i + 1}");
-        }
-        return modal;
-    }
+    private static DiscordModalBuilder ModalBadges(string id, ChallengeBorrador b) => new DiscordModalBuilder()
+        .WithCustomId(id)
+        .WithTitle("Agregar badges")
+        .AddFileUpload(new DiscordFileUploadComponent(InputImagenes, 1, MaxBadgesPorChallenge - b.Badges.Count, true, ExtensionesImagen),
+            "Imágenes de los badges", "Puedes subir varias: se agregan en el orden en que las adjuntes.");
 
-    private static DiscordModalBuilder ModalReemplazarBadge(string id, ChallengeBorrador b, int indice) => new DiscordModalBuilder()
+    private static DiscordModalBuilder ModalReemplazarBadge(string id, int indice) => new DiscordModalBuilder()
         .WithCustomId(id)
         .WithTitle($"Reemplazar imagen del {ChallengeBadges.Etiqueta(indice)}")
-        .AddTextInput(new DiscordTextInputComponent(InputReemplazo, "https://...", b.Badges[indice].Url, true, DiscordTextInputStyle.Short, 1, 1000),
-            "Nueva URL de la imagen", "Los usuarios que ya tienen este badge lo conservan.");
+        .AddFileUpload(new DiscordFileUploadComponent(InputImagenes, 1, 1, true, ExtensionesImagen),
+            "Nueva imagen", "Los usuarios que ya tienen este badge lo conservan.");
 
     private static string? NullSiVacio(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
 
@@ -488,7 +495,7 @@ public class ChallengeEditorPanel(IChallengesRepository challengesRepository, In
             string titulo = b.Badges.Count > 1 ? $"**Badges ({b.Badges.Count}/{MaxBadgesPorChallenge}):**\n-# En orden: Badge 1, Badge 2…" : "**Badge:**";
             componentes.Add(new DiscordTextDisplayComponent(titulo));
             componentes.Add(new DiscordMediaGalleryComponent(
-                b.Badges.Select((badge, i) => new DiscordMediaGalleryItem(badge.Url, description: ChallengeBadges.Etiqueta(i)))));
+                b.Badges.Select((badge, i) => new DiscordMediaGalleryItem(badge.Vista, description: ChallengeBadges.Etiqueta(i)))));
         }
 
         List<string> lineasProblemas = [.. problemas.Select(p => $"{(ChallengeEditor.EsBloqueante(p) ? "⛔" : "⚠️")} {TextoProblema(p, sesion)}")];

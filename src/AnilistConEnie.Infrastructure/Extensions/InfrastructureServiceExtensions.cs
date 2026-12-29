@@ -1,6 +1,7 @@
 using AnilistConEnie.Infrastructure.Anilist;
 using AnilistConEnie.Infrastructure.Aniversario;
 using AnilistConEnie.Infrastructure.Charts;
+using AnilistConEnie.Infrastructure.Cloudflare;
 using AnilistConEnie.Infrastructure.Database;
 using AnilistConEnie.Infrastructure.Firebase;
 using AnilistConEnie.Infrastructure.Repositories;
@@ -12,7 +13,7 @@ namespace AnilistConEnie.Infrastructure.Extensions;
 
 public static class InfrastructureServiceExtensions
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string firebaseCredentialsDir, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, AniversarioCredenciales? aniversario)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string firebaseCredentialsDir, string dbConnectionString, string yumikoConnectionString, AnilistOAuthCredenciales anilistOAuth, CloudflareKvCredenciales cloudflareKv, AniversarioCredenciales? aniversario)
     {
         services.AddSingleton(new FirebaseService(firebaseCredentialsDir));
         services.AddSingleton(new DbConnectionFactory(dbConnectionString));
@@ -45,6 +46,10 @@ public static class InfrastructureServiceExtensions
 
         services.AddSingleton(anilistOAuth);
         services.AddHttpClient<IAnilistOAuthClient, AnilistOAuthClient>(http => http.Timeout = TimeSpan.FromSeconds(30));
+
+        // Imágenes de los badges de challenges: Workers KV de Cloudflare.
+        services.AddSingleton(cloudflareKv);
+        services.AddHttpClient<IBadgesStorage, CloudflareBadgesStorage>(http => http.Timeout = TimeSpan.FromSeconds(60));
 
         // Sitio del aniversario (externo): sin redirecciones, para no reenviar el secreto a otro destino.
         if (aniversario is not null)

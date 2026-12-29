@@ -20,7 +20,11 @@ public class ChallengeEditorTests
 
     private static readonly List<ChallengeCategoria> Categorias = [new() { Id = 1, Nombre = "Temáticos", Orden = 1 }];
 
-    private static BadgeBorrador B(long? id, string url) => new(id, url);
+    private static BadgeBorrador B(long? id, string? url, string? nueva = null) => new(id, url, nueva);
+
+    private const long MaxTamano = 1000;
+
+    private static ImagenAdjunta Imagen(string url, string? contentType = "image/png", long tamano = 10) => new(url, contentType, tamano);
 
     private static Challenge Existente(long id, string nombre) => new() { Id = id, Nombre = nombre, Link = LinkActividad };
 
@@ -190,26 +194,35 @@ public class ChallengeEditorTests
     [Fact]
     public void AgregarBadges_MixedInput_AddsValidOnesAndCountsTheRest()
     {
-        ChallengeBorrador borrador = Valido() with { Badges = [new BadgeBorrador(1, "https://img/a.png")] };
+        ChallengeBorrador borrador = Valido() with { Badges = [B(1, "https://img/a.png")] };
 
         ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(borrador,
-            ["https://img/b.png", " ", "no-url", "https://img/a.png", "https://img/c.png", "https://img/d.png"], 3);
+            [
+                Imagen("https://cdn/b.png"),
+                Imagen("https://cdn/video.mp4", "video/mp4"),
+                Imagen("https://cdn/pesada.png", tamano: MaxTamano + 1),
+                Imagen("https://cdn/c.gif", "image/gif", MaxTamano),
+                Imagen("https://cdn/d.png")
+            ], 3, MaxTamano);
 
-        Assert.Equal([new BadgeBorrador(1, "https://img/a.png"), new BadgeBorrador(null, "https://img/b.png"), new BadgeBorrador(null, "https://img/c.png")],
-            resultado.Borrador.Badges);
+        Assert.Equal([B(1, "https://img/a.png"), B(null, null, "https://cdn/b.png"), B(null, null, "https://cdn/c.gif")], resultado.Borrador.Badges);
         Assert.Equal(2, resultado.Agregadas);
-        Assert.Equal(1, resultado.Invalidas);
-        Assert.Equal(1, resultado.Repetidas);
+        Assert.Equal(2, resultado.Invalidas);
         Assert.Equal(1, resultado.Excedidas);
     }
 
-    [Fact]
-    public void AgregarBadges_SameUrlTwiceInInput_AddsItOnce()
+    [Theory]
+    [InlineData("image/png", true)]
+    [InlineData("image/jpeg", true)]
+    [InlineData("image/gif", true)]
+    [InlineData("image/webp", true)]
+    [InlineData("image/bmp", false)]
+    [InlineData("image/avif", false)]
+    [InlineData("text/html", false)]
+    [InlineData(null, false)]
+    public void EsFormatoPermitido_EachContentType_ReturnsExpected(string? contentType, bool esperado)
     {
-        ResultadoAgregarBadges resultado = ChallengeEditor.AgregarBadges(Valido() with { Badges = [] }, ["https://img/x.png", "https://img/x.png"], 9);
-
-        Assert.Equal(["https://img/x.png"], resultado.Borrador.Badges.Select(b => b.Url));
-        Assert.Equal(1, resultado.Repetidas);
+        Assert.Equal(esperado, ChallengeEditor.EsFormatoPermitido(contentType));
     }
 
     [Fact]
@@ -253,53 +266,44 @@ public class ChallengeEditorTests
     }
 
     [Fact]
-    public void ReemplazarBadge_ValidUrl_KeepsIdAndPosition()
+    public void ReemplazarBadge_PublishedBadge_KeepsIdPositionAndUrl()
     {
         ChallengeBorrador borrador = Valido() with { Badges = [B(1, "https://img/a.png"), B(2, "https://img/b.png")] };
 
-        (ChallengeBorrador nuevo, ResultadoReemplazoBadge resultado) = ChallengeEditor.ReemplazarBadge(borrador, 0, " https://img/nueva.png ");
+        (ChallengeBorrador nuevo, ResultadoReemplazoBadge resultado) = ChallengeEditor.ReemplazarBadge(borrador, 0, Imagen("https://cdn/nueva.png"), MaxTamano);
 
         Assert.Equal(ResultadoReemplazoBadge.Reemplazado, resultado);
-        Assert.Equal([B(1, "https://img/nueva.png"), B(2, "https://img/b.png")], nuevo.Badges);
+        Assert.Equal([B(1, "https://img/a.png", "https://cdn/nueva.png"), B(2, "https://img/b.png")], nuevo.Badges);
+        Assert.True(ChallengeEditor.HayCambios(borrador, nuevo));
     }
 
     [Fact]
     public void ReemplazarBadge_UnsavedBadge_StaysUnsaved()
     {
-        ChallengeBorrador borrador = Valido() with { Badges = [B(null, "https://img/a.png")] };
+        ChallengeBorrador borrador = Valido() with { Badges = [B(null, null, "https://cdn/a.png")] };
 
-        Assert.Equal([B(null, "https://img/x.png")], ChallengeEditor.ReemplazarBadge(borrador, 0, "https://img/x.png").Borrador.Badges);
+        Assert.Equal([B(null, null, "https://cdn/x.png")],
+            ChallengeEditor.ReemplazarBadge(borrador, 0, Imagen("https://cdn/x.png"), MaxTamano).Borrador.Badges);
     }
 
     [Fact]
-    public void ReemplazarBadge_InvalidUrl_ReturnsUrlInvalidaUnchanged()
+    public void ReemplazarBadge_InvalidOrMissingImage_ReturnsImagenInvalidaUnchanged()
     {
         ChallengeBorrador borrador = Valido();
 
-        (ChallengeBorrador nuevo, ResultadoReemplazoBadge resultado) = ChallengeEditor.ReemplazarBadge(borrador, 0, "no-url");
+        foreach (ImagenAdjunta? imagen in new[] { null, Imagen("https://cdn/a.pdf", "application/pdf"), Imagen("https://cdn/a.png", tamano: MaxTamano + 1) })
+        {
+            (ChallengeBorrador nuevo, ResultadoReemplazoBadge resultado) = ChallengeEditor.ReemplazarBadge(borrador, 0, imagen, MaxTamano);
 
-        Assert.Equal(ResultadoReemplazoBadge.UrlInvalida, resultado);
-        Assert.Same(borrador, nuevo);
-    }
-
-    [Fact]
-    public void ReemplazarBadge_SameUrl_ReturnsSinCambios()
-    {
-        Assert.Equal(ResultadoReemplazoBadge.SinCambios, ChallengeEditor.ReemplazarBadge(Valido(), 0, "https://img/a.png").Resultado);
-    }
-
-    [Fact]
-    public void ReemplazarBadge_UrlOfAnotherBadge_ReturnsRepetida()
-    {
-        ChallengeBorrador borrador = Valido() with { Badges = [B(1, "https://img/a.png"), B(2, "https://img/b.png")] };
-
-        Assert.Equal(ResultadoReemplazoBadge.Repetida, ChallengeEditor.ReemplazarBadge(borrador, 0, "https://img/b.png").Resultado);
+            Assert.Equal(ResultadoReemplazoBadge.ImagenInvalida, resultado);
+            Assert.Same(borrador, nuevo);
+        }
     }
 
     [Fact]
     public void ReemplazarBadge_InvalidIndex_ReturnsIndiceInvalido()
     {
-        Assert.Equal(ResultadoReemplazoBadge.IndiceInvalido, ChallengeEditor.ReemplazarBadge(Valido(), 5, "https://img/x.png").Resultado);
+        Assert.Equal(ResultadoReemplazoBadge.IndiceInvalido, ChallengeEditor.ReemplazarBadge(Valido(), 5, Imagen("https://cdn/x.png"), MaxTamano).Resultado);
     }
 
     [Fact]

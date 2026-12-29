@@ -36,6 +36,7 @@ public static class BotServiceExtensions
         services.AddSingleton<BoostService>();
         services.AddSingleton<FunService>();
         services.AddSingleton<XpRankService>();
+        services.AddSingleton<BadgesPublicador>();
         services.AddSingleton<ChallengeEditorPanel>();
         services.AddSingleton<TriggerEditorPanel>();
 

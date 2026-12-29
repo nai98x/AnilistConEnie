@@ -366,7 +366,9 @@ public static class DiscordInteractivity
     /// <see cref="TabV2.Vacio"/>. Si la pestaña trae imagen, va debajo de los items en todas
     /// sus páginas. Con <paramref name="botonesIntegrados"/> los botones van dentro del container, tras un
     /// separador, en lugar de debajo. Una pestaña con <see cref="TabV2.Variantes"/> muestra, en vez de sus items,
-    /// los de la variante elegida (sin paginar) con una fila de botones propia al final de su contenido. Admite entre 1 y 5 pestañas; los botones se deshabilitan tras 3 minutos
+    /// los de la variante elegida (sin paginar) con una fila de botones propia al final de su contenido. Una pestaña con
+    /// <see cref="TabV2.Selector"/> muestra, en vez de sus items, las páginas de la opción elegida en un select;
+    /// requiere que haya más de una pestaña. Admite entre 1 y 5 pestañas; los botones se deshabilitan tras 3 minutos
     /// de inactividad o al acercarse al límite de vida de la interacción. Requiere que la respuesta ya haya
     /// sido diferida.
     /// </summary>
@@ -377,26 +379,33 @@ public static class DiscordInteractivity
         // Container, encabezado, separador, fila de pestañas y fila de navegación.
         int overhead = 3 + (tabs.Count > 1 ? 1 + tabs.Count : 0) + 1 + BotonesNavegacion(false, false).Length
             + (botonesIntegrados ? 1 : 0)
-            + tabs.Max(t => (t.Thumbnail is null ? 0 : 2) + (t.Imagen is null ? 0 : 1));
+            + tabs.Max(t => (t.Thumbnail is null ? 0 : 2) + (t.Imagen is null ? 0 : 1) + (t.Selector is null ? 0 : 2));
 
-        List<List<DiscordComponent>>[] paginas = [.. tabs.Select(t =>
+        List<List<DiscordComponent>> Paginar(IReadOnlyList<DiscordComponent> items)
         {
-            int costo = t.Items.Count == 0 ? 1 : t.Items.Max(ContarComponentes);
+            int costo = items.Count == 0 ? 1 : items.Max(ContarComponentes);
             int tamanio = Math.Max(1, Math.Min(porPagina, (LimiteComponentesV2 - overhead) / costo));
-            return t.Items.Chunk(tamanio).Select(c => c.ToList()).DefaultIfEmpty([]).ToList();
-        })];
+            return items.Chunk(tamanio).Select(c => c.ToList()).DefaultIfEmpty([]).ToList();
+        }
+
+        List<List<DiscordComponent>>[][] paginasPorOpcion = [.. tabs.Select(t => t.Selector is null
+            ? new[] { Paginar(t.Items) }
+            : [.. t.Selector.Opciones.Select(o => o.Paginas.Select(p => new List<DiscordComponent> { p }).DefaultIfEmpty([]).ToList())])];
 
         int activa = 0;
         int[] paginaPorTab = new int[tabs.Count];
         int[] variantePorTab = new int[tabs.Count];
+        int[] opcionPorTab = [.. tabs.Select(t => t.Selector is null ? 0 : Math.Max(0, t.Selector.Opciones.ToList().FindIndex(o => o.Inicial)))];
+
+        List<List<DiscordComponent>> PaginasActivas() => paginasPorOpcion[activa][opcionPorTab[activa]];
 
         async Task<DiscordWebhookBuilder> BuildAsync(bool inactivo)
         {
             TabV2 tab = tabs[activa];
             VarianteTab? variante = tab.Variantes?[variantePorTab[activa]];
-            IReadOnlyList<DiscordComponent> items = variante?.Items ?? paginas[activa][paginaPorTab[activa]];
+            IReadOnlyList<DiscordComponent> items = variante?.Items ?? PaginasActivas()[paginaPorTab[activa]];
             ImagenTab? imagen = variante is null ? tab.Imagen : variante.Imagen;
-            int total = paginas[activa].Count;
+            int total = PaginasActivas().Count;
             int pagina = paginaPorTab[activa];
 
             string encabezado = tab.Encabezado + (total > 1 ? $"\n-# Página {pagina + 1}/{total}" : string.Empty);
@@ -417,6 +426,14 @@ public static class DiscordInteractivity
             {
                 componentes.Add(new DiscordActionRowComponent([.. tab.Variantes.Select((v, i) =>
                     new DiscordButtonComponent(DiscordButtonStyle.Secondary, $"variante-{i}", v.Label, inactivo || i == variantePorTab[activa]))]));
+            }
+
+            if (tab.Selector is not null)
+            {
+                componentes.Add(new DiscordActionRowComponent([new DiscordSelectComponent(SelectOpcionTab, tab.Selector.Placeholder,
+                    tab.Selector.Opciones.Select((o, i) => new DiscordSelectComponentOption(
+                        o.Label, i.ToString(CultureInfo.InvariantCulture), isDefault: i == opcionPorTab[activa])),
+                    inactivo)]));
             }
 
             List<DiscordActionRowComponent> filasBotones = [];
@@ -457,7 +474,7 @@ public static class DiscordInteractivity
             ? await slash.Interaction.EditOriginalResponseAsync(await BuildAsync(inactivo), [])
             : await ctx.EditResponseAsync(await BuildAsync(inactivo));
 
-        if (tabs.Count == 1 && paginas[0].Count == 1 && tabs[0].Variantes is null)
+        if (tabs.Count == 1 && PaginasActivas().Count == 1 && tabs[0].Variantes is null)
         {
             await EditarAsync(inactivo: false);
             return;
@@ -477,15 +494,20 @@ public static class DiscordInteractivity
 
             TimeSpan waitFor = remaining < inactivityTimeout ? remaining : inactivityTimeout;
 
-            InteractivityResult<ComponentInteractionCreatedEventArgs> response =
-                await interactivity.WaitForButtonAsync(message, ctx.User, waitFor).EsperandoUsuario();
+            (ComponentInteractionCreatedEventArgs? componente, _) = await EsperarInteraccionAsync(
+                interactivity, message, ctx.User, null, haySelect: tabs[activa].Selector is not null, waitFor);
 
-            if (response.TimedOut) break;
+            if (componente is null) break;
 
-            await response.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+            await componente.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
-            string id = response.Result.Id;
-            if (IndiceBoton(id, "tab-") is { } t && t < tabs.Count)
+            string id = componente.Id;
+            if (id == SelectOpcionTab)
+            {
+                opcionPorTab[activa] = int.Parse(componente.Values[0], CultureInfo.InvariantCulture);
+                paginaPorTab[activa] = Math.Min(paginaPorTab[activa], PaginasActivas().Count - 1);
+            }
+            else if (IndiceBoton(id, "tab-") is { } t && t < tabs.Count)
             {
                 activa = t;
             }
@@ -495,12 +517,14 @@ public static class DiscordInteractivity
             }
             else
             {
-                paginaPorTab[activa] = NuevaPagina(id, paginaPorTab[activa], paginas[activa].Count);
+                paginaPorTab[activa] = NuevaPagina(id, paginaPorTab[activa], PaginasActivas().Count);
             }
         }
 
         await EditarAsync(inactivo: true);
     }
+
+    public const string SelectOpcionTab = "opcion-tab";
 
     private static int? IndiceBoton(string id, string prefijo) =>
         id.StartsWith(prefijo, StringComparison.Ordinal)
@@ -646,7 +670,14 @@ public static class DiscordInteractivity
 }
 
 public sealed record TabV2(string Id, string Label, string Encabezado, IReadOnlyList<DiscordComponent> Items, string Vacio, DiscordColor Color,
-    string? Thumbnail = null, ImagenTab? Imagen = null, IReadOnlyList<VarianteTab>? Variantes = null);
+    string? Thumbnail = null, ImagenTab? Imagen = null, IReadOnlyList<VarianteTab>? Variantes = null,
+    SelectorTab? Selector = null);
+
+/// <summary>Select de una pestaña que cambia sus páginas según la opción elegida. Hasta 25 opciones.</summary>
+public sealed record SelectorTab(string Placeholder, IReadOnlyList<OpcionTab> Opciones);
+
+/// <summary>Opción de un <see cref="SelectorTab"/>: cada componente de <paramref name="Paginas"/> ocupa una página entera.</summary>
+public sealed record OpcionTab(string Label, IReadOnlyList<DiscordComponent> Paginas, bool Inicial = false);
 
 /// <summary>Vista alternativa dentro de una pestaña (ej: el período de un gráfico). Hasta 5 por pestaña.</summary>
 public sealed record VarianteTab(string Label, IReadOnlyList<DiscordComponent> Items, ImagenTab? Imagen = null);

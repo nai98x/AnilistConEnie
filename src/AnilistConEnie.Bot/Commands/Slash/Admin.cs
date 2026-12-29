@@ -680,7 +680,7 @@ public class Admin(
         Dictionary<ulong, UserXp> xpPorUsuario = await xpUsuariosRepository.ObtenerXpPorUsuario();
         List<ulong> kickeables = [];
 
-        foreach (DiscordMember member in ctx.Guild.Members.Values)
+        foreach (DiscordMember member in ctx.Guild.Members.Values.Where(x => !x.IsBot))
         {
             long xpMiembro = xpPorUsuario.TryGetValue(member.Id, out UserXp? xpUsuario) ? xpUsuario.Total : 0;
             if (xpMiembro < limpiezaSettings.XpMinimoInactivo && inactivos.Any(x => x.UserId == (long)member.Id))

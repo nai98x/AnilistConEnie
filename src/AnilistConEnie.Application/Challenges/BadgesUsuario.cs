@@ -7,6 +7,11 @@ public sealed record GrupoBadges(string Categoria, List<UsuarioBadge> Badges);
 
 public static class BadgesUsuario
 {
+    public const int AnchoPredeterminado = 125;
+
+    /// <summary>Anchos en píxeles entre los que se puede elegir para el código de AniList.</summary>
+    public static readonly IReadOnlyList<int> Anchos = [50, 100, AnchoPredeterminado, 150, 200];
+
     /// <summary>
     /// Agrupa los badges por categoría, en el orden de las categorías; dentro de cada una, por fecha del post
     /// del challenge y por posición del badge en su challenge. Los de una categoría desconocida van al final.
@@ -43,22 +48,25 @@ public static class BadgesUsuario
     }
 
     /// <summary>
-    /// Imagen del badge (125 px de ancho) en markdown de AniList.
+    /// Imagen del badge, de <paramref name="ancho"/> píxeles, en markdown de AniList.
     /// </summary>
-    public static string CodigoAnilist(string url) => $"img125({url})";
+    public static string CodigoAnilist(string url, int ancho = AnchoPredeterminado) => $"img{ancho}({url})";
 
     /// <summary>
     /// Texto para pegar en AniList, centrado (<c>~~~</c>): cada categoría como título
     /// <c># &lt;a&gt;__Nombre__&lt;/a&gt;</c> y debajo sus badges separados por un espacio dentro de un spoiler
     /// (<c>~!…!~</c>), con una línea en blanco entre categorías. Se reparte en páginas de hasta
-    /// <paramref name="maxCaracteres"/>, cada una completa por sí sola: una categoría que no entra en lo que
-    /// queda empieza en la página siguiente, y si no entra ni en una página entera se parte entre badges
-    /// (sin repetir el título, para que al pegar las páginas seguidas no quede duplicado).
+    /// <paramref name="maxCaracteres"/> que son tramos de un mismo texto, para pegar seguidas: el centrado se abre
+    /// en la primera y se cierra en la última. Una categoría que no entra en lo que queda empieza en la página
+    /// siguiente, y si no entra ni en una página entera se parte entre badges, sin repetir el título ni cerrar
+    /// el spoiler hasta su último badge.
     /// </summary>
-    public static List<string> PaginasCodigo(IEnumerable<GrupoBadges> grupos, int maxCaracteres)
+    public static List<string> PaginasCodigo(IEnumerable<GrupoBadges> grupos, int maxCaracteres, int ancho = AnchoPredeterminado)
     {
         const string AperturaCentrado = "~~~\n";
         const string CierreCentrado = "\n~~~";
+        const string AperturaSpoiler = "~!";
+        const string CierreSpoiler = "!~";
         int disponible = maxCaracteres - AperturaCentrado.Length - CierreCentrado.Length;
 
         List<string> paginas = [];
@@ -67,17 +75,15 @@ public static class BadgesUsuario
         void Cerrar()
         {
             if (actual.Length == 0) return;
-            paginas.Add($"{AperturaCentrado}{actual}{CierreCentrado}");
+            paginas.Add(actual.ToString());
             actual.Clear();
         }
-
-        static string Spoiler(IEnumerable<string> codigos) => $"~!{string.Join(' ', codigos)}!~";
 
         foreach (GrupoBadges grupo in grupos)
         {
             string titulo = $"# <a>__{grupo.Categoria}__</a>\n";
-            List<string> codigos = [.. grupo.Badges.Select(b => CodigoAnilist(b.Url))];
-            string bloque = titulo + Spoiler(codigos);
+            List<string> codigos = [.. grupo.Badges.Select(b => CodigoAnilist(b.Url, ancho))];
+            string bloque = $"{titulo}{AperturaSpoiler}{string.Join(' ', codigos)}{CierreSpoiler}";
             string separador = actual.Length > 0 ? "\n\n" : string.Empty;
 
             if (actual.Length + separador.Length + bloque.Length <= disponible)
@@ -93,28 +99,32 @@ public static class BadgesUsuario
                 continue;
             }
 
-            string prefijo = titulo;
+            string prefijo = titulo + AperturaSpoiler;
             List<string> tramo = [];
-            int largo = prefijo.Length + Spoiler([]).Length;
+            int largo = prefijo.Length + CierreSpoiler.Length;
             foreach (string codigo in codigos)
             {
                 int extra = (tramo.Count > 0 ? 1 : 0) + codigo.Length;
                 if (tramo.Count > 0 && largo + extra > disponible)
                 {
-                    actual.Append(prefijo).Append(Spoiler(tramo));
+                    actual.Append(prefijo).AppendJoin(' ', tramo);
                     Cerrar();
                     prefijo = string.Empty;
                     tramo = [];
-                    largo = Spoiler([]).Length;
+                    largo = CierreSpoiler.Length;
                     extra = codigo.Length;
                 }
                 tramo.Add(codigo);
                 largo += extra;
             }
-            actual.Append(prefijo).Append(Spoiler(tramo));
+            actual.Append(prefijo).AppendJoin(' ', tramo).Append(CierreSpoiler);
         }
 
         Cerrar();
+        if (paginas.Count == 0) return paginas;
+
+        paginas[0] = AperturaCentrado + paginas[0];
+        paginas[^1] += CierreCentrado;
         return paginas;
     }
 }

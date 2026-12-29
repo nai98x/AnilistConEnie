@@ -259,8 +259,13 @@ public class Challenges(
                 c => conPost.Contains(c.Nombre) ? "Post realizado" : "Post no creado");
 
             List<GrupoBadges> gruposBadges = BadgesUsuario.PorCategoria(badgesUsuario, categorias);
-            List<DiscordComponent> codigoAnilist = [.. BadgesUsuario.PaginasCodigo(gruposBadges, CaracteresCodigoPorPagina)
-                .Select(p => new DiscordTextDisplayComponent($"```\n{p}\n```"))];
+            SelectorTab? selectorTamanio = gruposBadges.Count == 0 ? null : new SelectorTab(
+                "Tamaño de los badges",
+                [.. BadgesUsuario.Anchos.Select(ancho => new OpcionTab(
+                    $"img{ancho}",
+                    [.. BadgesUsuario.PaginasCodigo(gruposBadges, CaracteresCodigoPorPagina, ancho)
+                        .Select(p => new DiscordTextDisplayComponent($"```\n{p}\n```"))],
+                    ancho == BadgesUsuario.AnchoPredeterminado))]);
 
             DiscordColor color = DiscordEmojiHelper.GetColor();
 
@@ -276,9 +281,9 @@ public class Challenges(
                 new TabV2("no-disponibles", "No disponibles", $"{titulo}\n**No disponibles** · ya cerrados",
                     noDisponibles, "(Ningún challenge no disponible)", DiscordColor.Red),
                 new TabV2("badges", "Badges AniList",
-                    $"{titulo}\n**Badges para AniList** · {badgesUsuario.Count.ToSpanish()} badge(s). Copia el bloque y pégalo en tu perfil" +
-                    (codigoAnilist.Count > 1 ? "; si hay varias páginas, pégalas en orden, una debajo de otra." : "."),
-                    codigoAnilist, "(Ningún badge asignado)", color)
+                    $"{titulo}\n**Badges para AniList** · {badgesUsuario.Count.ToSpanish()} badge(s). Elige el tamaño, copia el bloque y pégalo en tu perfil" +
+                    (selectorTamanio?.Opciones.Any(o => o.Paginas.Count > 1) == true ? "; si hay varias páginas, pégalas todas en orden, una debajo de otra, porque juntas forman un solo bloque." : "."),
+                    [], "(Ningún badge asignado)", color, Selector: selectorTamanio)
             ], porPagina: ItemsPorPaginaUsuario);
         }
         catch (AnilistNoDisponibleException)

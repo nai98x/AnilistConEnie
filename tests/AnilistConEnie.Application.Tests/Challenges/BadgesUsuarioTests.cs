@@ -71,6 +71,30 @@ public class BadgesUsuarioTests
             BadgesUsuario.CodigoAnilist("https://i.imgur.com/a.png"));
     }
 
+    [Theory]
+    [InlineData(50, "img50(x)")]
+    [InlineData(200, "img200(x)")]
+    public void CodigoAnilist_CustomWidth_UsesWidthInMarkup(int ancho, string esperado)
+    {
+        Assert.Equal(esperado, BadgesUsuario.CodigoAnilist("x", ancho));
+    }
+
+    [Fact]
+    public void Anchos_Always_IncludesDefaultWidth()
+    {
+        Assert.Contains(BadgesUsuario.AnchoPredeterminado, BadgesUsuario.Anchos);
+    }
+
+    [Fact]
+    public void PaginasCodigo_CustomWidth_AppliesToEveryBadge()
+    {
+        List<GrupoBadges> grupos = [new("A", [B("a", 10, 1, url: "x"), B("b", 10, 2, url: "y")])];
+
+        Assert.Equal(
+            ["~~~\n# <a>__A__</a>\n~!img50(x) img50(y)!~\n~~~"],
+            BadgesUsuario.PaginasCodigo(grupos, 4000, ancho: 50));
+    }
+
     [Fact]
     public void PaginasCodigo_FitsInOnePage_CenteredWithBigTitlesAndSpoileredBadges()
     {
@@ -86,25 +110,48 @@ public class BadgesUsuarioTests
     }
 
     [Fact]
-    public void PaginasCodigo_CategoryDoesNotFitRemainingSpace_StartsNextPage()
+    public void PaginasCodigo_CategoryDoesNotFitRemainingSpace_StartsNextPageWithinSameCentering()
     {
         List<GrupoBadges> grupos = [new("A", [B("a", 10, 1, url: "x")]), new("B", [B("b", 10, 2, url: "y")])];
         string pagina = "~~~\n# <a>__A__</a>\n~!img125(x)!~\n~~~";
 
         List<string> paginas = BadgesUsuario.PaginasCodigo(grupos, pagina.Length + 5);
 
-        Assert.Equal([pagina, "~~~\n# <a>__B__</a>\n~!img125(y)!~\n~~~"], paginas);
+        Assert.Equal(["~~~\n# <a>__A__</a>\n~!img125(x)!~", "# <a>__B__</a>\n~!img125(y)!~\n~~~"], paginas);
     }
 
     [Fact]
-    public void PaginasCodigo_CategoryLongerThanPage_SplitsBetweenBadgesClosingSpoilerWithoutRepeatingTitle()
+    public void PaginasCodigo_CategoryLongerThanPage_SplitsBetweenBadgesKeepingSingleSpoiler()
     {
         List<UsuarioBadge> badges = [B("a", 10, 1, url: "x"), B("b", 10, 2, url: "y"), B("c", 10, 3, url: "z")];
         string primera = "~~~\n# <a>__A__</a>\n~!img125(x) img125(y)!~\n~~~";
 
         List<string> paginas = BadgesUsuario.PaginasCodigo([new("A", badges)], primera.Length);
 
-        Assert.Equal([primera, "~~~\n~!img125(z)!~\n~~~"], paginas);
+        Assert.Equal(["~~~\n# <a>__A__</a>\n~!img125(x) img125(y)", "img125(z)!~\n~~~"], paginas);
+    }
+
+    [Fact]
+    public void PaginasCodigo_ManyPages_JoinedHaveOneCenteringAndOneSpoilerPerCategoryWithinLimit()
+    {
+        const int Limite = 60;
+        List<GrupoBadges> grupos =
+        [
+            new("A", [.. Enumerable.Range(1, 20).Select(i => B("a", 10, i, url: $"a{i}"))]),
+            new("B", [.. Enumerable.Range(1, 20).Select(i => B("b", 10, i, url: $"b{i}"))])
+        ];
+
+        List<string> paginas = BadgesUsuario.PaginasCodigo(grupos, Limite);
+        string texto = string.Join('\n', paginas);
+
+        Assert.True(paginas.Count > 2);
+        Assert.All(paginas, p => Assert.True(p.Length <= Limite));
+        Assert.StartsWith("~~~\n", texto);
+        Assert.EndsWith("\n~~~", texto);
+        Assert.Equal(3, texto.Split("~~~").Length);
+        Assert.Equal(3, texto.Split("~!").Length);
+        Assert.Equal(3, texto.Split("!~").Length);
+        Assert.Equal(41, texto.Split("img125(").Length);
     }
 
     [Fact]

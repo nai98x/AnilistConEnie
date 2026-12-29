@@ -182,6 +182,7 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
                 new DiscordInteractionResponseBuilder().AsEphemeral().AddEmbed(ErrorEmbed.De($"Solo {autor.Mention} puede usar estos controles, porque ejecutó el comando. Ejecútalo tú para tener los tuyos.")));
         }
         else if (!args.Interaction.Data.CustomId.StartsWith("modal-")
+                 && args.Interaction.Data.CustomId != DiscordInteractivity.SelectOpcionTab
                  && !args.Interaction.Data.CustomId.StartsWith(ChallengeEditorPanel.PrefijoComponentes)
                  && !args.Interaction.Data.CustomId.StartsWith(TriggerEditorPanel.PrefijoComponentes))
         {

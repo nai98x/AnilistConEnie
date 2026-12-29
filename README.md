@@ -11,22 +11,24 @@
 
 ---
 
-## Stack
+## Stack tecnológico
 
-- **.NET 10** — lenguaje de programación para toda la solución.
-- **DSharpPlus** — librería de Discord (se usan paquetes *nightly/preview*).
-- **PostgreSQL (Dapper)** — *database-first* y accedida vía stored procedures.
-- **Cloudflare (Workers + KV)** — imágenes de los badges de challenges y de `/subirimagen`, con link fijo.
-- **AniList GraphQL API** — datos de animes, mangas y perfiles.
-- **ASP.NET Core (Kestrel) / Tailscale Funnel** — callback OAuth de la vinculación de AniList.
-- **LibreTranslate** — traducciones, con una instancia local.
-- **ScottPlot / SkiaSharp** — generación de charts.
-- **Serilog** — logging a consola, archivo y OTLP.
-- **OpenTelemetry / Grafana Cloud** — logs, trazas y métricas del bot desplegado.
+| Tecnología | Para qué se usa |
+|---|---|
+| **.NET 10** | Lenguaje de programación para toda la solución |
+| **DSharpPlus** | Librería de Discord (se usan paquetes *nightly/preview*) |
+| **PostgreSQL (Dapper)** | Base de datos, *database-first* y accedida vía stored procedures |
+| **Cloudflare (Workers + KV)** | Imágenes de los badges de challenges y de `/subirimagen`, con link fijo |
+| **AniList GraphQL API** | Datos de animes, mangas y perfiles |
+| **ASP.NET Core (Kestrel) / Tailscale Funnel** | Callback OAuth de la vinculación de AniList |
+| **LibreTranslate** | Traducciones, con una instancia local |
+| **ScottPlot / SkiaSharp** | Generación de charts |
+| **Serilog** | Logging a consola, archivo y OTLP |
+| **OpenTelemetry / Grafana Cloud** | Logs, trazas y métricas del bot desplegado |
 
 ## Dependencias externas
 
-Servicios ajenos al bot que pueden fallar por su cuenta (sin contar las bases de datos):
+Servicios ajenos al bot:
 
 | Servicio | Para qué se usa |
 |---|---|

@@ -1,4 +1,5 @@
 using System.Globalization;
+using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Commands.Processors.SlashCommands;
@@ -12,6 +13,10 @@ public class AnilistBaneadosAutoCompleteProvider : IAutoCompleteProvider
 {
     public async ValueTask<IEnumerable<DiscordAutoCompleteChoice>> AutoCompleteAsync(AutoCompleteContext context)
     {
+        // DSharpPlus no corre los checks del comando al autocompletar.
+        BotConfiguration config = context.ServiceProvider.GetRequiredService<BotConfiguration>();
+        if (context.Member?.Roles.Any(r => r.Id == config.Roles.KamiSama) is not true) return [];
+
         IAnilistBaneadosRepository repository = context.ServiceProvider.GetRequiredService<IAnilistBaneadosRepository>();
         List<UsuarioAnilistBaneado> baneados = await repository.GetLista();
 

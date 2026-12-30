@@ -43,18 +43,19 @@ public class VinculacionAnilistWeb(VinculacionAnilistState vinculacionState, Vin
 
     public async Task<IResult> CallbackAsync(string? code, string? state)
     {
-        IResult respuesta = Pagina(HttpStatusCode.InternalServerError, "Error", "Ocurrió un error inesperado. Vuelve a Discord e intenta de nuevo.");
-        await Telemetria.TrazarEventoAsync("AnilistOAuthCallback", async () => respuesta = await ProcesarCallbackAsync(code, state));
-        return respuesta;
-    }
-
-    private async Task<IResult> ProcesarCallbackAsync(string? code, string? state)
-    {
+        // El callback es público: los pedidos sin un enlace vigente no se trazan, para que inundarlo no gaste la cuota de Grafana.
         VinculacionPendiente? pendiente = string.IsNullOrEmpty(state) ? null : vinculacionState.Consumir(state);
         if (pendiente is null)
             return Pagina(HttpStatusCode.BadRequest, "Enlace vencido",
                 "Este enlace ya se usó o venció. Vuelve a Discord y haz click en Vincular AniList otra vez.");
 
+        IResult respuesta = Pagina(HttpStatusCode.InternalServerError, "Error", "Ocurrió un error inesperado. Vuelve a Discord e intenta de nuevo.");
+        await Telemetria.TrazarEventoAsync("AnilistOAuthCallback", async () => respuesta = await ProcesarCallbackAsync(code, pendiente));
+        return respuesta;
+    }
+
+    private async Task<IResult> ProcesarCallbackAsync(string? code, VinculacionPendiente pendiente)
+    {
         DiscordInteraction interaccion = pendiente.Interaccion;
         DiscordGuild guild = interaccion.Guild!;
 

@@ -5,8 +5,6 @@ using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Infrastructure.Database;
-using AnilistConEnie.Domain.Entities;
-using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Entities;

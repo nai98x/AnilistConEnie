@@ -1,16 +1,13 @@
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NCrontab;
 
 namespace AnilistConEnie.Bot.Services.Scheduling;
 
-public abstract class CronBackgroundService(IServiceScopeFactory scopeFactory, DiscordBotService discordBotService, ILogger logger) : BackgroundService
+public abstract class CronBackgroundService(DiscordBotService discordBotService, ILogger logger) : BackgroundService
 {
-    protected IServiceScopeFactory ScopeFactory => scopeFactory;
-
     protected bool Inicializado => discordBotService.Inicializado;
 
     protected abstract string CronExpression { get; }

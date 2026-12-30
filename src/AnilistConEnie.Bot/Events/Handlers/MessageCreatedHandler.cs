@@ -7,7 +7,6 @@ using AnilistConEnie.Bot.Observabilidad;
 using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
-using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Entities;

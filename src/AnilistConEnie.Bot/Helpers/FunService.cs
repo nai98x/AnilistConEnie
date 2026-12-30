@@ -1,6 +1,5 @@
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Domain.Enum;
-using DSharpPlus;
 using DSharpPlus.Entities;
 
 namespace AnilistConEnie.Bot.Helpers;

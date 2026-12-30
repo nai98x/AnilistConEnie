@@ -246,7 +246,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
 
                     cumpleaneros.Add(userBday.Id);
 
-                    if (userBday.Roles.All(x => x.Id != role.Id) && rangoRoles.RangoAPartirDe(guild, userBday, RangoEnum.Casual, true))
+                    if (userBday.Roles.All(x => x.Id != role.Id) && rangoRoles.RangoAPartirDe(userBday, RangoEnum.Casual, true))
                     {
                         await userBday.GrantRoleAsync(role);
 
@@ -298,7 +298,7 @@ public class GuildMaintenanceService(ILogger<GuildMaintenanceService> logger, Xp
                 {
                     DiscordMember member = memberPair.Value;
 
-                    if (!rangoRoles.RangoAPartirDe(guild, member, RangoEnum.Kouhai, true))
+                    if (!rangoRoles.RangoAPartirDe(member, RangoEnum.Kouhai, true))
                         continue;
 
                     DateTimeOffset joinedAt = fechaEntradaState.GetFechaEntrada(member.Id, member.JoinedAt);

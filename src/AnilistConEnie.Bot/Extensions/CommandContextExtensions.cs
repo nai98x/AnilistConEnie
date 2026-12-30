@@ -1,6 +1,5 @@
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
-using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;

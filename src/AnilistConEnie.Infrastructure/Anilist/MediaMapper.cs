@@ -21,33 +21,14 @@ internal static class MediaMapper
         CoverImageUrl = dto.CoverImage?.Large,
         BannerImageUrl = dto.BannerImage,
         SiteUrl = dto.SiteUrl ?? string.Empty,
-        Description = dto.Description,
         Format = dto.Format,
         Status = dto.Status,
         Episodes = dto.Episodes,
         Chapters = dto.Chapters,
-        MeanScore = dto.MeanScore,
         SeasonYear = dto.SeasonYear,
         StartDate = ToFuzzyDate(dto.StartDate),
         EndDate = ToFuzzyDate(dto.EndDate),
-        IsAdult = dto.IsAdult,
-        Genres = dto.Genres ?? [],
-        Synonyms = dto.Synonyms ?? [],
-        Tags = dto.Tags?.Select(t => new AnilistMediaTag
-        {
-            Name = t.Name ?? string.Empty,
-            IsSpoiler = t.IsMediaSpoiler
-        }).ToList() ?? [],
-        Studios = dto.Studios?.Nodes?.Select(s => new AnilistStudio
-        {
-            Name = s.Name ?? string.Empty,
-            SiteUrl = s.SiteUrl ?? string.Empty
-        }).ToList() ?? [],
-        ExternalLinks = dto.ExternalLinks?.Select(l => new AnilistExternalLink
-        {
-            Site = l.Site ?? string.Empty,
-            Url = l.Url ?? string.Empty
-        }).ToList() ?? []
+        IsAdult = dto.IsAdult
     };
 
     public static AnilistUserScore ToUserScore(MediaListEntryDto dto) => new()

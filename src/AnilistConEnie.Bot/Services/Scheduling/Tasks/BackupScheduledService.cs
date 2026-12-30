@@ -3,19 +3,17 @@ using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Configuration;
 using DSharpPlus;
 using DSharpPlus.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Services.Scheduling.Tasks;
 
 public class BackupScheduledService(
-    IServiceScopeFactory scopeFactory,
     ILogger<BackupScheduledService> logger,
     DiscordClient client,
     BotConfiguration config,
     BackupsSettings settings,
     DiscordBotService discordBotService)
-    : CronBackgroundService(scopeFactory, discordBotService, logger)
+    : CronBackgroundService(discordBotService, logger)
 {
     protected override string CronExpression => "0 9 * * *";
 

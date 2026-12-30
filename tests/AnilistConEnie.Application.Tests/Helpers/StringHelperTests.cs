@@ -23,37 +23,6 @@ public class StringHelperTests
     }
 
     [Fact]
-    public void NormalizarDescription_ShortText_Unchanged()
-    {
-        string s = new('a', 100);
-        Assert.Equal(s, StringHelper.NormalizarDescription(s));
-    }
-
-    [Fact]
-    public void NormalizarDescription_LongText_TruncatesAtLastBracket()
-    {
-        // Texto largo con un corchete después del límite de recorte.
-        string s = new string('a', 2040) + "[link]" + new string('b', 100);
-
-        string result = StringHelper.NormalizarDescription(s);
-
-        Assert.True(result.Length <= 2048);
-        Assert.EndsWith("...", result);
-        Assert.DoesNotContain("[", result);
-    }
-
-    [Fact]
-    public void NormalizarDescription_LongTextNoBracket_TruncatesByLength()
-    {
-        string s = new('a', 3000);
-
-        string result = StringHelper.NormalizarDescription(s);
-
-        Assert.EndsWith(" ...", result);
-        Assert.Equal(2048, result.Length); // 2044 'a' + " ..."
-    }
-
-    [Fact]
     public void NormalizarField_LongText_TruncatesTo1024()
     {
         string s = new('x', 2000);
@@ -89,24 +58,5 @@ public class StringHelperTests
     public void Recortar_TextOverLimit_CutsWithEllipsis(string texto, int largo, string esperado)
     {
         Assert.Equal(esperado, StringHelper.Recortar(texto, largo));
-    }
-
-    [Theory]
-    [InlineData("hola<br>mundo", "holamundo")]
-    [InlineData("a<BR>b", "ab")]
-    [InlineData("<i>x</i>", "*x*")]
-    [InlineData("<b>x</b>", "**x**")]
-    [InlineData("~!spoiler!~", "||spoiler||")]
-    [InlineData("__negrita__", "**negrita**")]
-    public void LimpiarTexto_AnilistTags_TranslatesToMarkdown(string entrada, string esperado)
-    {
-        Assert.Equal(esperado, StringHelper.LimpiarTexto(entrada));
-    }
-
-    [Fact]
-    public void LimpiarTexto_NullOrEmpty_ReturnsEmpty()
-    {
-        Assert.Equal(string.Empty, StringHelper.LimpiarTexto(null!));
-        Assert.Equal(string.Empty, StringHelper.LimpiarTexto(""));
     }
 }

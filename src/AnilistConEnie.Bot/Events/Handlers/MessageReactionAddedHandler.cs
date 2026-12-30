@@ -1,6 +1,5 @@
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
-using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using DSharpPlus;

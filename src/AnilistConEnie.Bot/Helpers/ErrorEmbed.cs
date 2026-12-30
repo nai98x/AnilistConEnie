@@ -13,8 +13,4 @@ public static class ErrorEmbed
             Description = descripcion,
             Color = DiscordColor.Red
         };
-
-    public static DiscordEmbedBuilder SinPermiso(
-        string descripcion = "Necesitas el permiso de `Gestionar servidor` para usar este comando.") =>
-        De("Sin permiso", descripcion);
 }

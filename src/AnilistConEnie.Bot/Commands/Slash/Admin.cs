@@ -25,7 +25,6 @@ using DSharpPlus.Commands.Processors.SlashCommands.ArgumentModifiers;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Interactivity;
-using Microsoft.Extensions.DependencyInjection;
 using AnilistConEnie.Bot.Extensions;
 using DSharpPlus.Exceptions;
 
@@ -992,7 +991,7 @@ public class Admin(
             return;
         }
 
-        await anilistService.TerminarVinculacion(ctx.Client, user, miembro, ctx.Guild!, anilistUser, true);
+        await anilistService.TerminarVinculacion(user, miembro, ctx.Guild!, anilistUser, true);
 
         await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithTitle("Perfil guardado")

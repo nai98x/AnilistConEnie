@@ -13,7 +13,7 @@ public class RangoRoles(BotConfiguration config)
 
     public bool EsInactivo(DiscordMember member) => member.Roles.Any(x => x.Id == config.Roles.Inactivo);
 
-    public bool RangoAPartirDe(DiscordGuild guild, DiscordMember member, RangoEnum rango, bool verificarActivo)
+    public bool RangoAPartirDe(DiscordMember member, RangoEnum rango, bool verificarActivo)
     {
         if (verificarActivo && EsInactivo(member))
             return false;

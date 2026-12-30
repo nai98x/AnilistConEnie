@@ -11,24 +11,17 @@ internal static class AnilistQueries
         """
         id
         siteUrl
-        description
         format
         status
         episodes
         chapters
-        meanScore
         seasonYear
         isAdult
-        genres
-        synonyms
         bannerImage
         title { romaji english native }
         coverImage { large }
         startDate { year month day }
         endDate { year month day }
-        tags { name isMediaSpoiler }
-        studios { nodes { name siteUrl } }
-        externalLinks { site url }
         """;
 
     public static readonly string SearchMedia =

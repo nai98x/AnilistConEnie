@@ -2,7 +2,6 @@ using System.Globalization;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
 using AnilistConEnie.Domain.Entities.Anilist;
-using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;

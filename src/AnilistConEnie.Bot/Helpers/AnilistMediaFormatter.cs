@@ -1,4 +1,3 @@
-using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Domain.Entities.Anilist;
 
 namespace AnilistConEnie.Bot.Helpers;
@@ -20,21 +19,6 @@ public static class AnilistMediaFormatter
         return $"{formato} - {(anio?.ToString() ?? "No emitido")}";
     }
 
-    public static string Genres(AnilistMedia media) => string.Join(", ", media.Genres);
-
-    /// <summary>Une los tags separados por coma; los marcados como spoiler se envuelven en <c>||…||</c>.</summary>
-    public static string Tags(AnilistMedia media) =>
-        string.Join(", ", media.Tags.Select(t => t.IsSpoiler ? $"||{t.Name}||" : t.Name));
-
-    public static string Studios(AnilistMedia media) =>
-        string.Join(", ", media.Studios.Select(s => $"[{s.Name}]({s.SiteUrl})"));
-
-    public static string ExternalLinks(AnilistMedia media) =>
-        string.Join(", ", media.ExternalLinks.Select(l => $"[{l.Site}]({l.Url})"));
-
-    public static string Score(AnilistMedia media) =>
-        media.MeanScore is { } score ? $"{score}/100" : "—";
-
     /// <summary>Muestra el score de un usuario en su propio formato de AniList (POINT_100/10/5/3…).</summary>
     public static string UserScore(AnilistUserScore score) => score.ScoreFormat switch
     {
@@ -50,12 +34,6 @@ public static class AnilistMediaFormatter
         if (string.IsNullOrEmpty(media.Status)) return "—";
         string lower = media.Status.ToLowerInvariant();
         return char.ToUpperInvariant(lower[0]) + lower[1..];
-    }
-
-    public static string Description(AnilistMedia media)
-    {
-        string clean = StringHelper.NormalizarDescription(StringHelper.LimpiarTexto(media.Description ?? string.Empty));
-        return string.IsNullOrEmpty(clean) ? "(Sin descripción)" : clean;
     }
 
     public static string Dates(AnilistMedia media)

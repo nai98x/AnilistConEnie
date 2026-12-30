@@ -4,13 +4,11 @@ using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
 using DSharpPlus;
 using DSharpPlus.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Services.Scheduling.Tasks;
 
 public class MinuteScheduledService(
-    IServiceScopeFactory scopeFactory,
     ILogger<MinuteScheduledService> logger,
     DiscordClient client,
     BotConfiguration config,
@@ -18,7 +16,7 @@ public class MinuteScheduledService(
     GuildMaintenanceService guildMaintenanceService,
     GrinchService grinchService,
     SondaAnilist sondaAnilist)
-    : CronBackgroundService(scopeFactory, discordBotService, logger)
+    : CronBackgroundService(discordBotService, logger)
 {
     protected override string CronExpression => "* * * * *";
 

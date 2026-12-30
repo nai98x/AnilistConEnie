@@ -39,7 +39,7 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
             }
             KeyValuePair<ulong, RangoEnum> chosenColor = coloresPorRango.FirstOrDefault(x => x.Key == chosenColorId);
 
-            if (rangoRoles.RangoAPartirDe(args.Guild, member, chosenColor.Value, false))
+            if (rangoRoles.RangoAPartirDe(member, chosenColor.Value, false))
             {
                 // do the actual color change (sacar el viejo si existe (pueden existir más de 1, usar where) y poner el nuevo)
                 IEnumerable<DiscordRole> oldColors = member.Roles.Where(x => coloresPorRango.ContainsKey(x.Id) && x.Id != chosenColorId);
@@ -230,7 +230,7 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
                     AvatarMedium = userApproval.Avatar,
                     BannerImage = userApproval.Banner
                 };
-                await anilistService.TerminarVinculacion(client, user, member!, args.Guild, anilistUser, true);
+                await anilistService.TerminarVinculacion(user, member!, args.Guild, anilistUser, true);
 
                 resuelto
                     .WithColor(DiscordColor.Green)

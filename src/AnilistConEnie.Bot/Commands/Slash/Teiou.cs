@@ -30,7 +30,7 @@ public class Teiou(CooldownsSettings cooldownsSettings, RangoRoles rangoRoles, I
 
         await ctx.DeferResponseAsync(true);
 
-        if (ctx.Member is null || !rangoRoles.RangoAPartirDe(ctx.Guild!, ctx.Member, RangoEnum.Teiou, false))
+        if (ctx.Member is null || !rangoRoles.RangoAPartirDe(ctx.Member, RangoEnum.Teiou, false))
         {
             await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
                 .WithTitle("Sin permiso")

@@ -17,7 +17,7 @@ public class IntercambiosRepostRepository(DbConnectionFactory connectionFactory)
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
-    public async Task Upsert(MensajeIntercambioRepost mensaje)
+    private async Task Upsert(MensajeIntercambioRepost mensaje)
     {
         using var connection = await connectionFactory.OpenConnectionAsync();
         await connection.ExecuteAsync(

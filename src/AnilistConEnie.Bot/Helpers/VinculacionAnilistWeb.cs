@@ -15,7 +15,7 @@ namespace AnilistConEnie.Bot.Helpers;
 /// Vinculación de AniList por OAuth (Authorization Code): el miembro recibe un enlace personal de
 /// autorización y AniList lo redirige al callback del bot, expuesto con Tailscale Funnel.
 /// </summary>
-public class VinculacionAnilistWeb(DiscordClient client, VinculacionAnilistState vinculacionState, VinculacionAnilistSettings settings, AnilistService anilistService, IAnilistOAuthClient oauthClient, DiscordLogService logService)
+public class VinculacionAnilistWeb(VinculacionAnilistState vinculacionState, VinculacionAnilistSettings settings, AnilistService anilistService, IAnilistOAuthClient oauthClient, DiscordLogService logService)
 {
     public const string IdBoton = "anilist-vincular";
     public const string UrlAppsAnilist = "https://anilist.co/settings/apps";
@@ -70,7 +70,7 @@ public class VinculacionAnilistWeb(DiscordClient client, VinculacionAnilistState
         try
         {
             string accessToken = await oauthClient.CanjearCodigoAsync(code);
-            resultado = await anilistService.ProcesarVinculacionAsync(client, guild, interaccion.User, accessToken);
+            resultado = await anilistService.ProcesarVinculacionAsync(guild, interaccion.User, accessToken);
         }
         catch (Exception ex)
         {

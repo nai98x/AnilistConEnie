@@ -17,7 +17,7 @@ namespace AnilistConEnie.Bot.Helpers;
 
 public class AnilistService(ChallengePostsState challengePostsState, FechaEntradaState fechaEntradaState, BotConfiguration config, LimpiezaMiembrosSettings limpiezaSettings, ImagenesSettings imagenes, RangoRoles rangoRoles, DiscordLogService logService, AnilistServerScoreService scoreService, IYumikoRepository yumikoRepository, IUsuariosRepository usuariosRepository, IAnilistBaneadosRepository anilistBaneadosRepository, IAnilistApprovalRepository anilistApprovalRepository, IAnilistClient anilistClient, IXpUsuariosRepository xpUsuariosRepository)
 {
-    public async Task TerminarVinculacion(DiscordClient client, DiscordUser user, DiscordMember member, DiscordGuild guild, AnilistUser anilistUser, bool aprobadaManualmente)
+    public async Task TerminarVinculacion(DiscordUser user, DiscordMember member, DiscordGuild guild, AnilistUser anilistUser, bool aprobadaManualmente)
     {
         DiscordEmbedBuilder bienvenidaEmbed = new()
         {
@@ -122,7 +122,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
         foreach (UsuarioAnilist usuario in await usuariosRepository.GetVinculados())
         {
             if (!guild.Members.TryGetValue((ulong)usuario.UserId, out DiscordMember? miembro)
-                || !rangoRoles.RangoAPartirDe(guild, miembro, RangoEnum.Miembro, true))
+                || !rangoRoles.RangoAPartirDe(miembro, RangoEnum.Miembro, true))
                 continue;
 
             if (AnilistProfileUrl.TryGetUserId(usuario.AnilistURL, out int anilistId))
@@ -147,7 +147,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
         return true;
     }
 
-    public async Task<ResultadoVinculacion> ProcesarVinculacionAsync(DiscordClient client, DiscordGuild guild, DiscordUser user, string accessToken)
+    public async Task<ResultadoVinculacion> ProcesarVinculacionAsync(DiscordGuild guild, DiscordUser user, string accessToken)
     {
         AnilistViewer? viewer;
         try
@@ -235,7 +235,7 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
             return new ResultadoVinculacion(EstadoVinculacion.PendienteAprobacion);
         }
 
-        await TerminarVinculacion(client, user, member, guild, anilistUser, false);
+        await TerminarVinculacion(user, member, guild, anilistUser, false);
         return new ResultadoVinculacion(EstadoVinculacion.Vinculada);
     }
 

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;

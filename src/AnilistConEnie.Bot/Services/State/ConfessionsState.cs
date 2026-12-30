@@ -37,11 +37,6 @@ public class ConfessionsState(ConfesionesSettings settings)
         lock (_lock) return _dailyConfessionUsers.ContainsKey(userId);
     }
 
-    public bool MessageConfessionGuessed(ulong messageId)
-    {
-        lock (_lock) return _dailyConfessedMessages.ContainsKey(messageId);
-    }
-
     public bool IsConfession(ulong messageId)
     {
         lock (_lock) return _dailyConfessionUsers.ContainsValue(messageId);

@@ -1,7 +1,6 @@
 using System.Reflection;
 using AnilistConEnie.Bot.Commands.Slash;
 using DSharpPlus.Commands;
-using DSharpPlus.Commands.Trees.Metadata;
 
 namespace AnilistConEnie.Bot.Extensions;
 

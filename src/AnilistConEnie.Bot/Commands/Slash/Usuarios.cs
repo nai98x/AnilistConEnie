@@ -112,7 +112,7 @@ public class Usuarios(
 
         DiscordGuild guild = ctx.Guild!;
         List<BotConfiguration.ColorRangoConfiguration> disponibles = config.Roles.ColoresRango
-            .Where(x => rangoRoles.RangoAPartirDe(guild, ctx.Member!, Enum.Parse<RangoEnum>(x.Rango), false))
+            .Where(x => rangoRoles.RangoAPartirDe(ctx.Member!, Enum.Parse<RangoEnum>(x.Rango), false))
             .ToList();
 
         DiscordWebhookBuilder builder = new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder

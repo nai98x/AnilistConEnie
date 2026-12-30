@@ -30,7 +30,5 @@ public class ChallengePostsState
     public void Set(int activityId, IReadOnlyList<int> userIds) =>
         _cache[activityId] = new CachedReplies(userIds, DateTimeOffset.UtcNow);
 
-    public void Clear() => _cache.Clear();
-
     private sealed record CachedReplies(IReadOnlyList<int> UserIds, DateTimeOffset FetchedAt);
 }

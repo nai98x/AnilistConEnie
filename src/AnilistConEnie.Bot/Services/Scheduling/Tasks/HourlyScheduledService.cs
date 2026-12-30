@@ -2,19 +2,17 @@ using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using DSharpPlus;
 using DSharpPlus.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Services.Scheduling.Tasks;
 
 public class HourlyScheduledService(
-    IServiceScopeFactory scopeFactory,
     ILogger<HourlyScheduledService> logger,
     DiscordClient client,
     BotConfiguration config,
     DiscordBotService discordBotService,
     GuildMaintenanceService guildMaintenanceService)
-    : CronBackgroundService(scopeFactory, discordBotService, logger)
+    : CronBackgroundService(discordBotService, logger)
 {
     protected override string CronExpression => "0 * * * *";
 

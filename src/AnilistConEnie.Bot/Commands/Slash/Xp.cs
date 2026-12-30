@@ -8,18 +8,15 @@ using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
 using AnilistConEnie.Bot.Services;
-using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Entities.Charts;
 using AnilistConEnie.Domain.Enum;
 using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
-using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.Interactivity;
-using Microsoft.Extensions.DependencyInjection;
 using AnilistConEnie.Bot.Extensions;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
@@ -499,7 +496,7 @@ public class Xp(
             string? items = RangoBeneficios.Items(rango, ctx.Guild!, config);
             if (items is null) continue;
 
-            if (rangoRoles.RangoAPartirDe(ctx.Guild!, member, rango, false))
+            if (rangoRoles.RangoAPartirDe(member, rango, false))
             {
                 secciones.Add($"### {RangoBeneficios.Emoji(rango)} {((Enum)rango).GetDescription()}\n{items}");
             }

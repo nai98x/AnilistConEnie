@@ -6,13 +6,11 @@ using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Entities;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace AnilistConEnie.Bot.Services.Scheduling.Tasks;
 
 public class DailyScheduledService(
-    IServiceScopeFactory scopeFactory,
     ILogger<DailyScheduledService> logger,
     DiscordClient client,
     BotConfiguration config,
@@ -25,7 +23,7 @@ public class DailyScheduledService(
     HackedAccountState hackedAccountState,
     IMensajesDiariosRepository mensajesDiariosRepository,
     MensajesDiariosSettings mensajesDiariosSettings)
-    : CronBackgroundService(scopeFactory, discordBotService, logger)
+    : CronBackgroundService(discordBotService, logger)
 {
     protected override string CronExpression => "0 0 * * *";
 

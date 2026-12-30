@@ -20,13 +20,11 @@ using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
-using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
 using DSharpPlus.Exceptions;
 using DSharpPlus.Interactivity;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using AnilistConEnie.Bot.Extensions;
 
@@ -179,7 +177,7 @@ public class Fun(
         await ctx.DeferResponseAsync();
 
         List<DiscordMember> candidatos = ctx.Guild!.Members.Values
-            .Where(m => !m.IsBot && m.Id != usuario.Id && rangoRoles.RangoAPartirDe(ctx.Guild, m, RangoEnum.Tama, true))
+            .Where(m => !m.IsBot && m.Id != usuario.Id && rangoRoles.RangoAPartirDe(m, RangoEnum.Tama, true))
             .ToList();
 
         TrueLoveResult resultado = TrueLoveCalculator.Calcular(usuario.Id, candidatos.Select(m => m.Id));
@@ -298,7 +296,7 @@ public class Fun(
         Random rnd = Random.Shared;
 
         List<DiscordMember> miembros = ctx.Guild!.Members.Values
-            .Where(x => !x.IsBot && x.Id != ctx.User.Id && rangoRoles.RangoAPartirDe(ctx.Guild, x, RangoEnum.Tama, true))
+            .Where(x => !x.IsBot && x.Id != ctx.User.Id && rangoRoles.RangoAPartirDe(x, RangoEnum.Tama, true))
             .ToList();
 
         if (miembros.Count < 3)
@@ -730,7 +728,7 @@ public class Fun(
     private List<DiscordMember> CandidatosShip(SlashCommandContext ctx, ulong excluirId) =>
         ctx.Guild!.Members.Values
             .Where(x => !x.IsBot && x.Id != excluirId
-                        && (ctx.Guild.Id != config.GuildId || rangoRoles.RangoAPartirDe(ctx.Guild, x, RangoEnum.Tama, true)))
+                        && (ctx.Guild.Id != config.GuildId || rangoRoles.RangoAPartirDe(x, RangoEnum.Tama, true)))
             .ToList();
 
     private async Task<byte[]> GenerarImagenShipAsync(string avatar1, string avatar2)

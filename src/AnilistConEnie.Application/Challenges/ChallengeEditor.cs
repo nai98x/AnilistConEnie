@@ -81,17 +81,24 @@ public static class ChallengeEditor
     public static bool PuedeGuardarse(IEnumerable<ProblemaChallenge> problemas) => !problemas.Any(EsBloqueante);
 
     /// <summary>
-    /// Qué hace el botón de estado. Reabrir un challenge cuya fecha ya pasó exige una fecha nueva (o quitar
+    /// Qué hace el botón de estado, o null si no corresponde: un challenge sin vencimiento está siempre
+    /// disponible. Reabrir un challenge cuya fecha ya pasó exige una fecha nueva (o quitar
     /// el límite): si no, la tarea diaria lo volvería a cerrar.
     /// </summary>
-    public static AccionEstadoChallenge AccionEstado(ChallengeBorrador borrador, DateTime hoy)
+    public static AccionEstadoChallenge? AccionEstado(ChallengeBorrador borrador, DateTime hoy)
     {
         if (borrador.Disponible)
-            return borrador.Vencimiento is null ? AccionEstadoChallenge.MarcarNoDisponible : AccionEstadoChallenge.DarPorVencido;
+            return borrador.Vencimiento is null ? null : AccionEstadoChallenge.DarPorVencido;
 
         bool quedariaVencido = ChallengePolicy.EstaVencido(new Challenge { Disponible = true, Vencimiento = borrador.Vencimiento }, hoy);
         return quedariaVencido ? AccionEstadoChallenge.ReabrirConFechaNueva : AccionEstadoChallenge.Reabrir;
     }
+
+    /// <summary>
+    /// Cambia la fecha de vencimiento. Quitarla deja disponible al challenge, aunque estuviera cerrado.
+    /// </summary>
+    public static ChallengeBorrador CambiarVencimiento(ChallengeBorrador borrador, DateTime? vencimiento) =>
+        borrador with { Vencimiento = vencimiento, Disponible = borrador.Disponible || vencimiento is null };
 
     /// <summary>
     /// Formatos de imagen que se aceptan para un badge.

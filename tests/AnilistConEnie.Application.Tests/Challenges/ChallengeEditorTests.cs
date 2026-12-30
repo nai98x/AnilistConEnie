@@ -164,9 +164,9 @@ public class ChallengeEditorTests
     }
 
     [Fact]
-    public void AccionEstado_AvailableWithoutDate_ReturnsMarcarNoDisponible()
+    public void AccionEstado_AvailableWithoutDate_ReturnsNull()
     {
-        Assert.Equal(AccionEstadoChallenge.MarcarNoDisponible, ChallengeEditor.AccionEstado(Valido(), Hoy));
+        Assert.Null(ChallengeEditor.AccionEstado(Valido(), Hoy));
     }
 
     [Fact]
@@ -189,6 +189,30 @@ public class ChallengeEditorTests
         ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(-1) };
 
         Assert.Equal(AccionEstadoChallenge.ReabrirConFechaNueva, ChallengeEditor.AccionEstado(borrador, Hoy));
+    }
+
+    [Fact]
+    public void CambiarVencimiento_ClosedWithoutNewDate_BecomesAvailable()
+    {
+        ChallengeBorrador borrador = Valido() with { Disponible = false, Vencimiento = Hoy.AddDays(-5) };
+
+        ChallengeBorrador resultado = ChallengeEditor.CambiarVencimiento(borrador, null);
+
+        Assert.True(resultado.Disponible);
+        Assert.Null(resultado.Vencimiento);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CambiarVencimiento_WithNewDate_KeepsAvailability(bool disponible)
+    {
+        ChallengeBorrador borrador = Valido() with { Disponible = disponible, Vencimiento = Hoy.AddDays(-5) };
+
+        ChallengeBorrador resultado = ChallengeEditor.CambiarVencimiento(borrador, Hoy.AddDays(5));
+
+        Assert.Equal(disponible, resultado.Disponible);
+        Assert.Equal(Hoy.AddDays(5), resultado.Vencimiento);
     }
 
     [Fact]

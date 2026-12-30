@@ -34,10 +34,12 @@ public class ChallengeEditorPanel(
 
     private const string BotonNombreLink = "challenge-editor-nombre-link";
     private const string BotonVencimiento = "challenge-editor-vencimiento";
-    private const string BotonQuitarLimite = "challenge-editor-quitar-limite";
     private const string BotonVeces = "challenge-editor-veces";
     private const string BotonEstado = "challenge-editor-estado";
+    private const string BotonEditarBadges = "challenge-editor-editar-badges";
+    private const string BotonVolver = "challenge-editor-volver";
     private const string BotonAgregarBadges = "challenge-editor-agregar-badges";
+    private const string BotonReemplazarBadge = "challenge-editor-reemplazar-unico";
     private const string SelectQuitarBadge = "challenge-editor-quitar-badge";
     private const string SelectReemplazarBadge = "challenge-editor-reemplazar-badge";
     private const string SelectCategoria = "challenge-editor-categoria";
@@ -66,6 +68,7 @@ public class ChallengeEditorPanel(
         public int UsuariosCompletaron { get; init; }
         public int MaxCompletadosDeUnUsuario { get; init; }
         public string? Aviso { get; set; }
+        public bool EditandoBadges { get; set; }
     }
 
     public async Task EjecutarAsync(SlashCommandContext ctx, bool crear)
@@ -252,6 +255,11 @@ public class ChallengeEditorPanel(
                 case BotonVeces:
                     modalAbierto = await AbrirModalAsync(interaccion, TipoModal.Veces, id => ModalVeces(id, sesion.Borrador));
                     break;
+                case BotonEditarBadges:
+                case BotonVolver:
+                    await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+                    sesion.EditandoBadges = componente.Id == BotonEditarBadges;
+                    break;
                 case BotonAgregarBadges:
                     modalAbierto = await AbrirModalAsync(interaccion, TipoModal.Badges, id => ModalBadges(id, sesion.Borrador));
                     break;
@@ -261,10 +269,6 @@ public class ChallengeEditorPanel(
                 case BotonEstado:
                     await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
                     sesion.Borrador = sesion.Borrador with { Disponible = !sesion.Borrador.Disponible };
-                    break;
-                case BotonQuitarLimite:
-                    await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-                    sesion.Borrador = sesion.Borrador with { Vencimiento = null };
                     break;
                 case SelectQuitarBadge:
                     await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
@@ -281,6 +285,9 @@ public class ChallengeEditorPanel(
                     await interaccion.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
                     if (long.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out long categoriaId))
                         sesion.Borrador = sesion.Borrador with { CategoriaId = categoriaId };
+                    break;
+                case BotonReemplazarBadge:
+                    modalAbierto = await AbrirModalAsync(interaccion, TipoModal.ReemplazarBadge, id => ModalReemplazarBadge(id, 0), 0);
                     break;
                 case SelectReemplazarBadge:
                     if (IndiceElegido(componente) is { } reemplazar && reemplazar < sesion.Borrador.Badges.Count)
@@ -373,9 +380,12 @@ public class ChallengeEditorPanel(
                     break;
                 }
 
+                if (tipo == TipoModal.Vencimiento && vencimiento is null && !sesion.Borrador.Disponible)
+                    sesion.Aviso = "Sin fecha de vencimiento, el challenge vuelve a estar disponible.";
+
                 sesion.Borrador = tipo == TipoModal.Reabrir
                     ? sesion.Borrador with { Vencimiento = vencimiento, Disponible = true }
-                    : sesion.Borrador with { Vencimiento = vencimiento };
+                    : ChallengeEditor.CambiarVencimiento(sesion.Borrador, vencimiento);
                 break;
 
             case TipoModal.Veces:
@@ -434,9 +444,9 @@ public class ChallengeEditorPanel(
 
     private static DiscordModalBuilder ModalVeces(string id, ChallengeBorrador b) => new DiscordModalBuilder()
         .WithCustomId(id)
-        .WithTitle("Veces por usuario")
+        .WithTitle("Veces que se puede completar")
         .AddTextInput(new DiscordTextInputComponent(InputVeces, "1", b.MaxCompletados.ToString(CultureInfo.InvariantCulture), true, DiscordTextInputStyle.Short, 1, 3),
-            "Cuántas veces puede completarlo un usuario", "Usa 1 si el challenge se hace una sola vez.");
+            "Máximo de veces por usuario", "Con 1 se completa una sola vez; con más, el mismo usuario puede repetirlo.");
 
     private static DiscordModalBuilder ModalBadges(string id, ChallengeBorrador b) => new DiscordModalBuilder()
         .WithCustomId(id)
@@ -476,7 +486,7 @@ public class ChallengeEditorPanel(
             $"**Post:** {(string.IsNullOrWhiteSpace(b.Link) ? "(sin link)" : b.Link.Trim())}\n" +
             $"**Estado:** {(b.Disponible ? "🟢 Disponible" : "🔴 No disponible")}\n" +
             $"**Vencimiento:** {vencimiento}\n" +
-            $"**Veces por usuario:** {b.MaxCompletados} {(b.MaxCompletados == 1 ? "(se completa una sola vez)" : "(se puede repetir)")}";
+            $"**Se puede completar:** {(b.MaxCompletados == 1 ? "una sola vez por usuario" : $"hasta {b.MaxCompletados} veces por usuario")}";
         if (!esNuevo) datos += $"\n**Completado por:** {sesion.UsuariosCompletaron} usuario(s)";
 
         List<DiscordComponent> componentes =
@@ -517,7 +527,11 @@ public class ChallengeEditorPanel(
             .EnableV2Components()
             .AddContainerComponent(new DiscordContainerComponent(componentes, color: color));
 
-        if (cierre is null) AgregarControles(builder, sesion, problemas, hayCambios || esNuevo);
+        if (cierre is null)
+        {
+            if (sesion.EditandoBadges) AgregarControlesBadges(builder, b);
+            else AgregarControles(builder, sesion, problemas, hayCambios || esNuevo);
+        }
 
         return builder;
     }
@@ -529,22 +543,22 @@ public class ChallengeEditorPanel(
         builder.AddActionRowComponent(
             new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonNombreLink, "Nombre y link"),
             new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVencimiento, "Vencimiento"),
-            new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonQuitarLimite, "Quitar límite", b.Vencimiento is null),
-            new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVeces, "Veces por usuario"));
+            new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVeces, "Veces que se puede completar"));
 
-        string textoEstado = ChallengeEditor.AccionEstado(b, RelojServidor.Hoy) switch
+        string? textoEstado = ChallengeEditor.AccionEstado(b, RelojServidor.Hoy) switch
         {
             AccionEstadoChallenge.DarPorVencido => "Dar por vencido",
-            AccionEstadoChallenge.MarcarNoDisponible => "Marcar no disponible",
             AccionEstadoChallenge.ReabrirConFechaNueva => "Reabrir (nueva fecha)",
-            _ => "Reabrir"
+            AccionEstadoChallenge.Reabrir => "Reabrir",
+            _ => null
         };
 
-        List<DiscordComponent> fila2 =
-        [
-            new DiscordButtonComponent(b.Disponible ? DiscordButtonStyle.Danger : DiscordButtonStyle.Success, BotonEstado, textoEstado),
-            new DiscordButtonComponent(DiscordButtonStyle.Primary, BotonAgregarBadges, "Agregar badges", b.Badges.Count >= MaxBadgesPorChallenge)
-        ];
+        List<DiscordComponent> fila2 = [];
+        if (textoEstado is not null)
+            fila2.Add(new DiscordButtonComponent(b.Disponible ? DiscordButtonStyle.Danger : DiscordButtonStyle.Success, BotonEstado, textoEstado));
+        fila2.Add(b.Badges.Count == 0
+            ? new DiscordButtonComponent(DiscordButtonStyle.Primary, BotonAgregarBadges, "Agregar badges")
+            : new DiscordButtonComponent(DiscordButtonStyle.Primary, BotonEditarBadges, "Editar badges"));
         if (!problemas.Contains(ProblemaChallenge.LinkInvalido))
             fila2.Add(new DiscordLinkButtonComponent(b.Link.Trim(), "Ver post"));
         builder.AddActionRowComponent(new DiscordActionRowComponent(fila2));
@@ -556,15 +570,28 @@ public class ChallengeEditorPanel(
                     StringHelper.Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), isDefault: c.Id == b.CategoriaId))));
         }
 
-        if (b.Badges.Count > 0)
+        builder.AddActionRowComponent(
+            new DiscordButtonComponent(DiscordButtonStyle.Success, BotonGuardar, "Guardar", !hayCambios || !ChallengeEditor.PuedeGuardarse(problemas)),
+            new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Descartar"));
+    }
+
+    private static void AgregarControlesBadges(DiscordWebhookBuilder builder, ChallengeBorrador b)
+    {
+        List<DiscordComponent> botones =
+        [
+            new DiscordButtonComponent(DiscordButtonStyle.Primary, BotonAgregarBadges, "Agregar badges", b.Badges.Count >= MaxBadgesPorChallenge)
+        ];
+        if (b.Badges.Count == 1)
+            botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonReemplazarBadge, "Reemplazar imagen"));
+        builder.AddActionRowComponent(new DiscordActionRowComponent(botones));
+
+        if (b.Badges.Count > 1)
         {
             builder.AddActionRowComponent(new DiscordSelectComponent(SelectReemplazarBadge, "Reemplazar imagen de…", OpcionesBadges(b)));
             builder.AddActionRowComponent(new DiscordSelectComponent(SelectQuitarBadge, "Quitar badge…", OpcionesBadges(b)));
         }
 
-        builder.AddActionRowComponent(
-            new DiscordButtonComponent(DiscordButtonStyle.Success, BotonGuardar, "Guardar", !hayCambios || !ChallengeEditor.PuedeGuardarse(problemas)),
-            new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Descartar"));
+        builder.AddActionRowComponent(new DiscordButtonComponent(DiscordButtonStyle.Secondary, BotonVolver, "Volver"));
     }
 
     private static IEnumerable<DiscordSelectComponentOption> OpcionesBadges(ChallengeBorrador b) =>

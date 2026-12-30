@@ -8,6 +8,7 @@ using DSharpPlus;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
+using DSharpPlus.Exceptions;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Services;
 
@@ -50,10 +51,29 @@ public class Teiou(CooldownsSettings cooldownsSettings, RangoRoles rangoRoles, I
 
         if (cooldown is null || cooldown.Value <= DateTime.UtcNow)
         {
-            DiscordMember member = await ctx.Guild!.GetMemberAsync(user.Id);
+            DiscordMember member;
+            try
+            {
+                member = await ctx.Guild!.GetMemberAsync(user.Id);
+            }
+            catch (NotFoundException)
+            {
+                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"{user.Mention} no se encuentra en el servidor.")));
+                return;
+            }
+
             string oldNickname = member.Nickname ?? member.DisplayName;
 
-            await member.ModifyAsync(x => x.Nickname = nickname);
+            try
+            {
+                await member.ModifyAsync(x => x.Nickname = nickname);
+            }
+            catch (UnauthorizedException)
+            {
+                await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(
+                    $"No puedo cambiarle el nickname a {member.Mention}: es el dueño del servidor o tiene un rol igual o superior al mío.")));
+                return;
+            }
 
             await teiouCooldownRepository.Upsert(ctx.User.Id, DateTime.UtcNow.AddHours(cooldownsSettings.TeiouApodoHoras));
 

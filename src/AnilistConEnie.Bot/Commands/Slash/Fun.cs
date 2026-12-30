@@ -21,6 +21,7 @@ using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
 using DSharpPlus.Commands;
+using DSharpPlus.Commands.ArgumentModifiers;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
 using DSharpPlus.EventArgs;
@@ -32,7 +33,7 @@ using AnilistConEnie.Bot.Extensions;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-[TestCommand]
+//[TestCommand]
 [Command("fun")]
 public class Fun(
     BotConfiguration config,
@@ -72,15 +73,21 @@ public class Fun(
 
         DiscordMember member = await ctx.Guild!.GetMemberAsync(usuario.Id);
 
+        // Los hilos no tienen webhooks propios: se usa el del canal padre indicando el hilo de destino.
+        bool enHilo = ctx.Channel.IsThread && ctx.Channel.ParentId is not null;
+        DiscordChannel canal = enHilo ? await ctx.Guild.GetChannelAsync(ctx.Channel.ParentId!.Value) : ctx.Channel;
+
         // Solo se puede ejecutar un webhook si tenemos su token (los creados por otras apps no lo exponen).
-        DiscordWebhook webhook = (await ctx.Channel.GetWebhooksAsync()).FirstOrDefault(wbhk => wbhk.Name == "AnilistConEnie" && !string.IsNullOrEmpty(wbhk.Token))
-                                 ?? await ctx.Channel.CreateWebhookAsync("AnilistConEnie");
+        DiscordWebhook webhook = (await canal.GetWebhooksAsync()).FirstOrDefault(wbhk => wbhk.Name == "AnilistConEnie" && !string.IsNullOrEmpty(wbhk.Token))
+                                 ?? await canal.CreateWebhookAsync("AnilistConEnie");
 
         DiscordWebhookBuilder wBuilder = new DiscordWebhookBuilder()
             .WithContent(mensaje)
             .WithAvatarUrl(member.AvatarUrlPreferido())
             .WithUsername(member.DisplayName)
             .AddMention(new UserMention());
+
+        if (enHilo) wBuilder.WithThreadId(ctx.Channel.Id);
 
         try
         {
@@ -89,7 +96,7 @@ public class Fun(
         catch (NotFoundException)
         {
             // El webhook cacheado ya no existe en Discord: recreamos y reintentamos.
-            webhook = await ctx.Channel.CreateWebhookAsync("AnilistConEnie");
+            webhook = await canal.CreateWebhookAsync("AnilistConEnie");
             await webhook.ExecuteAsync(wBuilder);
         }
 
@@ -677,7 +684,7 @@ public class Fun(
     [Description("Confiesa algo")]
     public async Task Confesion(
         SlashCommandContext ctx,
-        [Parameter("Confesion")] [Description("Lo que quieres confesar")] string confesion)
+        [Parameter("Confesion")] [Description("Lo que quieres confesar")] [MinMaxLength(maxLength: DiscordInteractivity.CaracteresDescripcionEmbed)] string confesion)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 

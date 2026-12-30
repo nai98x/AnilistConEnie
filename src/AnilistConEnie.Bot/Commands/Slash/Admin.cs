@@ -122,7 +122,17 @@ public class Admin(
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        DiscordMember member = await ctx.Guild!.GetMemberAsync(user.Id);
+        DiscordMember member;
+        try
+        {
+            member = await ctx.Guild!.GetMemberAsync(user.Id);
+        }
+        catch (NotFoundException)
+        {
+            await ctx.ResponderErrorAsync($"{user.Mention} no se encuentra en el servidor");
+            return;
+        }
+
         DiscordRole role = ctx.Guild.Roles[config.Roles.Invite];
 
         if (member.Roles.All(y => y.Id != role.Id))

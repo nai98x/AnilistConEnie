@@ -127,20 +127,18 @@ public class Challenges(
             .WithTitle($"Usuarios que completaron el {challenge}")
             .WithColor(DiscordColor.Green);
 
-        List<UsuarioAnilist> participantes;
+        List<UsuarioAnilist> pendientes = [];
+        string descPendientes = "(Ningún usuario tiene pendiente este challenge)";
         try
         {
-            participantes = await anilistService.PostsFromChallengeAsync(challengeData);
+            pendientes = ChallengeProgreso.Pendientes(
+                await anilistService.PostsFromChallengeAsync(challengeData), completaron, challengeData.MaxCompletados);
         }
         catch (AnilistNoDisponibleException)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
-            return;
+            descPendientes = AnilistErrorEmbed.Descripcion;
         }
 
-        List<UsuarioAnilist> pendientes = ChallengeProgreso.Pendientes(participantes, completaron, challengeData.MaxCompletados);
-
-        string descPendientes = "(Ningún usuario tiene pendiente este challenge)";
         if (pendientes.Count > 0)
         {
             descPendientes = string.Empty;
@@ -221,7 +219,18 @@ public class Challenges(
             List<UsuarioChallenge> challengesUsuario = await challengesRepository.GetChallengesUsuario(usuario.Id);
             List<Challenge> todos = await challengesRepository.GetLista();
             List<Challenge> noCompletados = ChallengeProgreso.NoCompletados(todos, challengesUsuario);
-            List<Challenge> enCurso = await anilistService.ChallengesPostsFromMemberAsync(anilistUserId, noCompletados);
+
+            List<Challenge> enCurso = [];
+            bool anilistDisponible = true;
+            try
+            {
+                enCurso = await anilistService.ChallengesPostsFromMemberAsync(anilistUserId, noCompletados);
+            }
+            catch (AnilistNoDisponibleException)
+            {
+                anilistDisponible = false;
+            }
+
             (List<Challenge> sinPostDisponibles, List<Challenge> sinPostNoDisponibles) = ChallengeProgreso.SinPost(noCompletados, enCurso);
 
             List<ChallengeCategoria> categorias = await challengesRepository.GetCategorias();
@@ -256,7 +265,8 @@ public class Challenges(
             HashSet<string> conPost = [.. enCurso.Select(c => c.Nombre)];
             List<DiscordComponent> noDisponibles = Items(
                 enCurso.Where(c => !c.Disponible).Concat(sinPostNoDisponibles),
-                c => conPost.Contains(c.Nombre) ? "Post realizado" : "Post no creado");
+                c => !anilistDisponible ? string.Empty
+                    : conPost.Contains(c.Nombre) ? "Post realizado" : "Post no creado");
 
             List<GrupoBadges> gruposBadges = BadgesUsuario.PorCategoria(badgesUsuario, categorias);
             SelectorTab? selectorTamanio = gruposBadges.Count == 0 ? null : new SelectorTab(
@@ -275,9 +285,11 @@ public class Challenges(
                     $"{titulo}\n**Completados** · {challengesUsuario.Count.ToSpanish()} · Total de XP obtenida: **{xpTotal.ToSpanish()}** {umaPoints}",
                     completados, "(Ningún challenge completado)", color),
                 new TabV2("en-curso", "En curso", $"{titulo}\n**En curso** · post publicado, falta completarlo",
-                    Items(enCurso.Where(c => c.Disponible), Vencimiento), "(Ningún challenge en curso)", color),
+                    Items(enCurso.Where(c => c.Disponible), Vencimiento),
+                    anilistDisponible ? "(Ningún challenge en curso)" : AnilistErrorEmbed.Descripcion, color),
                 new TabV2("no-inscritos", "No inscritos", $"{titulo}\n**No inscritos** · disponibles sin post publicado",
-                    Items(sinPostDisponibles, Vencimiento), "(Ningún challenge pendiente de hacer el post)", color),
+                    Items(anilistDisponible ? sinPostDisponibles : [], Vencimiento),
+                    anilistDisponible ? "(Ningún challenge pendiente de hacer el post)" : AnilistErrorEmbed.Descripcion, color),
                 new TabV2("no-disponibles", "No disponibles", $"{titulo}\n**No disponibles** · ya cerrados",
                     noDisponibles, "(Ningún challenge no disponible)", DiscordColor.Red),
                 new TabV2("badges", "Badges AniList",
@@ -285,10 +297,6 @@ public class Challenges(
                     (selectorTamanio?.Opciones.Any(o => o.Paginas.Count > 1) == true ? "; si hay varias páginas, pégalas todas en orden, una debajo de otra, porque juntas forman un solo bloque." : "."),
                     [], "(Ningún badge asignado)", color, Selector: selectorTamanio)
             ], porPagina: ItemsPorPaginaUsuario);
-        }
-        catch (AnilistNoDisponibleException)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(AnilistErrorEmbed.NoDisponible()));
         }
         catch (Exception ex)
         {

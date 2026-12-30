@@ -53,7 +53,7 @@ public class Xp(
 
         await ctx.DeferResponseAsync();
 
-        List<UserXp> xp = await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!);
+        (List<UserXp> xp, Dictionary<ulong, DiscordMember> miembros) = await xpUsuariosRepository.ObtenerRankingConMiembros(ctx.Guild!);
 
         XpRankingCategory category = tipo switch
         {
@@ -76,7 +76,7 @@ public class Xp(
 
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
 
-        string RivalName(ulong rivalId) => ctx.Guild!.Members[rivalId].DisplayName;
+        string RivalName(ulong rivalId) => miembros[rivalId].DisplayName;
 
         RankPosition pos = XpRanking.ResolvePosition(rankings, ctx.User.Id);
         string positionDesc = pos.Kind switch
@@ -99,7 +99,7 @@ public class Xp(
             header: $"## Ranking de experiencia [{((Enum)tipo).GetDescription().ToUpper()}]\n-# {positionDesc}",
             renderItem: rk =>
             {
-                DiscordMember miembro = ctx.Guild!.Members[rk.UserId];
+                DiscordMember miembro = miembros[rk.UserId];
                 return new DiscordSectionComponent(
                     text: $"### #{rk.Rank} {miembro.DisplayName}\n" +
                           $"{rk.Score.ToSpanish()} {umaPoints}" +
@@ -391,7 +391,7 @@ public class Xp(
         DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
         DateOnly inicio = XpRankingParcial.InicioRango(rangoParcial, hoy);
 
-        List<UserXp> xp = await xpUsuariosRepository.ObtenerRankingDelGuild(ctx.Guild!);
+        (List<UserXp> xp, Dictionary<ulong, DiscordMember> miembros) = await xpUsuariosRepository.ObtenerRankingConMiembros(ctx.Guild!);
         Dictionary<long, long> baselines = (await xpDiarioRepository.ObtenerBaseline(inicio))
             .ToDictionary(x => x.UserId, x => x.Xp);
 
@@ -405,7 +405,7 @@ public class Xp(
 
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
 
-        string RivalName(ulong rivalId) => ctx.Guild!.Members[rivalId].DisplayName;
+        string RivalName(ulong rivalId) => miembros[rivalId].DisplayName;
 
         RankPosition pos = XpRanking.ResolvePosition(rankings, ctx.User.Id);
         string positionDesc = pos.Kind switch
@@ -425,7 +425,7 @@ public class Xp(
             header: $"## Ranking de experiencia [{((Enum)rango).GetDescription().ToUpper()}]\n-# {positionDesc}",
             renderItem: rk =>
             {
-                DiscordMember miembro = ctx.Guild!.Members[rk.UserId];
+                DiscordMember miembro = miembros[rk.UserId];
                 return new DiscordSectionComponent(
                     text: $"### #{rk.Rank} {miembro.DisplayName}\n" +
                           $"{rk.Score.ToSpanish()} {umaPoints}" +

@@ -62,7 +62,7 @@ public static class DiscordInteractivity
             : [];
 
     /// <summary>
-    /// Muestra un mensaje de confirmación (botones "Si"/"No") como followup y devuelve la respuesta del
+    /// Muestra un mensaje de confirmación (botones "Sí"/"No") como followup y devuelve la respuesta del
     /// usuario. Devuelve <c>false</c> si se agota el tiempo de espera. Requiere que la interacción ya
     /// haya sido diferida.
     /// </summary>
@@ -101,7 +101,7 @@ public static class DiscordInteractivity
         if (embed != null) builder.AddEmbed(embed);
 
         builder.AddActionRowComponent(
-            new DiscordButtonComponent(DiscordButtonStyle.Success, "true", "Si"),
+            new DiscordButtonComponent(DiscordButtonStyle.Success, "true", "Sí"),
             new DiscordButtonComponent(DiscordButtonStyle.Danger, "false", "No"));
 
         DiscordMessage msg = await enviar(builder);
@@ -168,80 +168,6 @@ public static class DiscordInteractivity
         ComponentInteractionCreatedEventArgs resultElegir = msgElegirInter.Result;
         return int.Parse(resultElegir.Values[0]);
     }
-
-    /// <summary>
-    /// Muestra varios embeds (uno por pestaña) en un único mensaje, con un botón por pestaña para
-    /// alternar entre ellos. La pestaña activa queda con su botón deshabilitado. Admite entre 1 y 5
-    /// pestañas. Los botones se deshabilitan tras 3 minutos de inactividad o al acercarse al límite
-    /// de vida de la interacción (15 minutos por regla de Discord), lo que ocurra primero.
-    /// </summary>
-    public static Task SwitchTabsAsync(CommandContext ctx, Dictionary<string, DiscordEmbed> tabs) =>
-        SwitchTabsAsync(ctx, tabs.ToDictionary(kv => kv.Key, kv => new TabContent(kv.Value)));
-
-    /// <summary>Contenido de una pestaña: el embed y, opcionalmente, una imagen para adjuntar como archivo.</summary>
-    public readonly record struct TabContent(DiscordEmbed Embed, byte[]? Image = null, string? FileName = null);
-
-    /// <summary>
-    /// Igual que <see cref="SwitchTabsAsync(CommandContext, Dictionary{string, DiscordEmbed})"/> pero
-    /// permite que cada pestaña adjunte además una imagen (ej: gráficos generados localmente), que se
-    /// re-adjunta en cada edición del mensaje al cambiar de pestaña.
-    /// </summary>
-    public static async Task SwitchTabsAsync(CommandContext ctx, Dictionary<string, TabContent> tabs)
-    {
-        if (tabs.Count is 0 or > 5) return;
-
-        InteractivityExtension interactivity = ctx.ServiceProvider.GetRequiredService<InteractivityExtension>();
-
-        // El token de la interacción expira a los 15 minutos (regla de Discord). Cortamos un poco
-        // antes para alcanzar a editar el mensaje y dejar los botones deshabilitados mientras el
-        // token sigue siendo válido.
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddMinutes(14);
-        TimeSpan inactivityTimeout = TimeSpan.FromMinutes(3);
-
-        string activeTab = tabs.First().Key;
-
-        DiscordWebhookBuilder BuildTab(bool disabled)
-        {
-            TabContent tab = tabs[activeTab];
-            DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
-                .AddEmbed(tab.Embed)
-                .AddActionRowComponent(BuildTabButtons(tabs.Keys, activeTab, disabled));
-
-            if (tab.Image is not null) builder.AddFile(tab.FileName!, tab.Image.ToMemoryStream());
-            return builder;
-        }
-
-        // Sin la lista vacía de attachments, Discord conserva la imagen de la pestaña anterior al
-        // pasar a una pestaña que no adjunta ninguna.
-        async Task<DiscordMessage> EditTabAsync(bool disabled) => ctx is SlashCommandContext slash
-            ? await slash.Interaction.EditOriginalResponseAsync(BuildTab(disabled), [])
-            : await ctx.EditResponseAsync(BuildTab(disabled));
-
-        while (true)
-        {
-            DiscordMessage message = await EditTabAsync(disabled: false);
-
-            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
-            if (remaining <= TimeSpan.Zero) break;
-
-            TimeSpan waitFor = remaining < inactivityTimeout ? remaining : inactivityTimeout;
-
-            InteractivityResult<ComponentInteractionCreatedEventArgs> response =
-                await interactivity.WaitForButtonAsync(message, ctx.User, waitFor).EsperandoUsuario();
-
-            if (response.TimedOut) break;
-
-            await response.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
-            activeTab = response.Result.Id;
-        }
-
-        // Inactividad o límite de vida de la interacción alcanzado: dejamos la última pestaña con
-        // todos los botones deshabilitados.
-        await EditTabAsync(disabled: true);
-    }
-
-    private static IEnumerable<DiscordButtonComponent> BuildTabButtons(IEnumerable<string> keys, string activeTab, bool disabled) =>
-        keys.Select(key => new DiscordButtonComponent(DiscordButtonStyle.Primary, key, key, disabled || key == activeTab)).ToList();
 
     // Límite de Discord para la descripción de un embed.
     public const int CaracteresDescripcionEmbed = 4096;
@@ -533,14 +459,11 @@ public static class DiscordInteractivity
             : null;
 
     /// <summary>
-    /// Pagina una lista en un container de Components V2 con botones de primera/anterior/siguiente/última página. Cada item se
-    /// renderiza con <paramref name="renderItem"/>; el header recibe una línea "Página x/x" cuando hay más
-    /// de una página. Arranca en la página que contiene el item en <paramref name="indiceInicial"/>.
-    /// "Primera"/"Anterior" se deshabilitan en la primera página y "Siguiente"/"Última" en la última; todos se
-    /// deshabilitan tras 3 minutos de inactividad o al acercarse al límite de vida de la interacción (15
-    /// minutos por regla de Discord). Requiere que la respuesta ya haya sido diferida.
+    /// Pagina una lista en un container de Components V2. Cada item se renderiza con <paramref name="renderItem"/> y
+    /// arranca en la página que contiene el item en <paramref name="indiceInicial"/>. Es
+    /// <see cref="PaginarVistasContainerV2Async"/> con una sola vista.
     /// </summary>
-    public static async Task PaginarContainerV2Async<T>(
+    public static Task PaginarContainerV2Async<T>(
         CommandContext ctx,
         IReadOnlyList<T> items,
         int porPagina,
@@ -549,18 +472,52 @@ public static class DiscordInteractivity
         DiscordColor? color = null,
         bool separarItems = false,
         int indiceInicial = 0,
+        string? headerThumbnail = null) =>
+        PaginarVistasContainerV2Async(
+            ctx,
+            [new VistaPaginada(string.Empty, () => Task.FromResult(new ContenidoVista(header, items.Count, i => renderItem(items[i]), indiceInicial)))],
+            porPagina,
+            color,
+            separarItems,
+            headerThumbnail: headerThumbnail);
+
+    /// <summary>
+    /// Muestra listados alternativos (ej: un ranking por período) en un container de Components V2, cada uno con
+    /// su encabezado y su página. Si hay más de una vista se alterna con botones, o con un select cuando no entran
+    /// en una fila (hasta 25). Cada vista se carga la primera vez que se muestra y arranca en la página de su
+    /// <see cref="ContenidoVista.IndiceInicial"/>. El encabezado recibe una línea "Página x/x" cuando hay más de una
+    /// página. Los controles se deshabilitan tras 3 minutos de inactividad o al acercarse al límite de vida de la
+    /// interacción (15 minutos por regla de Discord). Requiere que la respuesta ya haya sido diferida.
+    /// </summary>
+    public static async Task PaginarVistasContainerV2Async(
+        CommandContext ctx,
+        IReadOnlyList<VistaPaginada> vistas,
+        int porPagina,
+        DiscordColor? color = null,
+        bool separarItems = false,
+        int vistaInicial = 0,
         string? headerThumbnail = null)
     {
-        // Discord limita a 40 componentes (anidados incluidos) por mensaje. Recortamos los items por
-        // página al máximo que entra para no exceder el límite si el render de cada item es pesado.
-        porPagina = AjustarPorPagina(items, porPagina, renderItem, separarItems, headerThumbnail is not null);
+        bool conSelect = vistas.Count > MaxBotonesPorFila;
+        int costoSelector = vistas.Count <= 1 ? 0 : conSelect ? 2 : 1 + vistas.Count;
 
-        int totalPaginas = Math.Max(1, (int)Math.Ceiling(items.Count / (double)porPagina));
-        int pagina = Math.Clamp(indiceInicial / porPagina, 0, totalPaginas - 1);
+        int activa = vistaInicial;
+        int?[] paginaPorVista = new int?[vistas.Count];
 
-        DiscordWebhookBuilder Build(bool inactivo)
+        async Task<(ContenidoVista Contenido, int PorPagina, int Pagina, int TotalPaginas)> CargarActivaAsync()
         {
-            string textoHeader = header + (totalPaginas > 1 ? $"\n-# Página {pagina + 1}/{totalPaginas}" : "");
+            ContenidoVista contenido = await vistas[activa].ObtenerAsync();
+            int tamanio = AjustarPorPagina(contenido, porPagina, separarItems, headerThumbnail is not null, costoSelector);
+            int total = Math.Max(1, (contenido.Cantidad + tamanio - 1) / tamanio);
+            int pagina = paginaPorVista[activa] ??= Math.Clamp(contenido.IndiceInicial / tamanio, 0, total - 1);
+            return (contenido, tamanio, pagina, total);
+        }
+
+        async Task<DiscordWebhookBuilder> BuildAsync(bool inactivo)
+        {
+            (ContenidoVista contenido, int tamanio, int pagina, int total) = await CargarActivaAsync();
+
+            string textoHeader = contenido.Header + (total > 1 ? $"\n-# Página {pagina + 1}/{total}" : "");
             List<DiscordComponent> componentes =
             [
                 headerThumbnail is null
@@ -569,28 +526,43 @@ public static class DiscordInteractivity
                 new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Large)
             ];
 
-            bool primero = true;
-            foreach (T item in items.Skip(pagina * porPagina).Take(porPagina))
+            if (contenido is { Cantidad: 0, Vacio: not null })
+                componentes.Add(new DiscordTextDisplayComponent(contenido.Vacio));
+
+            int inicio = pagina * tamanio;
+            for (int i = inicio; i < Math.Min(inicio + tamanio, contenido.Cantidad); i++)
             {
-                if (separarItems && !primero)
+                if (separarItems && i > inicio)
                     componentes.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Small));
-                componentes.Add(renderItem(item));
-                primero = false;
+                componentes.Add(contenido.RenderItem(i));
             }
 
             DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
                 .EnableV2Components()
                 .AddContainerComponent(new DiscordContainerComponent(componentes, color: color ?? DiscordColor.Blurple));
 
-            if (totalPaginas > 1)
-                builder.AddActionRowComponent(BotonesNavegacion(inactivo || pagina == 0, inactivo || pagina == totalPaginas - 1));
+            if (conSelect)
+            {
+                builder.AddActionRowComponent(new DiscordSelectComponent(SelectOpcionTab, "Elige una opción",
+                    vistas.Select((v, i) => new DiscordSelectComponentOption(
+                        v.Label, i.ToString(CultureInfo.InvariantCulture), isDefault: i == activa)),
+                    inactivo));
+            }
+            else if (vistas.Count > 1)
+            {
+                builder.AddActionRowComponent(vistas.Select((v, i) =>
+                    new DiscordButtonComponent(DiscordButtonStyle.Primary, $"vista-{i}", v.Label, inactivo || i == activa)));
+            }
+
+            if (total > 1)
+                builder.AddActionRowComponent(BotonesNavegacion(inactivo || pagina == 0, inactivo || pagina == total - 1));
 
             return builder;
         }
 
-        if (totalPaginas <= 1)
+        if (vistas.Count == 1 && (await CargarActivaAsync()).TotalPaginas == 1)
         {
-            await ctx.EditResponseAsync(Build(inactivo: false));
+            await ctx.EditResponseAsync(await BuildAsync(inactivo: false));
             return;
         }
 
@@ -601,24 +573,37 @@ public static class DiscordInteractivity
 
         while (true)
         {
-            DiscordMessage message = await ctx.EditResponseAsync(Build(inactivo: false));
+            DiscordMessage message = await ctx.EditResponseAsync(await BuildAsync(inactivo: false));
 
             TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
             if (remaining <= TimeSpan.Zero) break;
 
             TimeSpan waitFor = remaining < inactivityTimeout ? remaining : inactivityTimeout;
 
-            InteractivityResult<ComponentInteractionCreatedEventArgs> response =
-                await interactivity.WaitForButtonAsync(message, ctx.User, waitFor).EsperandoUsuario();
+            (ComponentInteractionCreatedEventArgs? componente, _) = await EsperarInteraccionAsync(
+                interactivity, message, ctx.User, null, haySelect: conSelect, waitFor);
 
-            if (response.TimedOut) break;
+            if (componente is null) break;
 
-            await response.Result.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
+            await componente.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
-            pagina = NuevaPagina(response.Result.Id, pagina, totalPaginas);
+            string id = componente.Id;
+            if (id == SelectOpcionTab)
+            {
+                activa = int.Parse(componente.Values[0], CultureInfo.InvariantCulture);
+            }
+            else if (IndiceBoton(id, "vista-") is { } v && v < vistas.Count)
+            {
+                activa = v;
+            }
+            else
+            {
+                (_, _, int pagina, int total) = await CargarActivaAsync();
+                paginaPorVista[activa] = NuevaPagina(id, pagina, total);
+            }
         }
 
-        await ctx.EditResponseAsync(Build(inactivo: true));
+        await ctx.EditResponseAsync(await BuildAsync(inactivo: true));
     }
 
     public const string BotonPrimera = "primera";
@@ -645,15 +630,18 @@ public static class DiscordInteractivity
 
     private const int LimiteComponentesV2 = 40;
 
-    private static int AjustarPorPagina<T>(IReadOnlyList<T> items, int porPagina, Func<T, DiscordComponent> renderItem, bool separarItems, bool headerConThumbnail)
+    private const int MaxBotonesPorFila = 5;
+
+    // Recorta los items por página al máximo que entra en el límite de componentes del mensaje.
+    private static int AjustarPorPagina(ContenidoVista contenido, int porPagina, bool separarItems, bool headerConThumbnail, int costoSelector)
     {
-        if (items.Count == 0) return Math.Max(1, porPagina);
+        if (contenido.Cantidad == 0) return Math.Max(1, porPagina);
 
         // Overhead fijo del container: el propio container, el text display del header, el separador y la
         // fila de botones (acción + los 4 de navegación) por si hay más de una página. Con thumbnail, el
         // header es una section (section + text display + thumbnail).
-        int overhead = 1 + (headerConThumbnail ? 3 : 1) + 1 + 5;
-        int costoItem = ContarComponentes(renderItem(items[0])) + (separarItems ? 1 : 0);
+        int overhead = 1 + (headerConThumbnail ? 3 : 1) + 1 + 5 + costoSelector;
+        int costoItem = ContarComponentes(contenido.RenderItem(0)) + (separarItems ? 1 : 0);
 
         int maximo = Math.Max(1, (LimiteComponentesV2 - overhead) / costoItem);
         return Math.Min(porPagina, maximo);
@@ -681,6 +669,19 @@ public sealed record OpcionTab(string Label, IReadOnlyList<DiscordComponent> Pag
 
 /// <summary>Vista alternativa dentro de una pestaña (ej: el período de un gráfico). Hasta 5 por pestaña.</summary>
 public sealed record VarianteTab(string Label, IReadOnlyList<DiscordComponent> Items, ImagenTab? Imagen = null);
+
+/// <summary>Contenido de una <see cref="VistaPaginada"/>: el item de cada posición se renderiza recién al mostrar su página.</summary>
+public sealed record ContenidoVista(string Header, int Cantidad, Func<int, DiscordComponent> RenderItem, int IndiceInicial = 0, string? Vacio = null);
+
+/// <summary>Listado alternativo de un mismo mensaje: se carga la primera vez que se muestra y se reutiliza después.</summary>
+public sealed class VistaPaginada(string label, Func<Task<ContenidoVista>> cargar)
+{
+    private Task<ContenidoVista>? contenido;
+
+    public string Label { get; } = label;
+
+    public Task<ContenidoVista> ObtenerAsync() => contenido ??= cargar();
+}
 
 /// <summary>Imagen adjunta de una pestaña: se genera la primera vez que se muestra y se reutiliza después.</summary>
 public sealed class ImagenTab(string nombreArchivo, Func<Task<byte[]>> generar)

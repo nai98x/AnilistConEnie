@@ -45,8 +45,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
 
         if (resultados.Count == 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder()
-                .WithContent($"No se encontró el {tipo.ToString().ToLowerInvariant()} `{mediaNombre}`"));
+            await ctx.ResponderErrorAsync($"No se encontró el {tipo.ToString().ToLowerInvariant()} `{mediaNombre}`.");
             return;
         }
 
@@ -59,8 +58,7 @@ public class Anilist(IAnilistClient anilistClient, AnilistService anilistService
         int elegido = await DiscordInteractivity.GetElegidoAsync(ctx, 60, opciones);
         if (elegido <= 0)
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder()
-                .WithContent("Tiempo agotado esperando la selección."));
+            await ctx.ResponderErrorAsync("Se agotó el tiempo para elegir una opción. Vuelve a ejecutar el comando.");
             return;
         }
 

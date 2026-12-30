@@ -37,7 +37,7 @@ public class Premios(IPremiosRepository premiosRepository, DiscordBotService dis
         else
         {
             desc = string.Empty;
-            foreach (IGrouping<int, Premio> premioPorAnio in premios.GroupBy(x => x.Year).OrderBy(y => y.Key))
+            foreach (IGrouping<int, Premio> premioPorAnio in premios.GroupBy(x => x.Year).OrderByDescending(y => y.Key))
             {
                 desc += $"**{premioPorAnio.Key}:**\n";
                 foreach (Premio season in premioPorAnio.OrderBy(x => x.Order))

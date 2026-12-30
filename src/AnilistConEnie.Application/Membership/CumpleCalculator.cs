@@ -44,6 +44,14 @@ public static class CumpleCalculator
         return lista;
     }
 
+    /// <summary>Cuánto falta para el festejo, contado en días calendario desde <paramref name="hoy"/>.</summary>
+    public static string TextoFaltante(DateTime proximo, DateTime hoy) => (proximo.Date - hoy.Date).Days switch
+    {
+        <= 0 => "es hoy",
+        1 => "es mañana",
+        int dias => $"faltan {dias} días"
+    };
+
     /// <summary>El 29/2 en años no bisiestos se corre al 28/2.</summary>
     private static DateTime Fecha(int anio, int mes, int dia) =>
         new(anio, mes, Math.Min(dia, DateTime.DaysInMonth(anio, mes)));

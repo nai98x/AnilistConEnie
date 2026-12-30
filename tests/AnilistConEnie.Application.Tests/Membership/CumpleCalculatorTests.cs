@@ -135,4 +135,14 @@ public class CumpleCalculatorTests
         Assert.Equal(new DateTime(2027, 10, 17), CumpleCalculator.Proximos(cumples, ahora, soloMes: false).Single().Proximo);
         Assert.Empty(CumpleCalculator.Proximos(cumples, ahora, soloMes: true));
     }
+
+    [Theory]
+    [InlineData(17, "es hoy")]
+    [InlineData(18, "es mañana")]
+    [InlineData(19, "faltan 2 días")]
+    [InlineData(31, "faltan 14 días")]
+    public void TextoFaltante_CalendarDays_IgnoresTimeOfDay(int dia, string esperado)
+    {
+        Assert.Equal(esperado, CumpleCalculator.TextoFaltante(new DateTime(2026, 10, dia), new DateTime(2026, 10, 17, 23, 30, 0)));
+    }
 }

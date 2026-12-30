@@ -47,6 +47,7 @@ public class Usuarios(
         await ctx.DeferResponseAsync();
 
         bool month = filtro == FiltroCumple.SoloDelMes;
+        DateTime hoy = RelojServidor.Hoy;
 
         DiscordGuild guild = ctx.Guild!;
         CultureInfo es = CultureInfo.CreateSpecificCulture("es");
@@ -96,7 +97,7 @@ public class Usuarios(
                 string mes = x.Cumple.Proximo.ToString("MMMM", es);
                 return new DiscordSectionComponent(
                     text: $"### {x.Miembro.DisplayName}\n" +
-                          $"Cumple el {dia} {x.Cumple.Proximo.Day} de {mes}" +
+                          $"Cumple el {dia} {x.Cumple.Proximo.Day} de {mes} · {CumpleCalculator.TextoFaltante(x.Cumple.Proximo, hoy)}" +
                           (rangoRoles.EsInactivo(x.Miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
                     accessory: new DiscordThumbnailComponent(x.Miembro.AvatarUrlPreferido()));
             },
@@ -134,13 +135,16 @@ public class Usuarios(
     public async Task SetBirthday(
         SlashCommandContext ctx,
         [Parameter("Dia")] [Description("Día de tu cumpleaños")] [MinMaxValue(1, 31)] int day,
-        [Parameter("Mes")] [Description("Mes de tu cumpleaños (en número)")] [MinMaxValue(1, 12)] int month)
+        [Parameter("Mes")] [Description("Mes de tu cumpleaños")] Mes mes)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
+        int month = (int)mes;
+        string fecha = $"{day} de {((Enum)mes).GetDescription().ToLowerInvariant()}";
+
         if (!CumpleCalculator.EsFechaValida(day, month))
         {
-            await ctx.ResponderErrorAsync($"La fecha `{day}/{month}` no es válida. Ingresa un día y mes reales (ej: 29/2 solo si naciste un año bisiesto).");
+            await ctx.ResponderErrorAsync($"El `{fecha}` no existe. Elige un día que tenga ese mes.");
             return;
         }
 
@@ -153,13 +157,15 @@ public class Usuarios(
             return;
         }
 
+        await ctx.DeferResponseAsync(true);
+
         await usuariosRepository.SetCumple(ctx.Member!.Id, (short)day, (short)month);
 
-        DiscordMessageBuilder builder = new();
+        DiscordWebhookBuilder builder = new();
         builder.AddEmbed(new DiscordEmbedBuilder
         {
             Title = "Cumpleaños registrado con éxito",
-            Description = $"Tu cumpleaños quedó registrado el **{day} de {CultureInfo.GetCultureInfo("es").DateTimeFormat.GetMonthName(month)}**.",
+            Description = $"Tu cumpleaños quedó registrado el **{fecha}**.",
             Color = DiscordColor.Green
         });
 
@@ -170,12 +176,12 @@ public class Usuarios(
             builder.AddEmbed(new DiscordEmbedBuilder
             {
                 Title = "Advertencia",
-                Description = $"El aviso de cumpleaños no saldrá hasta llegar a rango {((Enum)RangoEnum.Casual).GetDescription()} ({xpRangoNecesario})",
+                Description = $"El aviso de cumpleaños no saldrá hasta llegar a rango {((Enum)RangoEnum.Casual).GetDescription()} ({xpRangoNecesario.ToSpanish()} de xp)",
                 Color = DiscordColor.Yellow
             });
         }
 
-        await ctx.RespondAsync(builder);
+        await ctx.EditResponseAsync(builder);
     }
 
     [Command("delete_birthday")]

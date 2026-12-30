@@ -326,6 +326,38 @@ public class DiscordLogService(BotConfiguration config, ILogger<DiscordLogServic
         }
     }
 
+    /// <summary>El texto de la confesión llega por un modal, así que no figura entre los argumentos del comando.</summary>
+    public async Task GrabarLogConfesion(DiscordGuild guild, DiscordUser autor, string confesion, DiscordMessage mensaje)
+    {
+        bool debug = BotEnvironment.EsDebug;
+        if (debug) return;
+
+        try
+        {
+            await guild.Channels[config.Channels.LogChannelInfo].SendMessageAsync(new DiscordEmbedBuilder
+            {
+                Title = "Confesión publicada",
+                Author = new DiscordEmbedBuilder.EmbedAuthor()
+                {
+                    IconUrl = autor.AvatarUrlPreferido(guild),
+                    Name = autor.Username
+                },
+                Description = confesion,
+                Footer = new DiscordEmbedBuilder.EmbedFooter()
+                {
+                    Text = $"ID: {autor.Id}"
+                },
+                Color = DiscordColor.Blurple
+            }
+            .AddField("Usuario", autor.Mention, true)
+            .AddField("Mensaje", mensaje.JumpLink.ToString(), true));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "No se pudo escribir el log de la confesión");
+        }
+    }
+
     /// <summary>Ejecuta un paso de una secuencia sin que su fallo corte los siguientes. Devuelve si terminó bien.</summary>
     public async Task<bool> IntentarAsync(DiscordGuild guild, string contexto, Func<Task> paso)
     {

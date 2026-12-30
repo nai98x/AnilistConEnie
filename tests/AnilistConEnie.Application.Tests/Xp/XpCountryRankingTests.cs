@@ -6,6 +6,36 @@ public class XpCountryRankingTests
 {
     private const ulong OtrosId = 999;
 
+    private static readonly Dictionary<ulong, string> Nombres = new() { [1] = "Argentina", [2] = "Chile" };
+
+    [Fact]
+    public void Build_UsersFromSeveralCountries_SumsPerCountryInDescendingOrder()
+    {
+        List<XpRankEntry> ranking = [new(1, 300, 10), new(2, 250, 20), new(3, 100, 21)];
+        Dictionary<ulong, ulong> paises = new() { [10] = 1, [20] = 2, [21] = 2 };
+
+        IReadOnlyList<CountryXp> result = XpCountryRanking.Build(ranking, paises, Nombres);
+
+        Assert.Equal([new CountryXp(2, "Chile", 350), new CountryXp(1, "Argentina", 300)], result);
+    }
+
+    [Fact]
+    public void Build_UsersWithoutCountryOrXp_AreOmitted()
+    {
+        List<XpRankEntry> ranking = [new(1, 300, 10), new(2, 250, 20), new(3, 0, 21)];
+        Dictionary<ulong, ulong> paises = new() { [10] = 1, [21] = 2 };
+
+        IReadOnlyList<CountryXp> result = XpCountryRanking.Build(ranking, paises, Nombres);
+
+        Assert.Equal([new CountryXp(1, "Argentina", 300)], result);
+    }
+
+    [Fact]
+    public void Build_EmptyRanking_ReturnsEmpty()
+    {
+        Assert.Empty(XpCountryRanking.Build([], new Dictionary<ulong, ulong>(), Nombres));
+    }
+
     [Fact]
     public void BuildChartSeries_MoreCountriesThanSlices_GroupsRestIntoOtros()
     {

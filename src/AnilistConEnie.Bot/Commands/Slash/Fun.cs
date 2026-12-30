@@ -40,6 +40,7 @@ public class Fun(
     DiscordBotService discordBotService,
     RangoRoles rangoRoles,
     FunService funService,
+    DiscordLogService logService,
     BoluditosState boluditosState,
     ConfessionsState confessionsState,
     SubirImagenState subirImagenState,
@@ -54,6 +55,7 @@ public class Fun(
     ILogger<Fun> logger,
     InteractivityExtension interactivity)
 {
+    private const string SinCumpleRegistrado = "No tienes registrado tu cumpleaños en el servidor. Regístralo con `/usuarios set_birthday` y vuelve a intentarlo.";
     private const string FrameLove = "frame-love.png";
     private const string FuckMarryKillTemplate = "fuckmarrykill.png";
 
@@ -288,10 +290,8 @@ public class Fun(
     }
 
     [Command("fuck_marry_kill")]
-    [Description("Juego de cojer casarse o matar")]
-    public async Task FuckMarryKill(
-        SlashCommandContext ctx,
-        [Parameter("SoloMiembrosActivos")] [Description("No saldran usuarios con el rol Inactivo")] bool activo = true)
+    [Description("Juego de Fuck, Marry, Kill")]
+    public async Task FuckMarryKill(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -300,7 +300,7 @@ public class Fun(
         Random rnd = Random.Shared;
 
         List<DiscordMember> miembros = ctx.Guild!.Members.Values
-            .Where(x => !x.IsBot && x.Id != ctx.User.Id && rangoRoles.RangoAPartirDe(ctx.Guild, x, RangoEnum.Tama, activo))
+            .Where(x => !x.IsBot && x.Id != ctx.User.Id && rangoRoles.RangoAPartirDe(ctx.Guild, x, RangoEnum.Tama, true))
             .ToList();
 
         if (miembros.Count < 3)
@@ -334,8 +334,16 @@ public class Fun(
         imagen = ImageHelper.DrawIntoImage(imagen, await client.GetByteArrayAsync(usrCojer.AvatarUrlPreferido()), 643, 26);
         imagen = ImageHelper.DrawIntoImage(imagen, await client.GetByteArrayAsync(usrMatar.AvatarUrlPreferido()), 1260, 26);
 
+        // La elección ya se publicó con Components V2 y un mensaje no puede dejar de usarlos.
         await ctx.EditResponseAsync(new DiscordWebhookBuilder()
-            .WithContent($"# Cojer, casarse o matar\n\n- Se casó con {usrCasarte.DisplayName}\n- Se cojió/folló a {usrCojer.DisplayName}\n- Mató a {usrMatar.DisplayName}\n")
+            .EnableV2Components()
+            .AddContainerComponent(new DiscordContainerComponent(
+            [
+                new DiscordTextDisplayComponent(
+                    $"## Fuck, Marry, Kill\n**{ctx.Member!.DisplayName}** eligió:\n" +
+                    $"- Se casó con **{usrCasarte.DisplayName}**\n- Se cojió/folló a **{usrCojer.DisplayName}**\n- Mató a **{usrMatar.DisplayName}**"),
+                new DiscordMediaGalleryComponent([new DiscordMediaGalleryItem("attachment://imagen.png")])
+            ], color: DiscordEmojiHelper.GetColor()))
             .AddFile("imagen.png", imagen.ToMemoryStream()));
     }
 
@@ -356,11 +364,14 @@ public class Fun(
         while (true)
         {
             DiscordMessage mensaje = await ctx.EditResponseAsync(new DiscordWebhookBuilder()
-                .AddEmbed(new DiscordEmbedBuilder()
-                    .WithTitle("Cojer, casarse o matar")
-                    .WithDescription($"{ctx.User.Mention}, elige a quien te quieres cojer, casarte o matar:\n\n" +
-                                     string.Join("\n", elegidos.Select(x => $"- {x.DisplayName}")) + aviso))
-                .AddActionRowComponent(new DiscordButtonComponent(DiscordButtonStyle.Primary, "btnElegirFMK", "Elegir")));
+                .EnableV2Components()
+                .AddContainerComponent(new DiscordContainerComponent(
+                [
+                    new DiscordTextDisplayComponent($"## Fuck, Marry, Kill\n**{ctx.Member!.DisplayName}**, elige con quién te quieres casar, a quién cojer y a quién matar.{aviso}"),
+                    new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Large),
+                    .. elegidos.Select(x => new DiscordSectionComponent($"### {x.DisplayName}", new DiscordThumbnailComponent(x.AvatarUrlPreferido()))),
+                    new DiscordActionRowComponent([new DiscordButtonComponent(DiscordButtonStyle.Primary, "btnElegirFMK", "Elegir")])
+                ], color: DiscordEmojiHelper.GetColor())));
 
             TimeSpan espera = limite - DateTimeOffset.UtcNow;
             if (espera <= TimeSpan.Zero) return null;
@@ -391,7 +402,7 @@ public class Fun(
     {
         DiscordModalBuilder modal = new DiscordModalBuilder()
             .WithCustomId(modalId)
-            .WithTitle("Cojer, casarse o matar");
+            .WithTitle("Fuck, Marry, Kill");
 
         foreach (DiscordMember miembro in elegidos)
         {
@@ -433,60 +444,40 @@ public class Fun(
         KeyValuePair<int, int> max = puntosPorDia.MaxBy(x => x.Value);
         KeyValuePair<int, int> min = puntosPorDia.MinBy(x => x.Value);
 
-        byte[] gaugeImage = await chartRenderer.RenderAsync(FunCharts.BoludoGauge(value));
-        byte[] mensualImage = await chartRenderer.RenderAsync(FunCharts.BoludoLine(member.DisplayName, puntosPorDia.Keys, puntosPorDia.Values));
-        const string gaugeFile = "boludometrogauge.png";
-        const string mensualFile = "boludometromensual.png";
-
         Dictionary<int, int> puntosPorMes = BoludometroCalculator.GenerarHistorialAnual(ctx.User.Id, hoy.Year, hoy.Month, hoy.Day);
         double promedioAnual = puntosPorMes.Values.Average();
         KeyValuePair<int, int> maxMes = puntosPorMes.MaxBy(x => x.Value);
         KeyValuePair<int, int> minMes = puntosPorMes.MinBy(x => x.Value);
         DateTimeFormatInfo formatoFecha = new CultureInfo("es-ES").DateTimeFormat;
 
-        byte[] anualImage = await chartRenderer.RenderAsync(FunCharts.BoludoLine(member.DisplayName, puntosPorMes.Keys, puntosPorMes.Values));
-        const string anualFile = "boludometroanual.png";
-
         char genero = funService.GetGenero(member);
         DiscordEmoji loreaEste = await DiscordEmojiHelper.GetApplicationEmojiAsync(ctx.Client, config.Emotes.Bot.LoreaEste);
 
-        DiscordEmbed embedDiario = new DiscordEmbedBuilder()
-            .WithTitle("Boludómetro")
-            .WithDescription(funService.BoluditoLevel(loreaEste, member, value))
-            .WithThumbnail(member.AvatarUrlPreferido())
-            .WithImageUrl($"attachment://{gaugeFile}")
-            .Build();
+        string avatar = member.AvatarUrlPreferido();
 
-        DiscordEmbed embedMensual = new DiscordEmbedBuilder()
-            .WithTitle("Boludómetro")
-            .WithDescription(
+        TabV2 Tab(string id, string label, string texto, ImagenTab grafico) =>
+            new(id, label, "## Boludómetro", [new DiscordTextDisplayComponent(texto)], "(Sin datos)", DiscordEmojiHelper.GetColor(), avatar, grafico);
+
+        await DiscordInteractivity.SwitchTabsContainerV2Async(ctx,
+        [
+            Tab("diario", "Diario",
+                funService.BoluditoLevel(loreaEste, member, value),
+                new ImagenTab("boludometrogauge.png", () => chartRenderer.RenderAsync(FunCharts.BoludoGauge(value)))),
+            Tab("mensual", "Mensual",
                 $"**{member.DisplayName}** este mes fue un {promedio:0}% bolud{genero}\n\n" +
                 $"- Su día de menor boludez fue el **{min.Key}/{hoy.Month}** siendo un **{min.Value:0}% bolud{genero}**\n" +
-                $"- Su día de mayor boludez fue el **{max.Key}/{hoy.Month}** siendo un **{max.Value:0}% bolud{genero}**")
-            .WithThumbnail(member.AvatarUrlPreferido())
-            .WithFooter("La gráfica se resetea mensualmente.")
-            .WithImageUrl($"attachment://{mensualFile}")
-            .Build();
-
-        DiscordEmbed embedAnual = new DiscordEmbedBuilder()
-            .WithTitle("Boludómetro")
-            .WithDescription(
+                $"- Su día de mayor boludez fue el **{max.Key}/{hoy.Month}** siendo un **{max.Value:0}% bolud{genero}**\n" +
+                "-# La gráfica se resetea mensualmente.",
+                new ImagenTab("boludometromensual.png",
+                    () => chartRenderer.RenderAsync(FunCharts.BoludoLine(member.DisplayName, puntosPorDia.Keys, puntosPorDia.Values)))),
+            Tab("anual", "Anual",
                 $"**{member.DisplayName}** este año fue un {promedioAnual:0}% bolud{genero}\n\n" +
                 $"- Su mes de menor boludez fue **{formatoFecha.GetMonthName(minMes.Key)}** siendo un **{minMes.Value:0}% bolud{genero}**\n" +
-                $"- Su mes de mayor boludez fue **{formatoFecha.GetMonthName(maxMes.Key)}** siendo un **{maxMes.Value:0}% bolud{genero}**")
-            .WithThumbnail(member.AvatarUrlPreferido())
-            .WithFooter("La gráfica se resetea anualmente.")
-            .WithImageUrl($"attachment://{anualFile}")
-            .Build();
-
-        Dictionary<string, DiscordInteractivity.TabContent> tabs = new()
-        {
-            { "Diario", new DiscordInteractivity.TabContent(embedDiario, gaugeImage, gaugeFile) },
-            { "Mensual", new DiscordInteractivity.TabContent(embedMensual, mensualImage, mensualFile) },
-            { "Anual", new DiscordInteractivity.TabContent(embedAnual, anualImage, anualFile) }
-        };
-
-        await DiscordInteractivity.SwitchTabsAsync(ctx, tabs);
+                $"- Su mes de mayor boludez fue **{formatoFecha.GetMonthName(maxMes.Key)}** siendo un **{maxMes.Value:0}% bolud{genero}**\n" +
+                "-# La gráfica se resetea anualmente.",
+                new ImagenTab("boludometroanual.png",
+                    () => chartRenderer.RenderAsync(FunCharts.BoludoLine(member.DisplayName, puntosPorMes.Keys, puntosPorMes.Values))))
+        ], porPagina: 1);
     }
 
     [Command("boludito_daily")]
@@ -538,7 +529,7 @@ public class Fun(
 
         if (cumple is null || !CumpleCalculator.EsFechaValida(cumple.CumpleDia!.Value, cumple.CumpleMes!.Value))
         {
-            await ctx.ResponderErrorAsync("No tienes registrado tu cumpleaños en el servidor.");
+            await ctx.ResponderErrorAsync(SinCumpleRegistrado);
             return;
         }
 
@@ -627,7 +618,7 @@ public class Fun(
         if (cumple is null || !CumpleCalculator.EsFechaValida(cumple.CumpleDia!.Value, cumple.CumpleMes!.Value))
         {
             string error = usuario.Id == ctx.User.Id
-                ? "No tienes registrado tu cumpleaños en el servidor."
+                ? SinCumpleRegistrado
                 : $"{nombre} no tiene registrado su cumpleaños en el servidor.";
             await ctx.ResponderErrorAsync(error);
             return;
@@ -681,36 +672,62 @@ public class Fun(
     }
 
     [Command("confesion")]
-    [Description("Confiesa algo")]
-    public async Task Confesion(
-        SlashCommandContext ctx,
-        [Parameter("Confesion")] [Description("Lo que quieres confesar")] [MinMaxLength(maxLength: DiscordInteractivity.CaracteresDescripcionEmbed)] string confesion)
+    [Description("Confiesa algo de forma anónima")]
+    public async Task Confesion(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
-        await ctx.DeferResponseAsync(true);
-
+        const string yaConfeso = "Ya confesaste hoy. Podrás volver a hacerlo mañana.";
         if (confessionsState.UserConfessed(ctx.User.Id))
         {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("Ya confesaste hoy!")));
+            await ctx.ResponderErrorAsync(yaConfeso);
+            return;
+        }
+
+        const string campoTexto = "confesion";
+        string modalId = $"modal-{ctx.Interaction.Id}";
+        await ctx.Interaction.CreateResponseAsync(DiscordInteractionResponseType.Modal, new DiscordModalBuilder()
+            .WithCustomId(modalId)
+            .WithTitle("Nueva confesión")
+            .AddTextInput(new DiscordTextInputComponent(campoTexto, "Escribe tu confesión", null, true, DiscordTextInputStyle.Paragraph, 1, MaxLargoConfesion),
+                "Confesión", "Se publica sin tu nombre, pero si reaccionan con la ratita puede revelarse quién la escribió"));
+
+        InteractivityResult<ModalSubmittedEventArgs> modal =
+            await interactivity.WaitForModalAsync(modalId, ctx.User, TimeSpan.FromMinutes(14)).EsperandoUsuario();
+        if (modal.TimedOut) return;
+
+        DiscordInteraction interaccion = modal.Result.Interaction;
+        await interaccion.DeferAsync(true);
+
+        string confesion = DiscordInteractivity.TextoModal(modal.Result, campoTexto);
+        string? error = confesion.Length == 0 ? "La confesión no puede estar vacía."
+            : confessionsState.UserConfessed(ctx.User.Id) ? yaConfeso
+            : null;
+        if (error is not null)
+        {
+            await interaccion.EditOriginalResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(error)));
             return;
         }
 
         DiscordChannel channel = ctx.Guild!.Channels[config.Channels.General];
         DiscordMessage message = await channel.SendMessageAsync(new DiscordEmbedBuilder()
-            .WithTitle("Nueva Confesion")
+            .WithTitle("Nueva Confesión")
             .WithDescription(confesion)
             .WithFooter("Reacciona con una ratita si quieres saber quien lo confesó")
             .WithColor(DiscordColor.Blue)
             .WithImageUrl(imagenes.Confesiones[NumberHelper.GetNumeroRandom(0, imagenes.Confesiones.Count - 1)]));
 
         confessionsState.AddDailyConfessionUser(ctx.User.Id, message.Id);
+        await logService.GrabarLogConfesion(ctx.Guild, ctx.User, confesion, message);
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
+        await interaccion.EditOriginalResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
             .WithColor(DiscordColor.Green)
             .WithTitle("Confesión enviada")
             .WithDescription("Tu confesión fue publicada de forma anónima.")));
     }
+
+    // Máximo de Discord para un campo de texto de un modal.
+    private const int MaxLargoConfesion = 4000;
 
     private List<DiscordMember> CandidatosShip(SlashCommandContext ctx, ulong excluirId) =>
         ctx.Guild!.Members.Values

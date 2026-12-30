@@ -357,7 +357,7 @@ public class Admin(
 
         string confirmacion = $"{string.Join("\n", members.Select(x => $"- {x.Mention}"))}\n{detalle}";
 
-        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(interactivity, interaccion, $"{accionStr} Xp?", confirmacion);
+        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(interactivity, interaccion, $"¿{accionStr} xp?", confirmacion);
 
         List<DiscordMember> aplicados = [], fallidos = [];
 
@@ -493,7 +493,7 @@ public class Admin(
                       $"- Destino: {destino.Mention} ({xpDestino?.Total ?? 0} xp)\n\n" +
                       $"{detalle}\nLa xp de {origen.Mention} no se modifica.";
 
-        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(ctx, "Transferir xp?", desc, borrarMensaje: true);
+        bool confirmed = await DiscordInteractivity.GetSiNoInteractivity(ctx, "¿Transferir xp?", desc, borrarMensaje: true);
 
         if (!confirmed)
         {
@@ -677,9 +677,9 @@ public class Admin(
             .WithColor(DiscordColor.Green)));
     }
 
-    [Command("kick_inactivos")]
-    [Description("Kick de miembros inactivos")]
-    public async Task KickInactivos(SlashCommandContext ctx)
+    [Command("listar_inactivos")]
+    [Description("Lista los miembros inactivos hace meses y con poca experiencia; no expulsa a nadie")]
+    public async Task ListarInactivos(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -688,19 +688,30 @@ public class Admin(
         HashSet<ulong> memberIds = ctx.Guild!.Members.Keys.ToHashSet();
         List<UsuarioActivo> inactivos = await usuariosRepository.GetUsuariosInactivos(memberIds, limpiezaSettings.InactividadMeses);
         Dictionary<ulong, UserXp> xpPorUsuario = await xpUsuariosRepository.ObtenerXpPorUsuario();
-        List<ulong> kickeables = [];
+        DiscordEmoji umaPoints = await DiscordEmojiHelper.GetApplicationEmojiAsync(ctx.Client, config.Emotes.Bot.UmaPoints);
 
-        foreach (DiscordMember member in ctx.Guild.Members.Values.Where(x => !x.IsBot))
+        List<(DiscordMember Miembro, long Xp, DateTime UltimaActividad)> listado = [];
+        foreach (UsuarioActivo inactivo in inactivos.OrderBy(x => x.LastActivity))
         {
-            long xpMiembro = xpPorUsuario.TryGetValue(member.Id, out UserXp? xpUsuario) ? xpUsuario.Total : 0;
-            if (xpMiembro < limpiezaSettings.XpMinimoInactivo && inactivos.Any(x => x.UserId == (long)member.Id))
-                kickeables.Add(member.Id);
+            if (!ctx.Guild.Members.TryGetValue((ulong)inactivo.UserId, out DiscordMember? miembro) || miembro.IsBot) continue;
+
+            long xp = xpPorUsuario.TryGetValue(miembro.Id, out UserXp? xpUsuario) ? xpUsuario.Total : 0;
+            if (xp < limpiezaSettings.XpMinimoInactivo)
+                listado.Add((miembro, xp, inactivo.LastActivity));
         }
 
-        string membersStr = string.Join("\n", kickeables.Select(x => ctx.Guild.Members[x].DisplayName));
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle($"Miembros inactivos hace mas de {limpiezaSettings.InactividadMeses} meses con menos de {limpiezaSettings.XpMinimoInactivo} de xp")
-            .WithDescription(membersStr)));
+        await DiscordInteractivity.PaginarContainerV2Async(
+            ctx,
+            listado,
+            porPagina: 8,
+            header: $"## Miembros inactivos\n" +
+                    $"Sin actividad hace más de {limpiezaSettings.InactividadMeses} meses y con menos de {limpiezaSettings.XpMinimoInactivo.ToSpanish()} {umaPoints}\n" +
+                    (listado.Count == 0 ? "-# (No hay ningún miembro que cumpla estas condiciones)" : $"-# Total: {listado.Count}"),
+            renderItem: x => new DiscordSectionComponent(
+                text: $"### {x.Miembro.DisplayName}\n{x.Miembro.Mention}\n" +
+                      $"Última actividad: {x.UltimaActividad.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} · {x.Xp.ToSpanish()} {umaPoints}",
+                accessory: new DiscordThumbnailComponent(x.Miembro.AvatarUrlPreferido())),
+            color: DiscordColor.Orange);
     }
 
     [Command("anilist_banear")]
@@ -952,14 +963,43 @@ public class Admin(
             return;
         }
 
+        string enlace = Formatter.MaskedUrl(anilistUser.Name, new Uri(anilistUser.SiteUrl));
+        string detalle = $"Se va a vincular a {miembro.Mention} con el perfil {enlace}.";
+
+        List<UsuarioAnilist> vinculados = await usuariosRepository.GetVinculados();
+        UsuarioAnilist? actual = vinculados.Find(x => (ulong)x.UserId == miembro.Id);
+        if (actual is not null)
+            detalle += $"\n- Reemplaza a su {Formatter.MaskedUrl("perfil actual", new Uri(actual.AnilistURL))}.";
+
+        List<UsuarioAnilist> otros = vinculados.FindAll(x => x.AnilistURL == anilistUser.SiteUrl && (ulong)x.UserId != miembro.Id);
+        if (otros.Count > 0)
+            detalle += $"\n- ⚠️ Ese perfil ya está vinculado a {string.Join(", ", otros.Select(x => $"<@{x.UserId}>"))}.";
+
+        DiscordEmbedBuilder perfilEmbed = new DiscordEmbedBuilder()
+            .WithTitle(anilistUser.Name)
+            .WithUrl(anilistUser.SiteUrl)
+            .WithColor(DiscordEmojiHelper.GetColor());
+        if (!string.IsNullOrEmpty(anilistUser.AvatarMedium)) perfilEmbed.WithThumbnail(anilistUser.AvatarMedium);
+        if (!string.IsNullOrEmpty(anilistUser.BannerImage)) perfilEmbed.WithImageUrl(anilistUser.BannerImage);
+
+        bool confirmado = await DiscordInteractivity.GetSiNoInteractivity(
+            ctx, "¿Vincular este perfil?", detalle, perfilEmbed.Build(), borrarMensaje: true);
+
+        if (!confirmado)
+        {
+            await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
+                .WithTitle("Vinculación cancelada")
+                .WithDescription($"No se modificó el AniList de {miembro.Mention}: cancelaste o se agotó el tiempo para confirmar.")
+                .WithColor(DiscordColor.Yellow)));
+            return;
+        }
+
         await anilistService.TerminarVinculacion(ctx.Client, user, miembro, ctx.Guild!, anilistUser, true);
 
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder
-        {
-            Color = DiscordColor.Green,
-            Title = "Perfil guardado",
-            Description = $"Se vinculó el perfil de AniList de {miembro.Mention} correctamente"
-        }));
+        await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().AddEmbed(new DiscordEmbedBuilder()
+            .WithTitle("Perfil guardado")
+            .WithDescription($"Se vinculó a {miembro.Mention} con el perfil {enlace} correctamente.")
+            .WithColor(DiscordColor.Green)));
     }
 
     private async Task<bool> EnsureCanalPermitidoAsync(SlashCommandContext ctx)

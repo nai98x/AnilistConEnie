@@ -112,8 +112,7 @@ public class MessageCreatedHandler(
         #endregion
 
         #region Triggers
-        if ((!args.Author.IsBot && !string.IsNullOrEmpty(args.Message.Content) && args.Channel.Id != config.Channels.ConfigBots && !discordBotService.Debug)
-            || (discordBotService.Debug && args.Message.Author?.Id == config.OwnerId))
+        if (!discordBotService.Debug && !args.Author.IsBot && !string.IsNullOrEmpty(args.Message.Content) && args.Channel.Id != config.Channels.ConfigBots)
         {
             IReadOnlyDictionary<string, Trigger> triggers = triggersState.GetActiveTriggers();
 

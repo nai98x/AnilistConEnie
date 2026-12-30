@@ -60,6 +60,35 @@ public class ChallengeEditorTests
     }
 
     [Fact]
+    public void GruposParaElegir_SeveralCategories_GroupsInCategoryOrderWithAvailableFirst()
+    {
+        List<ChallengeCategoria> categorias = [new() { Id = 1, Nombre = "Segunda", Orden = 2 }, new() { Id = 2, Nombre = "Primera", Orden = 1 }];
+        List<Challenge> challenges =
+        [
+            new() { Nombre = "a cerrado", CategoriaId = 1, Vencimiento = Hoy.AddDays(-5) },
+            new() { Nombre = "b", CategoriaId = 1, Disponible = true },
+            new() { Nombre = "c", CategoriaId = 2, Disponible = true }
+        ];
+
+        List<GrupoCategoria> grupos = ChallengeEditor.GruposParaElegir(challenges, categorias, 25);
+
+        Assert.Equal(["Primera", "Segunda"], grupos.Select(g => g.Categoria));
+        Assert.Equal(["b", "a cerrado"], grupos[1].Challenges.Select(c => c.Nombre));
+    }
+
+    [Fact]
+    public void GruposParaElegir_CategoryOverMaximum_SplitsIntoNumberedGroups()
+    {
+        List<ChallengeCategoria> categorias = [new() { Id = 1, Nombre = "Temáticos" }];
+        List<Challenge> challenges = [.. new[] { "c", "a", "b" }.Select(n => new Challenge { Nombre = n, CategoriaId = 1, Disponible = true })];
+
+        List<GrupoCategoria> grupos = ChallengeEditor.GruposParaElegir(challenges, categorias, 2);
+
+        Assert.Equal(["Temáticos 1/2", "Temáticos 2/2"], grupos.Select(g => g.Categoria));
+        Assert.Equal(["a", "b", "c"], grupos.SelectMany(g => g.Challenges).Select(c => c.Nombre));
+    }
+
+    [Fact]
     public void Validar_ValidDraft_ReturnsNoProblems()
     {
         Assert.Empty(ChallengeEditor.Validar(Valido(), [], Categorias, 0, Hoy));

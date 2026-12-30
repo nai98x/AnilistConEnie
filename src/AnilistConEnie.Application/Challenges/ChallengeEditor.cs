@@ -39,6 +39,23 @@ public static class ChallengeEditor
             .ThenBy(c => c.Nombre, StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
+    /// Los challenges para elegir cuál editar, agrupados por categoría y en el orden de <see cref="OrdenParaElegir"/>.
+    /// Una categoría con más de <paramref name="maximo"/> se parte en varios grupos numerados.
+    /// </summary>
+    public static List<GrupoCategoria> GruposParaElegir(
+        IEnumerable<Challenge> challenges, IEnumerable<ChallengeCategoria> categorias, int maximo)
+    {
+        List<GrupoCategoria> grupos = [];
+        foreach (GrupoCategoria grupo in ChallengeListado.PorCategoria(challenges, categorias))
+        {
+            List<Challenge[]> partes = [.. OrdenParaElegir(grupo.Challenges).Chunk(maximo)];
+            grupos.AddRange(partes.Select((parte, i) => new GrupoCategoria(
+                partes.Count == 1 ? grupo.Categoria : $"{grupo.Categoria} {i + 1}/{partes.Count}", [.. parte])));
+        }
+        return grupos;
+    }
+
+    /// <summary>
     /// Problemas del borrador. <paramref name="maxCompletadosDeUnUsuario"/> es la mayor cantidad de veces que
     /// un mismo usuario ya completó el challenge (0 si es nuevo o nadie lo completó).
     /// </summary>

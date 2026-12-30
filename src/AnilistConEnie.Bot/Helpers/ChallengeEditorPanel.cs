@@ -45,7 +45,7 @@ public class ChallengeEditorPanel(
     private const string SelectCategoria = "challenge-editor-categoria";
     private const string BotonGuardar = "challenge-editor-guardar";
     private const string BotonDescartar = "challenge-editor-descartar";
-    private const string SelectElegirChallenge = "challenge-editor-elegir";
+    private const string PrefijoSelectElegir = "challenge-editor-elegir-";
 
     private const string InputNombre = "nombre";
     private const string InputLink = "link";
@@ -136,13 +136,11 @@ public class ChallengeEditorPanel(
             return null;
         }
 
-        List<Challenge> ordenados = ChallengeEditor.OrdenParaElegir(existentes);
-        int totalPaginas = (ordenados.Count + OpcionesPorSelect - 1) / OpcionesPorSelect;
-        int pagina = 0;
+        List<GrupoCategoria> grupos = ChallengeEditor.GruposParaElegir(existentes, categorias, OpcionesPorSelect);
 
         while (true)
         {
-            DiscordMessage mensaje = await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, cerrado: null));
+            DiscordMessage mensaje = await ancla.EditOriginalResponseAsync(RenderEleccion(grupos, cerrado: null));
 
             TimeSpan restante = limite - DateTimeOffset.UtcNow;
             (ComponentInteractionCreatedEventArgs? componente, _) = restante <= TimeSpan.Zero
@@ -151,36 +149,30 @@ public class ChallengeEditorPanel(
 
             if (componente is null)
             {
-                await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, "Se agotó el tiempo para elegir el challenge."));
+                await ancla.EditOriginalResponseAsync(RenderEleccion(grupos, "Se agotó el tiempo para elegir el challenge."));
                 return null;
             }
 
             await componente.Interaction.CreateResponseAsync(DiscordInteractionResponseType.DeferredMessageUpdate);
 
-            switch (componente.Id)
+            if (componente.Id == BotonDescartar)
             {
-                case SelectElegirChallenge:
-                    Challenge? elegido = long.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out long id)
-                        ? ordenados.Find(x => x.Id == id)
-                        : null;
-                    if (elegido is not null) return elegido;
-                    break;
-                case BotonDescartar:
-                    await ancla.EditOriginalResponseAsync(RenderEleccion(ordenados, categorias, pagina, totalPaginas, "Edición cancelada."));
-                    return null;
-                default:
-                    pagina = DiscordInteractivity.NuevaPagina(componente.Id, pagina, totalPaginas);
-                    break;
+                await ancla.EditOriginalResponseAsync(RenderEleccion(grupos, "Edición cancelada."));
+                return null;
             }
+
+            if (componente.Id.StartsWith(PrefijoSelectElegir, StringComparison.Ordinal)
+                && long.TryParse(componente.Values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out long id)
+                && existentes.Find(x => x.Id == id) is { } elegido)
+                return elegido;
         }
     }
 
-    private static DiscordWebhookBuilder RenderEleccion(
-        List<Challenge> ordenados, List<ChallengeCategoria> categorias, int pagina, int totalPaginas, string? cerrado)
+    private static DiscordWebhookBuilder RenderEleccion(List<GrupoCategoria> grupos, string? cerrado)
     {
-        string texto = "## Editar challenge\nElige el challenge a editar.";
-        if (totalPaginas > 1) texto += $"\n-# Página {pagina + 1}/{totalPaginas} · {ordenados.Count} challenges";
-        if (cerrado is not null) texto = $"## Editar challenge\n-# {cerrado}";
+        string texto = cerrado is null
+            ? "## Editar challenge\nBusca el challenge en el menú de su categoría."
+            : $"## Editar challenge\n-# {cerrado}";
 
         DiscordWebhookBuilder builder = new DiscordWebhookBuilder()
             .EnableV2Components()
@@ -189,32 +181,25 @@ public class ChallengeEditorPanel(
 
         if (cerrado is not null) return builder;
 
-        IEnumerable<DiscordSelectComponentOption> opciones = ordenados
-            .Skip(pagina * OpcionesPorSelect)
-            .Take(OpcionesPorSelect)
-            .Select(c => new DiscordSelectComponentOption(StringHelper.Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c, categorias)));
+        foreach ((int i, GrupoCategoria grupo) in grupos.Index())
+        {
+            builder.AddActionRowComponent(new DiscordSelectComponent(
+                $"{PrefijoSelectElegir}{i}", StringHelper.Recortar($"{grupo.Categoria} ({grupo.Challenges.Count})", 150),
+                grupo.Challenges.Select(c => new DiscordSelectComponentOption(
+                    StringHelper.Recortar(c.Nombre, 100), c.Id.ToString(CultureInfo.InvariantCulture), DescripcionOpcion(c)!))));
+        }
 
-        builder.AddActionRowComponent(new DiscordSelectComponent(SelectElegirChallenge, "Elige un challenge…", opciones));
-
-        List<DiscordButtonComponent> botones = [];
-        if (totalPaginas > 1)
-            botones.AddRange(DiscordInteractivity.BotonesNavegacion(pagina == 0, pagina == totalPaginas - 1));
-        botones.Add(new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Cancelar"));
-        builder.AddActionRowComponent(botones);
+        builder.AddActionRowComponent(new DiscordButtonComponent(DiscordButtonStyle.Danger, BotonDescartar, "Cancelar"));
 
         return builder;
     }
 
-    private static string DescripcionOpcion(Challenge c, List<ChallengeCategoria> categorias)
+    private static string? DescripcionOpcion(Challenge c) => (c.Disponible, c.Vencimiento) switch
     {
-        string estado = (c.Disponible, c.Vencimiento) switch
-        {
-            (true, { } v) => $"Disponible · vence el {v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}",
-            (true, null) => "Disponible · sin límite de tiempo",
-            _ => "No disponible"
-        };
-        return categorias.Find(x => x.Id == c.CategoriaId) is { } categoria ? $"{categoria.Nombre} · {estado}" : estado;
-    }
+        (true, { } v) => $"Disponible · vence el {v.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}",
+        (true, null) => null,
+        _ => "No disponible"
+    };
 
     private async Task EditarAsync(DiscordInteraction ancla, Sesion sesion, DiscordUser usuario, DateTimeOffset limite)
     {
@@ -229,8 +214,9 @@ public class ChallengeEditorPanel(
             TimeSpan restante = limite - DateTimeOffset.UtcNow;
             if (restante <= TimeSpan.Zero) break;
 
+            bool haySelect = sesion.EditandoBadges ? sesion.Borrador.Badges.Count > 1 : sesion.Categorias.Count > 0;
             (ComponentInteractionCreatedEventArgs? componente, ModalSubmittedEventArgs? modal) = await DiscordInteractivity.EsperarInteraccionAsync(
-                interactivity, panel, usuario, modalAbierto?.Id, haySelect: true, restante < Inactividad ? restante : Inactividad);
+                interactivity, panel, usuario, modalAbierto?.Id, haySelect, restante < Inactividad ? restante : Inactividad);
 
             if (modal is not null)
             {

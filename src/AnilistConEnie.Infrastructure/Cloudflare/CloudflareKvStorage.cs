@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Exceptions;
 using Polly;
 using Polly.Retry;
@@ -12,7 +13,7 @@ namespace AnilistConEnie.Infrastructure.Cloudflare;
 
 /// <summary>
 /// Imágenes en un namespace de Workers KV. Las sirve un Worker, que toma de la metadata de cada clave el
-/// Content-Type y el hash (para el ETag).
+/// Content-Type y el hash (para el ETag); la fecha de subida la usa solo el bot.
 /// </summary>
 internal abstract class CloudflareKvStorage(HttpClient http, CloudflareKvCredenciales credenciales, string kvId)
 {
@@ -29,9 +30,12 @@ internal abstract class CloudflareKvStorage(HttpClient http, CloudflareKvCredenc
         })
         .Build();
 
-    public async Task<List<string>> ListarClavesAsync(string prefijo, CancellationToken cancellationToken = default)
+    public async Task<List<string>> ListarClavesAsync(string prefijo, CancellationToken cancellationToken = default) =>
+        [.. (await ListarAsync(prefijo, cancellationToken)).Select(x => x.Clave)];
+
+    public async Task<List<ImagenGuardada>> ListarAsync(string prefijo, CancellationToken cancellationToken = default)
     {
-        List<string> claves = [];
+        List<ImagenGuardada> imagenes = [];
         string? cursor = null;
         do
         {
@@ -39,17 +43,18 @@ internal abstract class CloudflareKvStorage(HttpClient http, CloudflareKvCredenc
             if (!string.IsNullOrEmpty(cursor)) ruta += $"&cursor={Uri.EscapeDataString(cursor)}";
 
             Respuesta respuesta = await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Get, Ruta(ruta)), cancellationToken);
-            claves.AddRange(respuesta.Result.Deserialize<List<Clave>>(JsonSerializerOptions.Web)?.Select(x => x.Name) ?? []);
+            List<Clave> claves = respuesta.Result.Deserialize<List<Clave>>(JsonSerializerOptions.Web) ?? [];
+            imagenes.AddRange(claves.Select(x => new ImagenGuardada(x.Name, x.Metadata?.Fecha)));
             cursor = respuesta.ResultInfo?.Cursor;
         } while (!string.IsNullOrEmpty(cursor));
 
-        return claves;
+        return imagenes;
     }
 
     public async Task SubirAsync(string clave, byte[] contenido, string contentType, CancellationToken cancellationToken = default)
     {
         string hash = Convert.ToHexStringLower(SHA256.HashData(contenido))[..LargoHash];
-        string metadata = JsonSerializer.Serialize(new { tipo = contentType, hash });
+        string metadata = JsonSerializer.Serialize(new { tipo = contentType, hash, fecha = DateTimeOffset.UtcNow });
 
         await EnviarAsync(() => new HttpRequestMessage(HttpMethod.Put, Ruta($"values/{Uri.EscapeDataString(clave)}"))
         {
@@ -60,6 +65,9 @@ internal abstract class CloudflareKvStorage(HttpClient http, CloudflareKvCredenc
             }
         }, cancellationToken);
     }
+
+    public Task EliminarAsync(string clave, CancellationToken cancellationToken = default) =>
+        EnviarAsync(() => new HttpRequestMessage(HttpMethod.Delete, Ruta($"values/{Uri.EscapeDataString(clave)}")), cancellationToken);
 
     private Uri Ruta(string relativa) =>
         new($"{credenciales.ApiUrl.AbsoluteUri.TrimEnd('/')}/accounts/{credenciales.AccountId}/storage/kv/namespaces/{kvId}/{relativa}");
@@ -102,7 +110,9 @@ internal abstract class CloudflareKvStorage(HttpClient http, CloudflareKvCredenc
             ?? throw new ImagenesStorageException("Cloudflare devolvió una respuesta vacía.");
     }
 
-    private sealed record Clave(string Name);
+    private sealed record Clave(string Name, Metadata? Metadata);
+
+    private sealed record Metadata(DateTimeOffset? Fecha);
 
     private sealed record InfoResultado(string? Cursor);
 

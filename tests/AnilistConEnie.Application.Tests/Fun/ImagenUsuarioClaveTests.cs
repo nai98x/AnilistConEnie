@@ -23,4 +23,32 @@ public class ImagenUsuarioClaveTests
     {
         Assert.Equal("https://usuarios.example/1/abc.png", ImagenUsuarioClave.Url(urlBase, "1/abc.png"));
     }
+
+    [Fact]
+    public void Prefijo_UserIdThatStartsAnother_DoesNotMatchOtherUserKeys()
+    {
+        Assert.False("1234/abc.png".StartsWith(ImagenUsuarioClave.Prefijo(123), StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("https://usuarios.example/1/aBc.png")]
+    [InlineData("  https://usuarios.example/1/aBc.png ")]
+    [InlineData("HTTPS://Usuarios.Example/1/aBc.png")]
+    [InlineData("1/aBc.png")]
+    public void DesdeEntrada_LinkOrKey_ReturnsKey(string entrada)
+    {
+        Assert.Equal("1/aBc.png", ImagenUsuarioClave.DesdeEntrada("https://usuarios.example", entrada));
+    }
+
+    [Fact]
+    public void DesdeEntrada_LinkFromAnotherSite_ReturnsItUnchanged()
+    {
+        Assert.Equal("https://otro.example/1/abc.png", ImagenUsuarioClave.DesdeEntrada("https://usuarios.example", "https://otro.example/1/abc.png"));
+    }
+
+    [Fact]
+    public void NombreArchivo_Key_ReturnsNameWithoutUserFolder()
+    {
+        Assert.Equal("abc.png", ImagenUsuarioClave.NombreArchivo("1/abc.png"));
+    }
 }

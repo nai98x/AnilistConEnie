@@ -5,7 +5,7 @@ namespace AnilistConEnie.Application.Fun;
 public enum EstadoSubida { Permitida, EnCooldown, CupoAgotado }
 
 /// <summary>
-/// Límites de <c>/fun subirimagen</c>: una espera entre subidas y un cupo diario por usuario.
+/// Límites de <c>/imagenes subir</c>: una espera entre subidas y un cupo diario por usuario.
 /// </summary>
 public static class SubidaImagenPolicy
 {

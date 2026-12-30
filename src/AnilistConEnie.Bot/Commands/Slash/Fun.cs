@@ -15,7 +15,6 @@ using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Enum;
-using AnilistConEnie.Domain.Exceptions;
 using AnilistConEnie.Domain.Interfaces;
 using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus;
@@ -39,12 +38,9 @@ public class Fun(
     DiscordLogService logService,
     BoluditosState boluditosState,
     ConfessionsState confessionsState,
-    SubidaImagenService subidaImagenService,
-    SubirImagenSettings subirImagenSettings,
     TraduccionSettings traduccionSettings,
     ImagenesSettings imagenes,
     EnlacesSettings enlaces,
-    IImagenesUsuariosStorage imagenesUsuariosStorage,
     IUsuariosRepository usuariosRepository,
     IChartRenderer chartRenderer,
     IHttpClientFactory httpClientFactory,
@@ -229,90 +225,6 @@ public class Fun(
             .EnableV2Components()
             .AddContainerComponent(new DiscordContainerComponent(componentes, color: DiscordColor.HotPink))
             .AddFile("imagen.png", imagen.ToMemoryStream()));
-    }
-
-    [Command("subirimagen")]
-    [Description("Sube una imagen")]
-    public async Task SubirImagen(
-        SlashCommandContext ctx,
-        [Parameter("Imagen")] [Description("Imagen a subir")] DiscordAttachment imagen)
-    {
-        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
-
-        await ctx.DeferResponseAsync(true);
-
-        if (imagen.MediaType is null || !imagen.MediaType.StartsWith("image") || imagen.FileSize > subirImagenSettings.MaxTamanoBytes)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De($"El archivo debe ser una imagen de hasta {subirImagenSettings.MaxTamanoBytes / (1024 * 1024)} MB")));
-            return;
-        }
-
-        DateTime hoy = RelojServidor.Hoy;
-        DateOnly dia = DateOnly.FromDateTime(hoy);
-        ReservaSubida reserva = await subidaImagenService.ReservarAsync(
-            ctx.User.Id, DateTime.UtcNow, dia, TimeSpan.FromMinutes(subirImagenSettings.CooldownMinutos), subirImagenSettings.MaxPorDia);
-        if (reserva.Estado != EstadoSubida.Permitida)
-        {
-            string motivo = reserva.Estado == EstadoSubida.CupoAgotado
-                ? $"Ya subiste {subirImagenSettings.MaxPorDia} imágenes hoy, el máximo por día. Podrás subir más {Formatter.Timestamp(new DateTimeOffset(RelojServidor.DesdeHoraLocal(hoy.AddDays(1))), TimestampFormat.RelativeTime)}."
-                : $"Podrás subir otra imagen {Formatter.Timestamp(new DateTimeOffset(reserva.ProximaPermitida), TimestampFormat.RelativeTime)}.";
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(motivo)));
-            return;
-        }
-
-        string? clave = null;
-        try
-        {
-            clave = await ProcesarSubidaAsync(ctx, imagen);
-        }
-        finally
-        {
-            if (clave is null) await subidaImagenService.DevolverAsync(ctx.User.Id, dia);
-        }
-
-        if (clave is null) return;
-
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(new DiscordEmbedBuilder()
-            .WithTitle("Imagen subida con exito")
-            .WithDescription($"## Url:\n{Formatter.BlockCode(ImagenUsuarioClave.Url(subirImagenSettings.UrlBase, clave))}")
-            .WithImageUrl(imagen.Url!)
-            .WithColor(DiscordColor.Green)));
-    }
-
-    /// <summary>Descarga, comprime y sube la imagen. Devuelve su clave, o null si no se subió y ya se le avisó al usuario.</summary>
-    private async Task<string?> ProcesarSubidaAsync(SlashCommandContext ctx, DiscordAttachment imagen)
-    {
-        HttpClient client = httpClientFactory.CreateClient();
-        client.MaxResponseContentBufferSize = subirImagenSettings.MaxTamanoBytes;
-        byte[] bytes = await client.GetByteArrayAsync(imagen.Url);
-
-        if (ImageHelper.ObtenerFormato(bytes) is not { } formato)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("El archivo no es una imagen válida")));
-            return null;
-        }
-
-        if (CompresorImagen.Comprimir(bytes, formato, subirImagenSettings.LadoMaximo, subirImagenSettings.CalidadWebp) is not { } comprimida)
-        {
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De(
-                "La imagen tiene metadatos, que pueden incluir la ubicación, y no se pudieron quitar. Prueba con una versión más pequeña.")));
-            return null;
-        }
-
-        string clave = ImagenUsuarioClave.Nueva(ctx.User.Id, comprimida.Formato.Extension);
-
-        try
-        {
-            await imagenesUsuariosStorage.SubirAsync(clave, comprimida.Bytes, comprimida.Formato.ContentType);
-        }
-        catch (ImagenesStorageException ex)
-        {
-            logger.LogError(ex, "SubirImagen: no se pudo subir la imagen de {UserId}", ctx.User.Id);
-            await ctx.EditResponseAsync(new DiscordWebhookBuilder().AddEmbed(ErrorEmbed.De("No se pudo subir la imagen. Prueba de nuevo en unos minutos.")));
-            return null;
-        }
-
-        return clave;
     }
 
     [Command("fuck_marry_kill")]

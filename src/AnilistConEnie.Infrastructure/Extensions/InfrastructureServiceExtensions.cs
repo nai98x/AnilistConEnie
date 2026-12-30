@@ -43,7 +43,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton(anilistOAuth);
         services.AddHttpClient<IAnilistOAuthClient, AnilistOAuthClient>(http => http.Timeout = TimeSpan.FromSeconds(30));
 
-        // Imágenes de los badges de challenges y de /subirimagen: Workers KV de Cloudflare.
+        // Imágenes de los badges de challenges y de /imagenes: Workers KV de Cloudflare.
         services.AddSingleton(cloudflareKv);
         services.AddHttpClient<IBadgesStorage, CloudflareBadgesStorage>(http => http.Timeout = TimeSpan.FromSeconds(60));
         services.AddHttpClient<IImagenesUsuariosStorage, CloudflareImagenesUsuariosStorage>(http => http.Timeout = TimeSpan.FromSeconds(60));

@@ -6,7 +6,7 @@ namespace AnilistConEnie.Application.Fun;
 public sealed record ReservaSubida(EstadoSubida Estado, DateTime ProximaPermitida);
 
 /// <summary>
-/// Reserva y devuelve subidas de <c>/fun subirimagen</c>, de a una por vez para que dos simultáneas no pasen el mismo límite.
+/// Reserva y devuelve subidas de <c>/imagenes subir</c>, de a una por vez para que dos simultáneas no pasen el mismo límite.
 /// </summary>
 public sealed class SubidaImagenService(ISubidasImagenRepository repository)
 {

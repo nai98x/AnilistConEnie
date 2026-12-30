@@ -49,8 +49,8 @@ El bot necesita **diez claves** para arrancar, ninguna versionada:
   secreto, pero no va en `appsettings.json` porque el repo es público.
 - `Badges:AccountId`, `Badges:KvId` y `Badges:Token` — cuenta, namespace de Workers KV y token de
   Cloudflare con los que `/challenges set` sube las imágenes de los badges. El token solo necesita el
-  permiso de escritura de *Workers KV Storage*.
-- `SubirImagen:KvId` — namespace de Workers KV donde `/fun subirimagen` guarda las imágenes. Usa la
+  permiso de escritura de *Workers KV Storage*, que también cubre listar y eliminar.
+- `SubirImagen:KvId` — namespace de Workers KV donde `/imagenes subir` guarda las imágenes. Usa la
   cuenta y el token de `Badges`.
 
 Las diez se resuelven por el **mismo mecanismo** (`IConfiguration`): en el servidor por variable de

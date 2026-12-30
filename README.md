@@ -18,7 +18,7 @@
 | **.NET 10** | Lenguaje de programación para toda la solución |
 | **DSharpPlus** | Librería de Discord (se usan paquetes *nightly/preview*) |
 | **PostgreSQL (Dapper)** | Base de datos, *database-first* y accedida vía stored procedures |
-| **Cloudflare (Workers + KV)** | Imágenes de los badges de challenges y de `/subirimagen`, con link fijo |
+| **Cloudflare (Workers + KV)** | Imágenes de los badges de challenges y de `/imagenes`, con link fijo |
 | **AniList GraphQL API** | Datos de animes, mangas y perfiles |
 | **ASP.NET Core (Kestrel) / Tailscale Funnel** | Callback OAuth de la vinculación de AniList |
 | **LibreTranslate** | Traducciones, con una instancia local |
@@ -33,8 +33,8 @@
 | **Discord** | Todo el bot |
 | **AniList** | Perfiles, puntajes, búsquedas y vinculación de cuentas |
 | **Tailscale Funnel** | Publicar el callback de la vinculación de AniList |
-| **Cloudflare** | Imágenes de los badges de challenges y de `/fun subirimagen` |
-| **Firebase Storage** | Imágenes fijas del bot (bienvenida, despedida, cumpleaños, confesiones, etc.) e imágenes antiguas subidas con `/fun subirimagen` |
+| **Cloudflare** | Imágenes de los badges de challenges y de `/imagenes` |
+| **Firebase Storage** | Imágenes fijas del bot (bienvenida, despedida, cumpleaños, confesiones, etc.) e imágenes antiguas subidas por los usuarios |
 | **Sitio del aniversario** | `/aniversario` y avisos de cambios y salidas de participantes |
 | **LibreTranslate** | Traducir mensajes, `/fun horoscopo` y `/fun florida_man` |
 | **Horoscope API** | `/fun horoscopo` |

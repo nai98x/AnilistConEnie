@@ -117,7 +117,7 @@ public static class Program
             : throw new InvalidOperationException("'VinculacionAnilist:ClientSecret' es obligatorio: configuralo via User Secrets (local) o variable de entorno VinculacionAnilist__ClientSecret (servidor)");
         AnilistOAuthCredenciales anilistOAuth = new(vinculacion.ClientId, anilistClientSecret, vinculacion.RedirectUri.OriginalString);
 
-        // Workers KV de Cloudflare: un namespace para las imágenes de los badges de challenges y otro para las de /subirimagen.
+        // Workers KV de Cloudflare: un namespace para las imágenes de los badges de challenges y otro para las de /imagenes.
         CloudflareKvCredenciales cloudflareKv = new(
             new Uri(EnlacesSettings.FromConfiguration(host.Configuration).ApiCloudflare),
             ClaveCloudflare(host.Configuration, "Badges", "AccountId"),

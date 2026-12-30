@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Domain.Enum;
@@ -16,7 +15,6 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("teiou")]
 [Description("Comandos para rango teiou")]
-//[TestCommand]
 public class Teiou(CooldownsSettings cooldownsSettings, RangoRoles rangoRoles, ITeiouCooldownRepository teiouCooldownRepository, DiscordBotService discordBotService)
 {
     private const int MaxLargoNickname = 32;

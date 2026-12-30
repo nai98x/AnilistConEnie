@@ -5,7 +5,6 @@ using AnilistConEnie.Application.Actividad;
 using AnilistConEnie.Application.Grinch;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Application.Xp;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Configuration;
@@ -32,7 +31,6 @@ using Microsoft.Extensions.Logging;
 namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("owner")]
-[TestCommand]
 [RequireOwner]
 public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ImagenesSettings imagenes, ILogger<Owner> logger)
 {

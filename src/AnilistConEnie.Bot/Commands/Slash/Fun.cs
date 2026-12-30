@@ -7,7 +7,6 @@ using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Fun;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Application.Membership;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
@@ -33,7 +32,6 @@ using AnilistConEnie.Bot.Extensions;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-//[TestCommand]
 [Command("fun")]
 public class Fun(
     BotConfiguration config,

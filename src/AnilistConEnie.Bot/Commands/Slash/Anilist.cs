@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using AnilistConEnie.Application.Anilist;
 using AnilistConEnie.Application.Helpers;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Domain.Entities;
 using AnilistConEnie.Domain.Entities.Anilist;
@@ -17,7 +16,6 @@ using AnilistConEnie.Bot.Services;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-//[TestCommand]
 [Command("anilist")]
 public class Anilist(IAnilistClient anilistClient, AnilistService anilistService, IUsuariosRepository usuariosRepository, DiscordBotService discordBotService)
 {

@@ -1,5 +1,4 @@
 using AnilistConEnie.Bot.Commands.Framework.Checks;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Helpers;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.TextCommands;
@@ -8,7 +7,6 @@ using DSharpPlus.Exceptions;
 
 namespace AnilistConEnie.Bot.Commands.Text;
 
-[TestCommand]
 public class Admin
 {
     private const int MaxBotonesPorFila = 5;

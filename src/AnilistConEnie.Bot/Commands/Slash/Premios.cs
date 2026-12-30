@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using AnilistConEnie.Application.Premios;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Domain.Entities;
@@ -18,7 +17,6 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("premios")]
 [Description("Comandos de los premios de temporada del servidor")]
-//[TestCommand]
 public class Premios(IPremiosRepository premiosRepository, DiscordBotService discordBotService)
 {
     [Command("lista")]

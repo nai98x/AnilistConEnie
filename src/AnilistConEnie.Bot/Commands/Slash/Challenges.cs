@@ -4,7 +4,6 @@ using AnilistConEnie.Application.Anilist;
 using AnilistConEnie.Application.Challenges;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Commands.Framework.Choices;
 using AnilistConEnie.Bot.Configuration;
@@ -30,7 +29,6 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("challenges")]
 [Description("Comandos de los challenges del servidor")]
-//[TestCommand]
 public class Challenges(
     IChallengesRepository challengesRepository,
     IXpUsuariosRepository xpUsuariosRepository,

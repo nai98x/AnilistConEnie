@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Extensions;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
@@ -9,7 +8,6 @@ using DSharpPlus.Entities;
 
 namespace AnilistConEnie.Bot.Commands.Slash;
 
-//[TestCommand]
 public class Aniversario(AniversarioService aniversarioService, DiscordBotService discordBotService)
 {
     [Command("aniversario")]

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Helpers;
@@ -22,7 +21,6 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("trigger")]
 [Description("Comandos para triggers")]
-//[TestCommand]
 public class Triggers(ITriggersRepository triggersRepository, TriggersState triggersState, DiscordBotService discordBotService, TriggerEditorPanel triggerEditorPanel)
 {
     [Command("agregar")]

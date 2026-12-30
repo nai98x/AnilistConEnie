@@ -44,8 +44,25 @@ public class DiscordBotService(DiscordClient client, BotConfiguration config, Im
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        if (Debug)
+            await DesregistrarComandosAsync();
+
         logger.LogInformation("Desconectando bot de Discord");
         await client.DisconnectAsync();
+    }
+
+    // El bot de test comparte servidor con el de producción: apagado, sus comandos quedarían duplicados y sin responder.
+    private async Task DesregistrarComandosAsync()
+    {
+        try
+        {
+            await client.BulkOverwriteGuildApplicationCommandsAsync(config.GuildId, []);
+            logger.LogInformation("Comandos del bot de test desregistrados");
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "No se pudieron desregistrar los comandos del bot de test");
+        }
     }
 
     public void SetInicializado()

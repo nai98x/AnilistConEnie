@@ -7,7 +7,6 @@ using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Bot.Commands.Framework.AutoComplete;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Commands.Framework.Choices;
-using AnilistConEnie.Bot.Commands.Framework.Attributes;
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Observabilidad;
@@ -35,7 +34,6 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 [Command("admin")]
 [Description("Comandos de los admins del servidor")]
 [RequireKamiSama]
-//[TestCommand]
 public class Admin(
     BotConfiguration config,
     CooldownsSettings cooldownsSettings,

@@ -89,6 +89,8 @@ public class VinculacionAnilistWeb(VinculacionAnilistState vinculacionState, Vin
                 "Tu cuenta de AniList quedó vinculada. Ya puedes cerrar esta página y volver a Discord.", avisoRevocar: true),
             EstadoVinculacion.PendienteAprobacion => Pagina(HttpStatusCode.OK, "Pendiente de aprobación",
                 "El staff tiene que aprobar la vinculación de tu cuenta. Ya puedes cerrar esta página y volver a Discord.", avisoRevocar: true),
+            EstadoVinculacion.SolicitudYaPendiente => Pagina(HttpStatusCode.Conflict, "Solicitud pendiente",
+                "Ya tienes una solicitud esperando la aprobación del staff, así que esta no se tuvo en cuenta. Ya puedes cerrar esta página y volver a Discord.", avisoRevocar: true),
             EstadoVinculacion.Error => Pagina(HttpStatusCode.BadGateway, "No se pudo vincular",
                 $"{resultado.Error?.TrimEnd('.')}. Vuelve a Discord para intentarlo de nuevo."),
             _ => Pagina(HttpStatusCode.Forbidden, "No se pudo vincular", "No se pudo completar la vinculación.")
@@ -107,6 +109,12 @@ public class VinculacionAnilistWeb(VinculacionAnilistState vinculacionState, Vin
         {
             Title = "Atencion",
             Description = "La cuenta debe ser vinculada manualmente por el staff.",
+            Color = DiscordColor.Yellow
+        },
+        EstadoVinculacion.SolicitudYaPendiente => new DiscordEmbedBuilder
+        {
+            Title = "Solicitud pendiente",
+            Description = "Ya tienes una solicitud esperando la aprobación del staff, así que esta no se tuvo en cuenta.",
             Color = DiscordColor.Yellow
         },
         EstadoVinculacion.Error => ErrorEmbed.De(resultado.Error ?? "Error desconocido"),

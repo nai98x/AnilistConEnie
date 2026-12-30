@@ -25,7 +25,7 @@ public class CompresorImagenTests
     }
 
     private static ImagenComprimida Comprimir(byte[] bytes) =>
-        CompresorImagen.Comprimir(bytes, ImageHelper.ObtenerFormato(bytes)!, LadoMaximo, Calidad);
+        CompresorImagen.Comprimir(bytes, ImageHelper.ObtenerFormato(bytes)!, LadoMaximo, Calidad)!;
 
     private static byte[] ConOrientacion(byte[] jpeg, byte orientacion)
     {
@@ -110,6 +110,35 @@ public class CompresorImagenTests
     }
 
     [Fact]
+    public void Comprimir_LightJpegWithoutMetadata_ReturnsOriginal()
+    {
+        byte[] bytes = Imagen(100, 100, Ruido(), SKEncodedImageFormat.Jpeg, calidad: 5);
+
+        Assert.Same(bytes, Comprimir(bytes).Bytes);
+    }
+
+    [Fact]
+    public void Comprimir_LightJpegWithExif_ReencodesWithoutMetadata()
+    {
+        byte[] bytes = ConOrientacion(Imagen(100, 100, Ruido(), SKEncodedImageFormat.Jpeg, calidad: 5), 1);
+
+        ImagenComprimida resultado = Comprimir(bytes);
+
+        Assert.Equal("webp", resultado.Formato.Extension);
+        Assert.Equal(-1, resultado.Bytes.AsSpan().IndexOf("Exif"u8));
+        Assert.Equal(-1, resultado.Bytes.AsSpan().IndexOf("EXIF"u8));
+    }
+
+    [Fact]
+    public void Comprimir_UndecodableJpegWithExif_ReturnsNull()
+    {
+        byte[] jpeg = ConOrientacion(Imagen(100, 100, Ruido(), SKEncodedImageFormat.Jpeg), 1);
+        byte[] truncada = jpeg[..(jpeg.Length / 2)];
+
+        Assert.Null(CompresorImagen.Comprimir(truncada, new FormatoImagen("jpg", "image/jpeg"), LadoMaximo, Calidad));
+    }
+
+    [Fact]
     public void Comprimir_AnimatedGif_ReturnsOriginal()
     {
         const string cuadro = "21F90401000000002C00000000010001000002024401003B";
@@ -136,6 +165,6 @@ public class CompresorImagenTests
     {
         byte[] bytes = "esto no es una imagen"u8.ToArray();
 
-        Assert.Same(bytes, CompresorImagen.Comprimir(bytes, new FormatoImagen("png", "image/png"), LadoMaximo, Calidad).Bytes);
+        Assert.Same(bytes, CompresorImagen.Comprimir(bytes, new FormatoImagen("png", "image/png"), LadoMaximo, Calidad)!.Bytes);
     }
 }

@@ -47,41 +47,51 @@ jobs:
       - name: Empaquetar artefacto
         run: tar czf publish.tar.gz -C ./publish .
 
+      - name: Configurar SSH
+        env:
+          HOST: ${{ secrets.HOST }}
+          HOST_KEY: ${{ secrets.HOST_KEY }}
+          USERNAME: ${{ secrets.USERNAME }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/deploy
+          printf '%s\n' "$PRIVATE_KEY" | tr -d '\r' > ~/.ssh/deploy
+          printf 'bots %s\n' "$HOST_KEY" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host bots
+            HostName $HOST
+            HostKeyAlias bots
+            StrictHostKeyChecking yes
+            User $USERNAME
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+          EOF
+
       - name: Copiar artefacto al server
-        uses: appleboy/scp-action@917f8b81dfc1ccd331fef9e2d61bdc6c8be94634 # v0.1.7
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.PRIVATE_KEY }}
-          source: publish.tar.gz
-          target: ~/bots
+        run: scp publish.tar.gz bots:bots/publish.tar.gz
 
       - name: Desplegar y reiniciar
-        uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.PRIVATE_KEY }}
-          script: |
-            bash -c '
-              set -e
-              export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-              PAQUETE="$HOME/bots/publish.tar.gz"
-              APP="$HOME/bots/AnilistConEnie-app"
-              NUEVA="$APP.nueva"
-              ANTERIOR="$APP.anterior"
+        run: |
+          ssh bots bash -s <<'EOF'
+          set -e
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          PAQUETE="$HOME/bots/publish.tar.gz"
+          APP="$HOME/bots/AnilistConEnie-app"
+          NUEVA="$APP.nueva"
+          ANTERIOR="$APP.anterior"
 
-              rm -rf "$NUEVA"
-              mkdir -p "$NUEVA"
-              tar xzf "$PAQUETE" -C "$NUEVA"
-              chmod +x "$NUEVA/AnilistConEnie.Bot"
+          rm -rf "$NUEVA"
+          mkdir -p "$NUEVA"
+          tar xzf "$PAQUETE" -C "$NUEVA"
+          chmod +x "$NUEVA/AnilistConEnie.Bot"
 
-              rm -rf "$ANTERIOR"
-              systemctl --user stop anilistconenie || true
-              if [ -d "$APP" ]; then mv "$APP" "$ANTERIOR"; fi
-              mv "$NUEVA" "$APP"
-              if [ -d "$ANTERIOR/logs" ]; then mv "$ANTERIOR/logs" "$APP/logs"; fi
-              systemctl --user start anilistconenie
+          rm -rf "$ANTERIOR"
+          systemctl --user stop anilistconenie || true
+          if [ -d "$APP" ]; then mv "$APP" "$ANTERIOR"; fi
+          mv "$NUEVA" "$APP"
+          if [ -d "$ANTERIOR/logs" ]; then mv "$ANTERIOR/logs" "$APP/logs"; fi
+          systemctl --user start anilistconenie
 
-              rm -f "$PAQUETE"
-            '
+          rm -f "$PAQUETE"
+          EOF

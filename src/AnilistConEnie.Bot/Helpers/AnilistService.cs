@@ -170,6 +170,9 @@ public class AnilistService(ChallengePostsState challengePostsState, FechaEntrad
             return new ResultadoVinculacion(EstadoVinculacion.Baneada);
         }
 
+        if (await anilistApprovalRepository.Obtener((long)user.Id) is not null)
+            return new ResultadoVinculacion(EstadoVinculacion.SolicitudYaPendiente);
+
         AnilistUser anilistUser = new()
         {
             Id = viewer.Id,
@@ -366,6 +369,7 @@ public enum EstadoVinculacion
 {
     Vinculada,
     PendienteAprobacion,
+    SolicitudYaPendiente,
     Baneada,
     Error
 }

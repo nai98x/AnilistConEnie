@@ -206,6 +206,11 @@ public class ComponentInteractionHandler(DiscordBotService discordBotService, Bo
         {
             await args.Interaction.CreateFollowupMessageAsync(new DiscordFollowupMessageBuilder().AsEphemeral().AddEmbed(ErrorEmbed.De("No se encontró la solicitud de vinculación o la misma ya fue revisada")));
         }
+        else if ((ulong)userApproval.MessageId != args.Message.Id)
+        {
+            resolucionesState.Liberar(args.Message.Id);
+            await args.Interaction.CreateFollowupMessageAsync(new DiscordFollowupMessageBuilder().AsEphemeral().AddEmbed(ErrorEmbed.De("Este mensaje no corresponde a la solicitud vigente del usuario. Revisa el mensaje más reciente")));
+        }
         else
         {
             DiscordMember? member = await TryGetMemberAsync(args.Guild, (ulong)discordId);

@@ -11,6 +11,7 @@ Environment=OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 EnvironmentFile=%h/bots/secrets/anilistconenie.env
 Restart=always
 RestartSec=5
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=default.target

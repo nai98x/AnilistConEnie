@@ -136,6 +136,7 @@ public record SubirImagenSettings
     public required int CalidadWebp { get; init; }
     public required long MaxTamanoBytes { get; init; }
     public required int CooldownMinutos { get; init; }
+    public required int MaxPorDia { get; init; }
 
     public static SubirImagenSettings FromConfiguration(IConfiguration configuration)
     {
@@ -147,6 +148,7 @@ public record SubirImagenSettings
             CalidadWebp = section.RequireInt("CalidadWebp"),
             MaxTamanoBytes = section.RequireLong("MaxTamanoBytes"),
             CooldownMinutos = section.RequireInt("CooldownMinutos"),
+            MaxPorDia = section.RequireInt("MaxPorDia"),
         };
     }
 }

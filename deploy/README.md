@@ -172,6 +172,8 @@ El bot hostea el callback con Kestrel, así que además del runtime de .NET nece
 5. En GitHub (Settings → Secrets and variables → Actions), configurar los secrets que usa el deploy
    por SSH/SCP:
    - `HOST` — host o IP del server.
+   - `HOST_KEY` — clave pública del server (salida de `cat /etc/ssh/ssh_host_ed25519_key.pub` en el server).
+     El deploy se corta si no coincide; hay que actualizarla si se reinstala el server.
    - `USERNAME` — usuario SSH (el mismo que corre el servicio de systemd).
    - `PRIVATE_KEY` — clave privada SSH con acceso a ese usuario.
 

@@ -20,7 +20,6 @@ public static class BotServiceExtensions
         services.AddSingleton<BoluditosState>();
         services.AddSingleton<ConfessionsState>();
         services.AddSingleton<ChallengePostsState>();
-        services.AddSingleton<SubirImagenState>();
         services.AddSingleton<FechaEntradaState>();
         services.AddSingleton<ResolucionesState>();
         services.AddSingleton<VinculacionAnilistState>();

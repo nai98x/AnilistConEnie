@@ -17,15 +17,19 @@ public static class CompresorImagen
     /// <summary>
     /// Imagen comprimida, o la original si es animada, demasiado grande para procesarla o si comprimirla no ahorra
     /// lo suficiente. Usa WebP sin pérdida cuando no pesa más que con pérdida (capturas, dibujos de colores planos).
+    /// Una imagen estática con metadatos (EXIF, ubicación) nunca se devuelve original: si no se pudo recodificar, da null.
     /// </summary>
-    public static ImagenComprimida Comprimir(byte[] bytes, FormatoImagen formato, int ladoMaximo, int calidad)
+    public static ImagenComprimida? Comprimir(byte[] bytes, FormatoImagen formato, int ladoMaximo, int calidad)
     {
-        ImagenComprimida original = new(bytes, formato);
 
         using SKData datos = SKData.CreateCopy(bytes);
         using SKCodec? codec = SKCodec.Create(datos);
-        if (codec is null || codec.FrameCount > 1 || EsPngAnimado(bytes) || (long)codec.Info.Width * codec.Info.Height > MaxPixeles)
-            return original;
+        if (codec is null || codec.FrameCount > 1 || EsPngAnimado(bytes))
+            return new ImagenComprimida(bytes, formato);
+
+        bool conMetadatos = TieneMetadatos(bytes, formato);
+        ImagenComprimida? original = conMetadatos ? null : new ImagenComprimida(bytes, formato);
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixeles) return original;
 
         SKImageInfo info = new(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888,
             codec.Info.AlphaType == SKAlphaType.Opaque ? SKAlphaType.Opaque : SKAlphaType.Premul, SKColorSpace.CreateSrgb());
@@ -41,10 +45,19 @@ public static class CompresorImagen
             : pixeles.Encode(new SKWebpEncoderOptions(SKWebpEncoderCompression.Lossless, EsfuerzoSinPerdida));
 
         SKData? mejor = sinPerdida is not null && (conPerdida is null || sinPerdida.Size <= conPerdida.Size) ? sinPerdida : conPerdida;
-        return mejor is not null && mejor.Size <= bytes.Length * (1 - AhorroMinimo)
+        return mejor is not null && (conMetadatos || mejor.Size <= bytes.Length * (1 - AhorroMinimo))
             ? new ImagenComprimida(mejor.ToArray(), new FormatoImagen("webp", "image/webp"))
             : original;
     }
+
+    // Busca las marcas sin recorrer la estructura del archivo: una coincidencia casual solo hace que se recodifique.
+    private static bool TieneMetadatos(ReadOnlySpan<byte> bytes, FormatoImagen formato) => formato.Extension switch
+    {
+        "jpg" => bytes.IndexOf("Exif\0"u8) >= 0 || bytes.IndexOf("http://ns.adobe.com/"u8) >= 0 || bytes.IndexOf("Photoshop 3.0"u8) >= 0,
+        "png" => bytes.IndexOf("eXIf"u8) >= 0 || bytes.IndexOf("tEXt"u8) >= 0 || bytes.IndexOf("zTXt"u8) >= 0 || bytes.IndexOf("iTXt"u8) >= 0,
+        "webp" => bytes.IndexOf("EXIF"u8) >= 0 || bytes.IndexOf("XMP "u8) >= 0,
+        _ => false
+    };
 
     // Skia decodifica solo el primer cuadro de un APNG y no avisa que hay más: lo delata el bloque acTL, previo a los píxeles.
     private static bool EsPngAnimado(ReadOnlySpan<byte> bytes)

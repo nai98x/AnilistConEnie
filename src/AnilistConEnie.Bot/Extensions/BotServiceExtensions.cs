@@ -33,6 +33,7 @@ public static class BotServiceExtensions
         services.AddSingleton<GuildMaintenanceService>();
         services.AddSingleton<GrinchService>();
         services.AddSingleton<BoostService>();
+        services.AddSingleton<UltimoMensajeService>();
         services.AddSingleton<FunService>();
         services.AddSingleton<XpRankService>();
         services.AddSingleton<ChallengesUsuarioService>();

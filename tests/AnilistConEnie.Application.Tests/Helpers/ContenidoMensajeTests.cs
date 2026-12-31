@@ -54,4 +54,22 @@ public class ContenidoMensajeTests
     [InlineData("", 1, false)]
     public void AlcanzaMinimoPalabras_GivenMinimum_ReturnsExpected(string contenido, int minimo, bool esperado) =>
         Assert.Equal(esperado, ContenidoMensaje.AlcanzaMinimoPalabras(contenido, minimo));
+
+    [Theory]
+    [InlineData("chau", true)]
+    [InlineData("?", true)]
+    [InlineData("<3", true)]
+    [InlineData("^^", true)]
+    [InlineData("7", true)]
+    [InlineData("miren esto https://tenor.com/view/gato-123", true)]
+    [InlineData("<:pepega:123456789> jajaja", true)]
+    [InlineData("https://tenor.com/view/gato-123", false)]
+    [InlineData("<https://anilist.co/anime/1> HTTPS://anilist.co", false)]
+    [InlineData("<:pepega:123456789> <@198212314892075009>", false)]
+    [InlineData("😂😂", false)]
+    [InlineData("❤️", false)]
+    [InlineData(":pepega:", false)]
+    [InlineData("", false)]
+    public void TieneTexto_GivenContent_ReturnsExpected(string contenido, bool esperado) =>
+        Assert.Equal(esperado, ContenidoMensaje.TieneTexto(contenido));
 }

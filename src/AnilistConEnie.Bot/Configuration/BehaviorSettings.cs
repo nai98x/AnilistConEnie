@@ -159,6 +159,26 @@ public record SubirImagenSettings
     }
 }
 
+public record DespedidaSettings
+{
+    public required int EsperaIndexadoSegundos { get; init; }
+    public required int TimeoutBusquedaSegundos { get; init; }
+    public required int PaginasBusqueda { get; init; }
+    public required int LargoMaximoCita { get; init; }
+
+    public static DespedidaSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Despedida");
+        return new DespedidaSettings
+        {
+            EsperaIndexadoSegundos = section.RequireInt("EsperaIndexadoSegundos"),
+            TimeoutBusquedaSegundos = section.RequireInt("TimeoutBusquedaSegundos"),
+            PaginasBusqueda = section.RequireInt("PaginasBusqueda"),
+            LargoMaximoCita = section.RequireInt("LargoMaximoCita"),
+        };
+    }
+}
+
 public record BadgesSettings
 {
     public required string UrlBase { get; init; }
@@ -274,6 +294,7 @@ public record EnlacesSettings
     public required string ApiHoroscopo { get; init; }
     public required string ApiFloridaMan { get; init; }
     public required string ApiCloudflare { get; init; }
+    public required string ApiDiscord { get; init; }
 
     public static EnlacesSettings FromConfiguration(IConfiguration configuration)
     {
@@ -285,6 +306,7 @@ public record EnlacesSettings
             ApiHoroscopo = section.RequireUrl("ApiHoroscopo"),
             ApiFloridaMan = section.RequireUrl("ApiFloridaMan"),
             ApiCloudflare = section.RequireUrl("ApiCloudflare"),
+            ApiDiscord = section.RequireUrl("ApiDiscord"),
         };
     }
 }
@@ -400,6 +422,7 @@ public static class BehaviorSettingsExtensions
             .AddSingleton(BadgesSettings.FromConfiguration(configuration))
             .AddSingleton(GrinchSettings.FromConfiguration(configuration))
             .AddSingleton(TraduccionSettings.FromConfiguration(configuration))
+            .AddSingleton(DespedidaSettings.FromConfiguration(configuration))
             .AddSingleton(ImagenesSettings.FromConfiguration(configuration))
             .AddSingleton(EnlacesSettings.FromConfiguration(configuration))
             .AddSingleton(GatewaySettings.FromConfiguration(configuration))

@@ -26,11 +26,15 @@ public class BotConfiguration
         public required ulong Perfiles { get; init; }
         public required ulong Playroom { get; init; }
         public required ulong Moderacion { get; init; }
+        public required ulong Colaboradores { get; init; }
         public required ulong Pdd { get; init; }
         public required ulong Bienvenida { get; init; }
         public required ulong Colores { get; init; }
         public required ulong Teiou { get; init; }
         public required IntercambiosChannelConfiguration Intercambios { get; init; }
+
+        /// <summary>Canales internos: lo que se escribe ahí no se cita en la despedida.</summary>
+        public IReadOnlyList<ulong> SinCita => [Moderacion, ConfigBots, Colaboradores];
 
         public class IntercambiosChannelConfiguration
         {
@@ -96,6 +100,7 @@ public class BotConfiguration
             public required ulong Worrylove { get; init; }
             public required ulong GatoVanguard { get; init; }
             public required ulong LoreaEste { get; init; }
+            public required ulong O7 { get; init; }
         }
 
         public class GuildEmotesConfiguration
@@ -136,6 +141,7 @@ public class BotConfiguration
                 Perfiles = RequireUlong(channels, "Perfiles"),
                 Playroom = RequireUlong(channels, "Playroom"),
                 Moderacion = RequireUlong(channels, "Moderacion"),
+                Colaboradores = RequireUlong(channels, "Colaboradores"),
                 Pdd = RequireUlong(channels, "Pdd"),
                 Bienvenida = RequireUlong(channels, "Bienvenida"),
                 Colores = RequireUlong(channels, "Colores"),
@@ -193,6 +199,7 @@ public class BotConfiguration
                     Worrylove = RequireEmoteBot(emotesBot, "Worrylove"),
                     GatoVanguard = RequireEmoteBot(emotesBot, "GatoVanguard"),
                     LoreaEste = RequireEmoteBot(emotesBot, "LoreaEste"),
+                    O7 = RequireEmoteBot(emotesBot, "O7"),
                 },
                 Guild = new EmotesConfiguration.GuildEmotesConfiguration
                 {

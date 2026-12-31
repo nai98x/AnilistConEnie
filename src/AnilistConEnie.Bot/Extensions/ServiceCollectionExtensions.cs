@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using AnilistConEnie.Bot.Commands.Framework;
 using AnilistConEnie.Bot.Commands.Framework.Checks;
 using AnilistConEnie.Bot.Configuration;
@@ -35,6 +36,13 @@ public static class ServiceCollectionExtensions
             | DiscordIntents.GuildMessages
             | DiscordIntents.GuildMessageReactions
             | DiscordIntents.MessageContents);
+
+        services.AddHttpClient(nameof(UltimoMensajeService), (provider, http) =>
+        {
+            http.BaseAddress = new Uri($"{provider.GetRequiredService<EnlacesSettings>().ApiDiscord}/");
+            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bot", token);
+            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "DiscordBot (https://discord.com, 1.0)");
+        });
 
         services.AddInteractivityExtension(new InteractivityConfiguration
         {

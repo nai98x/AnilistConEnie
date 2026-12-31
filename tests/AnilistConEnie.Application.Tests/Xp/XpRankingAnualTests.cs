@@ -5,9 +5,20 @@ namespace AnilistConEnie.Application.Tests.Xp;
 
 public class XpRankingAnualTests
 {
-    private static readonly Dictionary<long, long> Vacio = [];
+    private const int Tolerancia = 7;
+
+    private static readonly DateOnly Enero2023 = new(2023, 1, 1);
 
     private static XpDiarioExtremos Extremos(long id, DateTime primera) => new() { UserId = id, PrimeraFecha = primera };
+
+    private static XpDiarioVecinos Vecinos(long id, (DateTime Fecha, long Xp)? previa = null, (DateTime Fecha, long Xp)? siguiente = null) => new()
+    {
+        UserId = id,
+        FechaPrevia = previa?.Fecha,
+        XpPrevia = previa?.Xp,
+        FechaSiguiente = siguiente?.Fecha,
+        XpSiguiente = siguiente?.Xp
+    };
 
     [Fact]
     public void AniosDisponibles_HistoryStartsMidYear_ExcludesThatYear()
@@ -56,47 +67,118 @@ public class XpRankingAnualTests
         Assert.Equal(hoy, XpRankingAnual.Fin(2026, hoy));
     }
 
+    [Theory]
+    [InlineData(2022, true)]
+    [InlineData(2024, true)]
+    [InlineData(2025, false)]
+    public void TieneDatosParciales_Year_DependsOnDailyHistoryStart(int anio, bool esperado)
+    {
+        Assert.Equal(esperado, XpRankingAnual.TieneDatosParciales(anio));
+    }
+
+    [Theory]
+    [InlineData(2022, 12, 25, 100L)]
+    [InlineData(2022, 12, 24, null)]
+    public void AcumuladoA_OnlyPreviousCapture_RequiresTolerance(int anio, int mes, int dia, long? esperado)
+    {
+        Assert.Equal(esperado, XpRankingAnual.AcumuladoA(Enero2023, Vecinos(1, previa: (new DateTime(anio, mes, dia), 100)), Tolerancia));
+    }
+
+    [Theory]
+    [InlineData(8, 100L)]
+    [InlineData(9, null)]
+    public void AcumuladoA_OnlyNextCapture_RequiresTolerance(int dia, long? esperado)
+    {
+        Assert.Equal(esperado, XpRankingAnual.AcumuladoA(Enero2023, Vecinos(1, siguiente: (new DateTime(2023, 1, dia), 100)), Tolerancia));
+    }
+
+    [Theory]
+    [InlineData(28, 3, 200L)]
+    [InlineData(30, 5, 100L)]
+    [InlineData(30, 3, 100L)]
+    public void AcumuladoA_BothCapturesInTolerance_ReturnsClosestPreferringPrevious(int diaPrevio, int diaSiguiente, long esperado)
+    {
+        XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2022, 12, diaPrevio), 100), (new DateTime(2023, 1, diaSiguiente), 200));
+
+        Assert.Equal(esperado, XpRankingAnual.AcumuladoA(Enero2023, vecinos, Tolerancia));
+    }
+
+    [Fact]
+    public void AcumuladoA_FarCapturesWithSameXp_ReturnsThatXp()
+    {
+        XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2022, 6, 1), 100), (new DateTime(2023, 9, 1), 100));
+
+        Assert.Equal(100, XpRankingAnual.AcumuladoA(Enero2023, vecinos, Tolerancia));
+    }
+
+    [Fact]
+    public void AcumuladoA_FarCapturesWithDifferentXp_ReturnsNull()
+    {
+        XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2022, 6, 1), 100), (new DateTime(2023, 9, 1), 300));
+
+        Assert.Null(XpRankingAnual.AcumuladoA(Enero2023, vecinos, Tolerancia));
+    }
+
+    [Fact]
+    public void AcumuladoA_OldRecordFromDailyHistory_ReturnsThatXp()
+    {
+        XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2024, 6, 10), 100), (new DateTime(2025, 9, 1), 300));
+
+        Assert.Equal(100, XpRankingAnual.AcumuladoA(new DateOnly(2025, 1, 1), vecinos, Tolerancia));
+    }
+
+    [Fact]
+    public void Acumulados_UnknownUser_IsExcluded()
+    {
+        Dictionary<long, long> acumulados = XpRankingAnual.Acumulados(
+            Enero2023,
+            [Vecinos(1, previa: (new DateTime(2022, 12, 31), 100)), Vecinos(2, previa: (new DateTime(2022, 5, 1), 50))],
+            Tolerancia);
+
+        Assert.Equal(new Dictionary<long, long> { [1] = 100 }, acumulados);
+    }
+
     [Fact]
     public void Build_SeveralUsers_SortsByDeltaDescendingWithRanks()
     {
         Dictionary<long, long> cierres = new() { [1] = 500, [2] = 1000, [3] = 300 };
-        Dictionary<long, long> baselines = new() { [1] = 100, [2] = 900, [3] = 0 };
+        DateTime enero = new(2023, 1, 1);
 
-        IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(cierres, baselines, Vacio);
+        IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
+            2023, cierres, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 900)), Vecinos(3, (enero, 0))], Tolerancia);
 
         Assert.Equal([new XpRankEntry(1, 400, 1), new XpRankEntry(2, 300, 3), new XpRankEntry(3, 100, 2)], ranking);
     }
 
     [Fact]
-    public void Build_UserWithoutBaseline_CountsFromFirstRecord()
+    public void Build_UserWithoutPreviousRecord_CountsFromFirstRecord()
     {
         IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
-            new Dictionary<long, long> { [1] = 62_501 }, Vacio, new Dictionary<long, long> { [1] = 61_724 });
+            2026, new Dictionary<long, long> { [1] = 62_501 }, [Vecinos(1, siguiente: (new DateTime(2026, 6, 27), 61_724))], Tolerancia);
 
         Assert.Equal([new XpRankEntry(1, 777, 1)], ranking);
     }
 
     [Fact]
-    public void Build_UserWithBaseline_IgnoresFirstRecord()
+    public void Build_UserWithOnlyFarPreviousCapture_IsExcluded()
     {
-        IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
-            new Dictionary<long, long> { [1] = 500 }, new Dictionary<long, long> { [1] = 200 }, new Dictionary<long, long> { [1] = 50 });
+        XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2023, 10, 1), 100), (new DateTime(2026, 6, 27), 900));
 
-        Assert.Equal([new XpRankEntry(1, 300, 1)], ranking);
+        Assert.Empty(XpRankingAnual.Build(2026, new Dictionary<long, long> { [1] = 900 }, [vecinos], Tolerancia));
     }
 
     [Fact]
     public void Build_UserWithoutAnyRecord_CountsWholeTotal()
     {
-        Assert.Equal([new XpRankEntry(1, 80, 1)], XpRankingAnual.Build(new Dictionary<long, long> { [1] = 80 }, Vacio, Vacio));
+        Assert.Equal([new XpRankEntry(1, 80, 1)], XpRankingAnual.Build(2026, new Dictionary<long, long> { [1] = 80 }, [], Tolerancia));
     }
 
     [Fact]
     public void Build_NothingGainedOrNegative_IsExcluded()
     {
-        Dictionary<long, long> cierres = new() { [1] = 100, [2] = 100 };
-        Dictionary<long, long> baselines = new() { [1] = 100, [2] = 150 };
+        DateTime enero = new(2023, 1, 1);
 
-        Assert.Empty(XpRankingAnual.Build(cierres, baselines, Vacio));
+        Assert.Empty(XpRankingAnual.Build(
+            2023, new Dictionary<long, long> { [1] = 100, [2] = 100 }, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 150))], Tolerancia));
     }
 }

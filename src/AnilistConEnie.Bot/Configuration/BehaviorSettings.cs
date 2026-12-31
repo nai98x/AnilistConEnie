@@ -69,6 +69,7 @@ public record XpSettings
     public required int CooldownSegundos { get; init; }
     public required int MinimoPalabras { get; init; }
     public required int MultiplicadorAntiguedadMinimaMeses { get; init; }
+    public required int ToleranciaCapturaDias { get; init; }
 
     public static XpSettings FromConfiguration(IConfiguration configuration)
     {
@@ -82,6 +83,7 @@ public record XpSettings
             CooldownSegundos = section.RequireInt("CooldownSegundos"),
             MinimoPalabras = section.RequireInt("MinimoPalabras"),
             MultiplicadorAntiguedadMinimaMeses = section.RequireInt("MultiplicadorAntiguedadMinimaMeses"),
+            ToleranciaCapturaDias = section.RequireInt("ToleranciaCapturaDias"),
         };
     }
 }

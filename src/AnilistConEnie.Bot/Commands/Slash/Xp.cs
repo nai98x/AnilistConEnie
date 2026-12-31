@@ -94,7 +94,8 @@ public class Xp(
         Func<XpRankEntry, double?> promedioDiario,
         string vacio,
         bool cerrado = false,
-        Func<Range, Task>? prepararItems = null)
+        Func<Range, Task>? prepararItems = null,
+        string? aviso = null)
     {
         string RivalName(ulong rivalId) => perfil(rivalId).Nombre;
 
@@ -124,7 +125,7 @@ public class Xp(
         }
 
         return new ContenidoVista(
-            $"## Ranking de experiencia [{titulo.ToUpper()}]\n-# {positionDesc}",
+            $"## Ranking de experiencia [{titulo.ToUpper()}]\n-# {positionDesc}" + (aviso is null ? "" : $"\n-# {aviso}"),
             rankings.Count,
             Fila,
             Math.Max(0, rankings.ToList().FindIndex(rk => rk.UserId == ctx.User.Id)),
@@ -444,9 +445,8 @@ public class Xp(
         await ctx.DeferResponseAsync();
 
         DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
-        List<XpDiarioExtremos> extremos = await xpDiarioRepository.ObtenerExtremos();
-        List<int> anios = [.. XpRankingAnual.AniosDisponibles(extremos, hoy).Take(25)];
-        Dictionary<long, long> primerosRegistros = extremos.ToDictionary(x => x.UserId, x => x.PrimerXp);
+        int tolerancia = xpSettings.ToleranciaCapturaDias;
+        List<int> anios = [.. XpRankingAnual.AniosDisponibles(await xpDiarioRepository.ObtenerExtremos(), hoy).Take(25)];
         Dictionary<ulong, DiscordMember> miembros = ctx.Guild!.Members.Values.ToDictionary(x => x.Id);
         Dictionary<ulong, DiscordUser> exMiembros = [];
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
@@ -468,22 +468,21 @@ public class Xp(
                 : new PerfilRanking("Usuario desconocido", imagenes.Logo, LeyendaExMiembro);
         }
 
-        async Task<Dictionary<long, long>> AcumuladoAsync(DateOnly fecha) =>
-            (await xpDiarioRepository.ObtenerBaseline(fecha)).ToDictionary(x => x.UserId, x => x.Xp);
-
         async Task<ContenidoVista> CargarAsync(int anio)
         {
             DateOnly inicio = new(anio, 1, 1);
+            DateOnly inicioSiguiente = inicio.AddYears(1);
             DateOnly fin = XpRankingAnual.Fin(anio, hoy);
             bool cerrado = anio < hoy.Year;
 
             Dictionary<long, long> cierres = cerrado
-                ? await AcumuladoAsync(inicio.AddYears(1))
+                ? XpRankingAnual.Acumulados(inicioSiguiente, await xpDiarioRepository.ObtenerVecinos(inicioSiguiente), tolerancia)
                 : (await xpUsuariosRepository.ObtenerRanking()).ToDictionary(x => x.UserId, x => x.Total);
             foreach (DiscordMember bot in miembros.Values.Where(x => x.IsBot))
                 cierres.Remove((long)bot.Id);
 
-            IReadOnlyList<XpRankEntry> rankings = XpRankingAnual.Build(cierres, await AcumuladoAsync(inicio), primerosRegistros);
+            IReadOnlyList<XpRankEntry> rankings = XpRankingAnual.Build(
+                anio, cierres, await xpDiarioRepository.ObtenerVecinos(inicio), tolerancia);
 
             RankPosition posicion = XpRanking.ResolvePosition(rankings, ctx.User.Id);
             if (posicion.Kind is RankPositionKind.Behind or RankPositionKind.Leader)
@@ -497,7 +496,8 @@ public class Xp(
                 {
                     foreach (XpRankEntry rk in rankings.Take(rango))
                         await ResolverExMiembroAsync(rk.UserId);
-                });
+                },
+                XpRankingAnual.TieneDatosParciales(anio) ? AvisoDatosParciales : null);
         }
 
         await DiscordInteractivity.PaginarVistasContainerV2Async(
@@ -510,6 +510,8 @@ public class Xp(
     }
 
     private const string LeyendaExMiembro = "*Ya no está en el servidor*";
+
+    private const string AvisoDatosParciales = "⚠️ Datos parciales: puede faltar gente de la que no hay registros suficientes de ese año";
 
     private static XpRangoParcial RangoParcial(TipoXpTopParcialCommand rango) => rango switch
     {

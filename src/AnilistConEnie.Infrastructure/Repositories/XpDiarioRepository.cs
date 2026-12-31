@@ -43,6 +43,15 @@ public class XpDiarioRepository(DbConnectionFactory connectionFactory) : IXpDiar
             commandType: CommandType.StoredProcedure)).AsList();
     }
 
+    public async Task<List<XpDiarioVecinos>> ObtenerVecinos(DateOnly fecha)
+    {
+        using var connection = await connectionFactory.OpenConnectionAsync();
+        return (await connection.QueryAsync<XpDiarioVecinos>(
+            "xp_diario_vecinos",
+            new { p_fecha = fecha },
+            commandType: CommandType.StoredProcedure)).AsList();
+    }
+
     public async Task<List<XpDiarioExtremos>> ObtenerExtremos()
     {
         using var connection = await connectionFactory.OpenConnectionAsync();

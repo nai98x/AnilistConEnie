@@ -8,15 +8,15 @@ public static class XpRankingAnual
     private static readonly DateOnly InicioHistorialDiario = new(2024, 6, 10);
 
     /// <summary>
-    /// Años con historial desde el 1 de enero, del más reciente al más antiguo. El año en curso está
-    /// siempre, aunque el historial haya empezado después.
+    /// Años con historial desde el 1 de enero, del más reciente al más antiguo. El año en curso y el de
+    /// <paramref name="creacionServidor"/> están aunque el historial haya empezado después.
     /// </summary>
-    public static IReadOnlyList<int> AniosDisponibles(IReadOnlyList<XpDiarioExtremos> extremos, DateOnly hoy)
+    public static IReadOnlyList<int> AniosDisponibles(IReadOnlyList<XpDiarioExtremos> extremos, DateOnly creacionServidor, DateOnly hoy)
     {
         if (extremos.Count == 0) return [hoy.Year];
 
         DateTime primera = extremos.Min(x => x.PrimeraFecha);
-        int primerAnio = primera.DayOfYear == 1 ? primera.Year : primera.Year + 1;
+        int primerAnio = primera.DayOfYear == 1 || primera.Year == creacionServidor.Year ? primera.Year : primera.Year + 1;
 
         List<int> anios = [hoy.Year];
         for (int anio = hoy.Year - 1; anio >= primerAnio; anio--)
@@ -24,6 +24,10 @@ public static class XpRankingAnual
 
         return anios;
     }
+
+    /// <summary>Primer día contado del año: el 1 de enero, o el día en que se creó el servidor si fue ese año.</summary>
+    public static DateOnly Inicio(int anio, DateOnly creacionServidor) =>
+        anio == creacionServidor.Year ? creacionServidor : new DateOnly(anio, 1, 1);
 
     /// <summary>Último día contado del año: el 31 de diciembre, u hoy si el año está en curso.</summary>
     public static DateOnly Fin(int anio, DateOnly hoy) => anio < hoy.Year ? new DateOnly(anio, 12, 31) : hoy;
@@ -59,18 +63,22 @@ public static class XpRankingAnual
     /// <summary>
     /// Ranking del XP ganado en un año, solo con quienes ganaron algo: acumulado al cierre menos acumulado
     /// al 1 de enero. Quien no tenía registros a esa fecha cuenta desde el primero; quien los tenía pero sin
-    /// ninguno que sirva queda afuera, porque se le sumaría XP de otro año.
+    /// ninguno que sirva queda afuera, porque se le sumaría XP de otro año. En el año en que se creó el
+    /// servidor todos parten de cero.
     /// </summary>
     public static IReadOnlyList<XpRankEntry> Build(
         int anio,
+        DateOnly creacionServidor,
         IReadOnlyDictionary<long, long> cierres,
         IReadOnlyList<XpDiarioVecinos> vecinosInicio,
         int toleranciaDias)
     {
         DateOnly inicio = new(anio, 1, 1);
-        Dictionary<long, long?> iniciales = vecinosInicio.ToDictionary(
-            x => x.UserId,
-            x => AcumuladoA(inicio, x, toleranciaDias) ?? (x.FechaPrevia is null ? x.XpSiguiente : null));
+        Dictionary<long, long?> iniciales = anio == creacionServidor.Year
+            ? []
+            : vecinosInicio.ToDictionary(
+                x => x.UserId,
+                x => AcumuladoA(inicio, x, toleranciaDias) ?? (x.FechaPrevia is null ? x.XpSiguiente : null));
 
         return [.. cierres
             .Select(x => (UserId: x.Key, Delta: x.Value - (iniciales.TryGetValue(x.Key, out long? inicial) ? inicial : 0)))

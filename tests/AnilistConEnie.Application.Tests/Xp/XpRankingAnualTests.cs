@@ -7,6 +7,8 @@ public class XpRankingAnualTests
 {
     private const int Tolerancia = 7;
 
+    private static readonly DateOnly Creacion = new(2021, 7, 7);
+
     private static readonly DateOnly Enero2023 = new(2023, 1, 1);
 
     private static XpDiarioExtremos Extremos(long id, DateTime primera) => new() { UserId = id, PrimeraFecha = primera };
@@ -24,7 +26,7 @@ public class XpRankingAnualTests
     public void AniosDisponibles_HistoryStartsMidYear_ExcludesThatYear()
     {
         IReadOnlyList<int> anios = XpRankingAnual.AniosDisponibles(
-            [Extremos(1, new DateTime(2025, 3, 1)), Extremos(2, new DateTime(2024, 6, 10))], new DateOnly(2026, 12, 31));
+            [Extremos(1, new DateTime(2025, 3, 1)), Extremos(2, new DateTime(2024, 6, 10))], Creacion, new DateOnly(2026, 12, 31));
 
         Assert.Equal([2026, 2025], anios);
     }
@@ -33,7 +35,7 @@ public class XpRankingAnualTests
     public void AniosDisponibles_HistoryStartsOnJanuaryFirst_IncludesThatYear()
     {
         IReadOnlyList<int> anios = XpRankingAnual.AniosDisponibles(
-            [Extremos(1, new DateTime(2024, 1, 1))], new DateOnly(2026, 5, 10));
+            [Extremos(1, new DateTime(2024, 1, 1))], Creacion, new DateOnly(2026, 5, 10));
 
         Assert.Equal([2026, 2025, 2024], anios);
     }
@@ -42,15 +44,36 @@ public class XpRankingAnualTests
     public void AniosDisponibles_HistoryStartsInCurrentYear_ReturnsCurrentYear()
     {
         IReadOnlyList<int> anios = XpRankingAnual.AniosDisponibles(
-            [Extremos(1, new DateTime(2026, 6, 10))], new DateOnly(2026, 7, 15));
+            [Extremos(1, new DateTime(2026, 6, 10))], Creacion, new DateOnly(2026, 7, 15));
 
         Assert.Equal([2026], anios);
     }
 
     [Fact]
+    public void AniosDisponibles_HistoryStartsInServerCreationYear_IncludesThatYear()
+    {
+        IReadOnlyList<int> anios = XpRankingAnual.AniosDisponibles(
+            [Extremos(1, new DateTime(2021, 7, 9))], Creacion, new DateOnly(2023, 5, 10));
+
+        Assert.Equal([2023, 2022, 2021], anios);
+    }
+
+    [Fact]
     public void AniosDisponibles_NoHistory_ReturnsCurrentYear()
     {
-        Assert.Equal([2026], XpRankingAnual.AniosDisponibles([], new DateOnly(2026, 7, 15)));
+        Assert.Equal([2026], XpRankingAnual.AniosDisponibles([], Creacion, new DateOnly(2026, 7, 15)));
+    }
+
+    [Fact]
+    public void Inicio_ServerCreationYear_ReturnsCreationDate()
+    {
+        Assert.Equal(Creacion, XpRankingAnual.Inicio(2021, Creacion));
+    }
+
+    [Fact]
+    public void Inicio_LaterYear_ReturnsJanuaryFirst()
+    {
+        Assert.Equal(new DateOnly(2022, 1, 1), XpRankingAnual.Inicio(2022, Creacion));
     }
 
     [Fact]
@@ -145,7 +168,7 @@ public class XpRankingAnualTests
         DateTime enero = new(2023, 1, 1);
 
         IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
-            2023, cierres, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 900)), Vecinos(3, (enero, 0))], Tolerancia);
+            2023, Creacion, cierres, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 900)), Vecinos(3, (enero, 0))], Tolerancia);
 
         Assert.Equal([new XpRankEntry(1, 400, 1), new XpRankEntry(2, 300, 3), new XpRankEntry(3, 100, 2)], ranking);
     }
@@ -154,9 +177,18 @@ public class XpRankingAnualTests
     public void Build_UserWithoutPreviousRecord_CountsFromFirstRecord()
     {
         IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
-            2026, new Dictionary<long, long> { [1] = 62_501 }, [Vecinos(1, siguiente: (new DateTime(2026, 6, 27), 61_724))], Tolerancia);
+            2026, Creacion, new Dictionary<long, long> { [1] = 62_501 }, [Vecinos(1, siguiente: (new DateTime(2026, 6, 27), 61_724))], Tolerancia);
 
         Assert.Equal([new XpRankEntry(1, 777, 1)], ranking);
+    }
+
+    [Fact]
+    public void Build_ServerCreationYear_CountsWholeTotal()
+    {
+        IReadOnlyList<XpRankEntry> ranking = XpRankingAnual.Build(
+            2021, Creacion, new Dictionary<long, long> { [1] = 5000 }, [Vecinos(1, siguiente: (new DateTime(2021, 9, 1), 2000))], Tolerancia);
+
+        Assert.Equal([new XpRankEntry(1, 5000, 1)], ranking);
     }
 
     [Fact]
@@ -164,13 +196,13 @@ public class XpRankingAnualTests
     {
         XpDiarioVecinos vecinos = Vecinos(1, (new DateTime(2023, 10, 1), 100), (new DateTime(2026, 6, 27), 900));
 
-        Assert.Empty(XpRankingAnual.Build(2026, new Dictionary<long, long> { [1] = 900 }, [vecinos], Tolerancia));
+        Assert.Empty(XpRankingAnual.Build(2026, Creacion, new Dictionary<long, long> { [1] = 900 }, [vecinos], Tolerancia));
     }
 
     [Fact]
     public void Build_UserWithoutAnyRecord_CountsWholeTotal()
     {
-        Assert.Equal([new XpRankEntry(1, 80, 1)], XpRankingAnual.Build(2026, new Dictionary<long, long> { [1] = 80 }, [], Tolerancia));
+        Assert.Equal([new XpRankEntry(1, 80, 1)], XpRankingAnual.Build(2026, Creacion, new Dictionary<long, long> { [1] = 80 }, [], Tolerancia));
     }
 
     [Fact]
@@ -179,6 +211,6 @@ public class XpRankingAnualTests
         DateTime enero = new(2023, 1, 1);
 
         Assert.Empty(XpRankingAnual.Build(
-            2023, new Dictionary<long, long> { [1] = 100, [2] = 100 }, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 150))], Tolerancia));
+            2023, Creacion, new Dictionary<long, long> { [1] = 100, [2] = 100 }, [Vecinos(1, (enero, 100)), Vecinos(2, (enero, 150))], Tolerancia));
     }
 }

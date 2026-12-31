@@ -445,9 +445,10 @@ public class Xp(
         await ctx.DeferResponseAsync();
 
         DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
+        DateOnly creacionServidor = DateOnly.FromDateTime(RelojServidor.EnHoraLocal(ctx.Guild!.CreationTimestamp.UtcDateTime).DateTime);
         int tolerancia = xpSettings.ToleranciaCapturaDias;
-        List<int> anios = [.. XpRankingAnual.AniosDisponibles(await xpDiarioRepository.ObtenerExtremos(), hoy).Take(25)];
-        Dictionary<ulong, DiscordMember> miembros = ctx.Guild!.Members.Values.ToDictionary(x => x.Id);
+        List<int> anios = [.. XpRankingAnual.AniosDisponibles(await xpDiarioRepository.ObtenerExtremos(), creacionServidor, hoy).Take(25)];
+        Dictionary<ulong, DiscordMember> miembros = ctx.Guild.Members.Values.ToDictionary(x => x.Id);
         Dictionary<ulong, DiscordUser> exMiembros = [];
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
 
@@ -470,8 +471,8 @@ public class Xp(
 
         async Task<ContenidoVista> CargarAsync(int anio)
         {
-            DateOnly inicio = new(anio, 1, 1);
-            DateOnly inicioSiguiente = inicio.AddYears(1);
+            DateOnly inicio = XpRankingAnual.Inicio(anio, creacionServidor);
+            DateOnly inicioSiguiente = new(anio + 1, 1, 1);
             DateOnly fin = XpRankingAnual.Fin(anio, hoy);
             bool cerrado = anio < hoy.Year;
 
@@ -482,7 +483,7 @@ public class Xp(
                 cierres.Remove((long)bot.Id);
 
             IReadOnlyList<XpRankEntry> rankings = XpRankingAnual.Build(
-                anio, cierres, await xpDiarioRepository.ObtenerVecinos(inicio), tolerancia);
+                anio, creacionServidor, cierres, await xpDiarioRepository.ObtenerVecinos(new DateOnly(anio, 1, 1)), tolerancia);
 
             RankPosition posicion = XpRanking.ResolvePosition(rankings, ctx.User.Id);
             if (posicion.Kind is RankPositionKind.Behind or RankPositionKind.Leader)

@@ -43,6 +43,27 @@ public class XpChartsTests
     }
 
     [Fact]
+    public void PromedioMensual_Months_StartsAtZeroWithMarginAbove()
+    {
+        LineChartSpec spec = XpCharts.PromedioMensual([new(new DateTime(2026, 1, 1), 50), new(new DateTime(2026, 2, 1), 100)]);
+
+        Assert.Equal([50d, 100d], spec.Values);
+        Assert.Equal(["01/2026", "02/2026"], spec.XLabels);
+        Assert.Equal(0, spec.Min);
+        Assert.Equal(110, spec.Max, 6);
+        Assert.True(spec.Fill);
+    }
+
+    [Fact]
+    public void PromedioMensual_AllZero_KeepsNonEmptyRange()
+    {
+        LineChartSpec spec = XpCharts.PromedioMensual([new(new DateTime(2026, 1, 1), 0)]);
+
+        Assert.Equal(0, spec.Min);
+        Assert.Equal(10, spec.Max);
+    }
+
+    [Fact]
     public void HistoryAjustado_Points_AddsMarginProportionalToVariation()
     {
         LineChartSpec spec = XpCharts.HistoryAjustado([(95000, new DateTime(2026, 1, 1)), (96000, new DateTime(2026, 1, 8))]);

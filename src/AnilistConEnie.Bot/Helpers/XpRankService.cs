@@ -1,3 +1,4 @@
+using System.Globalization;
 using AnilistConEnie.Application.Charts;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
@@ -16,6 +17,7 @@ namespace AnilistConEnie.Bot.Helpers;
 
 public class XpRankService(
     BotConfiguration config,
+    XpSettings xpSettings,
     RangoRoles rangoRoles,
     XpChartService xpChartService,
     IChartRenderer chartRenderer,
@@ -152,6 +154,25 @@ public class XpRankService(
             EvolucionPeriodo("Mensual", "Último mes", XpTopChartPeriodo.Mensual),
             EvolucionPeriodo("Semanal", "Última semana", XpTopChartPeriodo.Semanal)
         ];
+
+        List<PromedioMes> promedios = XpPromedioMensual.Calcular(chartHistory, xpSettings.PromedioMensualDiasMinimos);
+        if (promedios.Count >= xpSettings.PromedioMensualMesesMinimos)
+        {
+            CultureInfo es = new("es-ES");
+            string NombreMes(PromedioMes promedio) => promedio.Mes.ToString("MMMM 'de' yyyy", es);
+
+            PromedioMes mejor = promedios.MaxBy(x => x.XpPorDia);
+            PromedioMes ultimo = promedios[^1];
+
+            string texto =
+                "### Promedio diario de cada mes\n" +
+                $"- {(esPropio ? "Tu" : "Su")} mejor mes fue **{NombreMes(mejor)}**, con **{mejor.XpPorDia.ToSpanish()}** {umaPoints} por día\n" +
+                $"- En {NombreMes(ultimo)}: **{ultimo.XpPorDia.ToSpanish()}** {umaPoints} por día\n" +
+                $"- Promedio general: **{promedioXp.ToSpanish()}** {umaPoints} por día";
+
+            historial.Add(new VarianteTab("Promedio", [new DiscordTextDisplayComponent(texto)],
+                new ImagenTab("xpchartpromedio.png", () => chartRenderer.RenderAsync(XpCharts.PromedioMensual(promedios)))));
+        }
         #endregion
 
         await DiscordInteractivity.SwitchTabsContainerV2Async(ctx,

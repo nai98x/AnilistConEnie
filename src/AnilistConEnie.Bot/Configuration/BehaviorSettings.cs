@@ -70,6 +70,8 @@ public record XpSettings
     public required int MinimoPalabras { get; init; }
     public required int MultiplicadorAntiguedadMinimaMeses { get; init; }
     public required int ToleranciaCapturaDias { get; init; }
+    public required int PromedioMensualMesesMinimos { get; init; }
+    public required int PromedioMensualDiasMinimos { get; init; }
 
     public static XpSettings FromConfiguration(IConfiguration configuration)
     {
@@ -84,6 +86,8 @@ public record XpSettings
             MinimoPalabras = section.RequireInt("MinimoPalabras"),
             MultiplicadorAntiguedadMinimaMeses = section.RequireInt("MultiplicadorAntiguedadMinimaMeses"),
             ToleranciaCapturaDias = section.RequireInt("ToleranciaCapturaDias"),
+            PromedioMensualMesesMinimos = section.RequireInt("PromedioMensualMesesMinimos"),
+            PromedioMensualDiasMinimos = section.RequireInt("PromedioMensualDiasMinimos"),
         };
     }
 }

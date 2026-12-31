@@ -33,6 +33,13 @@ public static class XpCharts
         return History(points, Math.Max(0, min - margen), max + margen);
     }
 
+    public static LineChartSpec PromedioMensual(IReadOnlyList<PromedioMes> meses) => new(
+        Values: [.. meses.Select(x => x.XpPorDia)],
+        XLabels: [.. meses.Select(x => x.Mes.ToString("MM/yyyy"))],
+        Min: 0,
+        Max: Math.Max(10, meses.Max(x => x.XpPorDia) * 1.1),
+        Fill: true);
+
     public static MultiLineChartSpec TopMultiLine(IReadOnlyList<LineSeries> series, IReadOnlyList<DateTime> labelDates, long min, long max) => new(
         Series: series,
         XLabels: [.. labelDates.Select(d => $"{d.Day}/{d.Month}/{d.Year}")],

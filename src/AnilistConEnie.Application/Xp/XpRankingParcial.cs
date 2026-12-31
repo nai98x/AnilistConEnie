@@ -26,23 +26,34 @@ public static class XpRankingParcial
 
     /// <summary>
     /// Ranking del XP ganado en el período: total actual menos el baseline (acumulado al inicio del
-    /// período; 0 si el usuario no tiene registro previo). Incluye a todos, igual que el ranking
-    /// Total; solo descarta deltas negativos (anomalía de datos).
+    /// período; ver <see cref="XpInicial"/>). Incluye a todos, igual que el ranking Total; solo descarta
+    /// deltas negativos (anomalía de datos).
     /// </summary>
     public static IReadOnlyList<XpRankEntry> Build(
         IReadOnlyList<UserXp> totales,
-        IReadOnlyDictionary<long, long> baselines)
+        IReadOnlyDictionary<long, long> baselines,
+        IReadOnlyDictionary<long, long> primerosRegistros)
     {
         List<XpRankEntry> result = [];
         int rank = 0;
         foreach ((long userId, long delta) in totales
-                     .Select(x => (x.UserId, Delta: x.Total - baselines.GetValueOrDefault(x.UserId)))
+                     .Select(x => (x.UserId, Delta: x.Total - XpInicial(x.UserId, baselines, primerosRegistros)))
                      .Where(x => x.Delta >= 0)
                      .OrderByDescending(x => x.Delta))
             result.Add(new XpRankEntry(++rank, delta, (ulong)userId));
 
         return result;
     }
+
+    /// <summary>
+    /// XP con la que el usuario empezó el período. Sin registro a esa fecha es la de su primer registro y
+    /// no 0, porque quien volvió al servidor o se cargó a posteriori ya trae XP de antes.
+    /// </summary>
+    public static long XpInicial(
+        long userId,
+        IReadOnlyDictionary<long, long> baselines,
+        IReadOnlyDictionary<long, long> primerosRegistros) =>
+        baselines.TryGetValue(userId, out long baseline) ? baseline : primerosRegistros.GetValueOrDefault(userId);
 
     /// <summary>
     /// XP ganado por día en el período: lo ganado dividido por los días transcurridos desde

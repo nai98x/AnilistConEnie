@@ -5,6 +5,8 @@ namespace AnilistConEnie.Application.Tests.Xp;
 
 public class XpRankingParcialTests
 {
+    private static readonly Dictionary<long, long> SinRegistros = [];
+
     private static UserXp User(long id, long total) => new() { UserId = id, Total = total };
 
     [Fact]
@@ -70,7 +72,7 @@ public class XpRankingParcialTests
         List<UserXp> totales = [User(1, 500), User(2, 1000), User(3, 300)];
         Dictionary<long, long> baselines = new() { [1] = 100, [2] = 900, [3] = 0 };
 
-        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines);
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines, SinRegistros);
 
         Assert.Equal(3, ranking.Count);
         Assert.Equal((1, 400L, 1ul), (ranking[0].Rank, ranking[0].Score, ranking[0].UserId));
@@ -79,12 +81,33 @@ public class XpRankingParcialTests
     }
 
     [Fact]
-    public void Build_UserWithoutBaseline_CountsWholeTotal()
+    public void Build_UserWithoutAnyRecord_CountsWholeTotal()
     {
-        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build([User(1, 250)], new Dictionary<long, long>());
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build([User(1, 250)], SinRegistros, SinRegistros);
 
         Assert.Single(ranking);
         Assert.Equal(250, ranking[0].Score);
+    }
+
+    [Fact]
+    public void Build_UserWithoutBaselineButWithFirstRecord_CountsFromFirstRecord()
+    {
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(
+            [User(1, 62_501)], SinRegistros, new Dictionary<long, long> { [1] = 61_724 });
+
+        Assert.Equal([new XpRankEntry(1, 777, 1)], ranking);
+    }
+
+    [Fact]
+    public void XpInicial_WithBaseline_IgnoresFirstRecord()
+    {
+        Assert.Equal(200, XpRankingParcial.XpInicial(1, new Dictionary<long, long> { [1] = 200 }, new Dictionary<long, long> { [1] = 50 }));
+    }
+
+    [Fact]
+    public void XpInicial_WithoutAnyRecord_ReturnsZero()
+    {
+        Assert.Equal(0, XpRankingParcial.XpInicial(1, SinRegistros, SinRegistros));
     }
 
     [Fact]
@@ -93,7 +116,7 @@ public class XpRankingParcialTests
         List<UserXp> totales = [User(1, 100), User(3, 200)];
         Dictionary<long, long> baselines = new() { [1] = 100, [3] = 50 };
 
-        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines);
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines, SinRegistros);
 
         Assert.Equal(2, ranking.Count);
         Assert.Equal((1, 150L, 3ul), (ranking[0].Rank, ranking[0].Score, ranking[0].UserId));
@@ -106,7 +129,7 @@ public class XpRankingParcialTests
         List<UserXp> totales = [User(2, 100), User(3, 200)];
         Dictionary<long, long> baselines = new() { [2] = 150, [3] = 50 };
 
-        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines);
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines, SinRegistros);
 
         Assert.Single(ranking);
         Assert.Equal(3ul, ranking[0].UserId);
@@ -115,7 +138,7 @@ public class XpRankingParcialTests
     [Fact]
     public void Build_EmptyList_ReturnsEmptyRanking()
     {
-        Assert.Empty(XpRankingParcial.Build([], new Dictionary<long, long>()));
+        Assert.Empty(XpRankingParcial.Build([], SinRegistros, SinRegistros));
     }
 
     [Fact]
@@ -124,7 +147,7 @@ public class XpRankingParcialTests
         List<UserXp> totales = [User(1, 500), User(2, 300)];
         Dictionary<long, long> baselines = new() { [1] = 100, [2] = 100 };
 
-        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines);
+        IReadOnlyList<XpRankEntry> ranking = XpRankingParcial.Build(totales, baselines, SinRegistros);
         RankPosition pos = XpRanking.ResolvePosition(ranking, userId: 2);
 
         Assert.Equal(RankPositionKind.Behind, pos.Kind);

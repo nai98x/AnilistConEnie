@@ -529,7 +529,11 @@ public static class DiscordInteractivity
                 componentes.Add(new DiscordTextDisplayComponent(contenido.Vacio));
 
             int inicio = pagina * tamanio;
-            for (int i = inicio; i < Math.Min(inicio + tamanio, contenido.Cantidad); i++)
+            int fin = Math.Min(inicio + tamanio, contenido.Cantidad);
+            if (contenido.PrepararItems is not null)
+                await contenido.PrepararItems(inicio..fin);
+
+            for (int i = inicio; i < fin; i++)
             {
                 if (separarItems && i > inicio)
                     componentes.Add(new DiscordSeparatorComponent(divider: true, spacing: DiscordSeparatorSpacing.Small));
@@ -669,8 +673,12 @@ public sealed record OpcionTab(string Label, IReadOnlyList<DiscordComponent> Pag
 /// <summary>Vista alternativa dentro de una pestaña (ej: el período de un gráfico). Hasta 5 por pestaña.</summary>
 public sealed record VarianteTab(string Label, IReadOnlyList<DiscordComponent> Items, ImagenTab? Imagen = null);
 
-/// <summary>Contenido de una <see cref="VistaPaginada"/>: el item de cada posición se renderiza recién al mostrar su página.</summary>
-public sealed record ContenidoVista(string Header, int Cantidad, Func<int, DiscordComponent> RenderItem, int IndiceInicial = 0, string? Vacio = null);
+/// <summary>
+/// Contenido de una <see cref="VistaPaginada"/>: el item de cada posición se renderiza recién al mostrar su página.
+/// <paramref name="PrepararItems"/> recibe antes las posiciones a mostrar, para cargar lo que necesiten.
+/// </summary>
+public sealed record ContenidoVista(string Header, int Cantidad, Func<int, DiscordComponent> RenderItem, int IndiceInicial = 0, string? Vacio = null,
+    Func<Range, Task>? PrepararItems = null);
 
 /// <summary>Listado alternativo de un mismo mensaje: se carga la primera vez que se muestra y se reutiliza después.</summary>
 public sealed class VistaPaginada(string label, Func<Task<ContenidoVista>> cargar)

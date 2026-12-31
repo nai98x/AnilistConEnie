@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using AnilistConEnie.Application.Charts;
 using AnilistConEnie.Application.Extensions;
 using AnilistConEnie.Application.Helpers;
@@ -16,6 +17,7 @@ using AnilistConEnie.Domain.Interfaces.Repositories;
 using DSharpPlus.Commands;
 using DSharpPlus.Commands.Processors.SlashCommands;
 using DSharpPlus.Entities;
+using DSharpPlus.Exceptions;
 using DSharpPlus.Interactivity;
 using AnilistConEnie.Bot.Extensions;
 
@@ -40,9 +42,7 @@ public class Xp(
 
     [Command("top")]
     [Description("Muestra el ranking de experiencia del servidor")]
-    public async Task Top(
-        SlashCommandContext ctx,
-        [Parameter("Categoria")] [Description("Categoría a mostrar primero; luego puedes cambiarla en el mensaje")] TipoXpTopCommand tipo = TipoXpTopCommand.Total)
+    public async Task Top(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -58,7 +58,7 @@ public class Xp(
                 ? (await xpDiarioRepository.ObtenerExtremos()).ToDictionary(x => (ulong)x.UserId, x => x.GetPromedio(hoy))
                 : [];
 
-            return ContenidoRanking(ctx, ((Enum)categoria).GetDescription(), XpRanking.Build(xp, Categoria(categoria)), miembros, umaPoints,
+            return ContenidoRanking(ctx, ((Enum)categoria).GetDescription(), XpRanking.Build(xp, Categoria(categoria)), id => PerfilDe(miembros[id]), umaPoints,
                 rk => promedios.TryGetValue(rk.UserId, out double promedio) ? promedio : null,
                 "(No hay registros en esta categoría)");
         }
@@ -71,7 +71,6 @@ public class Xp(
             porPagina: 7,
             color: DiscordEmojiHelper.GetColor(),
             separarItems: true,
-            vistaInicial: Array.IndexOf(categorias, tipo),
             headerThumbnail: imagenes.Logo);
     }
 
@@ -90,16 +89,22 @@ public class Xp(
         SlashCommandContext ctx,
         string titulo,
         IReadOnlyList<XpRankEntry> rankings,
-        Dictionary<ulong, DiscordMember> miembros,
+        Func<ulong, PerfilRanking> perfil,
         DiscordEmoji umaPoints,
         Func<XpRankEntry, double?> promedioDiario,
-        string vacio)
+        string vacio,
+        bool cerrado = false,
+        Func<Range, Task>? prepararItems = null)
     {
-        string RivalName(ulong rivalId) => miembros[rivalId].DisplayName;
+        string RivalName(ulong rivalId) => perfil(rivalId).Nombre;
 
         RankPosition pos = XpRanking.ResolvePosition(rankings, ctx.User.Id);
         string positionDesc = pos.Kind switch
         {
+            RankPositionKind.Absent when cerrado => "No participaste en este ranking",
+            RankPositionKind.SoloLeader when cerrado => "Terminaste #1",
+            RankPositionKind.Behind when cerrado => $"Terminaste #{pos.PositionNumber}, a {pos.Diff.ToSpanish()} de xp de {RivalName(pos.RivalUserId)}",
+            RankPositionKind.Leader when cerrado => $"Terminaste #1, con {pos.Diff.ToSpanish()} de xp de ventaja sobre {RivalName(pos.RivalUserId)}",
             RankPositionKind.Absent => "No participas en este ranking",
             RankPositionKind.SoloLeader => "Tu posición es #1",
             RankPositionKind.Behind => $"Tu posición es #{pos.PositionNumber} y te faltan {pos.Diff.ToSpanish()} de xp para alcanzar a {RivalName(pos.RivalUserId)}",
@@ -109,13 +114,13 @@ public class Xp(
         DiscordComponent Fila(int indice)
         {
             XpRankEntry rk = rankings[indice];
-            DiscordMember miembro = miembros[rk.UserId];
+            PerfilRanking usuario = perfil(rk.UserId);
             return new DiscordSectionComponent(
-                text: $"### #{rk.Rank} {miembro.DisplayName}\n" +
+                text: $"### #{rk.Rank} {usuario.Nombre}\n" +
                       $"{rk.Score.ToSpanish()} {umaPoints}" +
                       (promedioDiario(rk) is { } promedio ? $"\n*Promedio diario: {promedio.ToSpanish()}*" : "") +
-                      (rangoRoles.EsInactivo(miembro) ? $"\n{RangoRoles.LeyendaInactivo}" : ""),
-                accessory: new DiscordThumbnailComponent(miembro.AvatarUrlPreferido()));
+                      (usuario.Leyenda is null ? "" : $"\n{usuario.Leyenda}"),
+                accessory: new DiscordThumbnailComponent(usuario.Avatar));
         }
 
         return new ContenidoVista(
@@ -123,8 +128,14 @@ public class Xp(
             rankings.Count,
             Fila,
             Math.Max(0, rankings.ToList().FindIndex(rk => rk.UserId == ctx.User.Id)),
-            vacio);
+            vacio,
+            prepararItems);
     }
+
+    private sealed record PerfilRanking(string Nombre, string Avatar, string? Leyenda);
+
+    private PerfilRanking PerfilDe(DiscordMember miembro) =>
+        new(miembro.DisplayName, miembro.AvatarUrlPreferido(), rangoRoles.EsInactivo(miembro) ? RangoRoles.LeyendaInactivo : null);
 
     [Command("rank")]
     [Description("Muestra el ranking de experiencia de un usuario")]
@@ -311,6 +322,7 @@ public class Xp(
     private async Task<List<VarianteTab>> VariantesPorPeriodoAsync(List<UserXp> xp, string prefijoArchivo, CrearVariante crear)
     {
         List<VarianteTab> variantes = [crear("Histórico", "Histórico", $"{prefijoArchivo}.png", XpRanking.Build(xp, XpRankingCategory.Total))];
+        Dictionary<long, long> primerosRegistros = (await xpDiarioRepository.ObtenerExtremos()).ToDictionary(x => x.UserId, x => x.PrimerXp);
 
         foreach (XpTopChartPeriodo periodo in (XpTopChartPeriodo[])[XpTopChartPeriodo.Anual, XpTopChartPeriodo.Mensual, XpTopChartPeriodo.Semanal])
         {
@@ -318,7 +330,7 @@ public class Xp(
             Dictionary<long, long> baselines = (await xpDiarioRepository.ObtenerBaseline(inicio)).ToDictionary(x => x.UserId, x => x.Xp);
 
             variantes.Add(crear(periodo.ToString(), DescripcionPeriodo(periodo), $"{prefijoArchivo}{periodo.ToString().ToLowerInvariant()}.png",
-                XpRankingParcial.Build(xp, baselines)));
+                XpRankingParcial.Build(xp, baselines, primerosRegistros)));
         }
 
         return variantes;
@@ -388,9 +400,7 @@ public class Xp(
 
     [Command("top_parcial")]
     [Description("Muestra el ranking de experiencia ganada en el período en curso")]
-    public async Task TopPorFecha(
-        SlashCommandContext ctx,
-        [Parameter("Rango")] [Description("Período a mostrar primero; luego puedes cambiarlo en el mensaje")] TipoXpTopParcialCommand rango = TipoXpTopParcialCommand.Mensual)
+    public async Task TopPorFecha(SlashCommandContext ctx)
     {
         if (!await ctx.BotInicializadoAsync(discordBotService)) return;
 
@@ -399,6 +409,7 @@ public class Xp(
         (List<UserXp> xp, Dictionary<ulong, DiscordMember> miembros) = await xpUsuariosRepository.ObtenerRankingConMiembros(ctx.Guild!);
         DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
         DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
+        Dictionary<long, long> primerosRegistros = (await xpDiarioRepository.ObtenerExtremos()).ToDictionary(x => x.UserId, x => x.PrimerXp);
 
         async Task<ContenidoVista> CargarAsync(TipoXpTopParcialCommand periodo)
         {
@@ -406,7 +417,7 @@ public class Xp(
             Dictionary<long, long> baselines = (await xpDiarioRepository.ObtenerBaseline(inicio))
                 .ToDictionary(x => x.UserId, x => x.Xp);
 
-            return ContenidoRanking(ctx, ((Enum)periodo).GetDescription(), XpRankingParcial.Build(xp, baselines), miembros, umaPoints,
+            return ContenidoRanking(ctx, ((Enum)periodo).GetDescription(), XpRankingParcial.Build(xp, baselines, primerosRegistros), id => PerfilDe(miembros[id]), umaPoints,
                 rk => periodo == TipoXpTopParcialCommand.Diario ? null : XpRankingParcial.PromedioDiario(rk.Score, inicio, hoy),
                 "(Todavía no hay experiencia ganada en este período)");
         }
@@ -420,9 +431,85 @@ public class Xp(
             porPagina: 7,
             color: DiscordEmojiHelper.GetColor(),
             separarItems: true,
-            vistaInicial: Array.IndexOf(periodos, rango),
+            vistaInicial: Array.IndexOf(periodos, TipoXpTopParcialCommand.Mensual),
             headerThumbnail: imagenes.Logo);
     }
+
+    [Command("top_anual")]
+    [Description("Muestra el ranking de experiencia ganada en un año, incluidos quienes ya se fueron")]
+    public async Task TopAnual(SlashCommandContext ctx)
+    {
+        if (!await ctx.BotInicializadoAsync(discordBotService)) return;
+
+        await ctx.DeferResponseAsync();
+
+        DateOnly hoy = DateOnly.FromDateTime(RelojServidor.Hoy);
+        List<XpDiarioExtremos> extremos = await xpDiarioRepository.ObtenerExtremos();
+        List<int> anios = [.. XpRankingAnual.AniosDisponibles(extremos, hoy).Take(25)];
+        Dictionary<long, long> primerosRegistros = extremos.ToDictionary(x => x.UserId, x => x.PrimerXp);
+        Dictionary<ulong, DiscordMember> miembros = ctx.Guild!.Members.Values.ToDictionary(x => x.Id);
+        Dictionary<ulong, DiscordUser> exMiembros = [];
+        DiscordEmoji umaPoints = await UmaPointsAsync(ctx);
+
+        async Task ResolverExMiembroAsync(ulong id)
+        {
+            if (miembros.ContainsKey(id) || exMiembros.ContainsKey(id)) return;
+
+            try { exMiembros[id] = await ctx.Client.GetUserAsync(id); }
+            catch (NotFoundException) { }
+        }
+
+        PerfilRanking Perfil(ulong id)
+        {
+            if (miembros.TryGetValue(id, out DiscordMember? miembro)) return PerfilDe(miembro);
+
+            return exMiembros.TryGetValue(id, out DiscordUser? usuario)
+                ? new PerfilRanking(usuario.GlobalName ?? usuario.Username, usuario.AvatarUrl, LeyendaExMiembro)
+                : new PerfilRanking("Usuario desconocido", imagenes.Logo, LeyendaExMiembro);
+        }
+
+        async Task<Dictionary<long, long>> AcumuladoAsync(DateOnly fecha) =>
+            (await xpDiarioRepository.ObtenerBaseline(fecha)).ToDictionary(x => x.UserId, x => x.Xp);
+
+        async Task<ContenidoVista> CargarAsync(int anio)
+        {
+            DateOnly inicio = new(anio, 1, 1);
+            DateOnly fin = XpRankingAnual.Fin(anio, hoy);
+            bool cerrado = anio < hoy.Year;
+
+            Dictionary<long, long> cierres = cerrado
+                ? await AcumuladoAsync(inicio.AddYears(1))
+                : (await xpUsuariosRepository.ObtenerRanking()).ToDictionary(x => x.UserId, x => x.Total);
+            foreach (DiscordMember bot in miembros.Values.Where(x => x.IsBot))
+                cierres.Remove((long)bot.Id);
+
+            IReadOnlyList<XpRankEntry> rankings = XpRankingAnual.Build(cierres, await AcumuladoAsync(inicio), primerosRegistros);
+
+            RankPosition posicion = XpRanking.ResolvePosition(rankings, ctx.User.Id);
+            if (posicion.Kind is RankPositionKind.Behind or RankPositionKind.Leader)
+                await ResolverExMiembroAsync(posicion.RivalUserId);
+
+            return ContenidoRanking(ctx, anio.ToString(CultureInfo.InvariantCulture), rankings, Perfil, umaPoints,
+                rk => XpRankingParcial.PromedioDiario(rk.Score, inicio, fin),
+                "(Todavía no hay experiencia ganada en este año)",
+                cerrado,
+                async rango =>
+                {
+                    foreach (XpRankEntry rk in rankings.Take(rango))
+                        await ResolverExMiembroAsync(rk.UserId);
+                });
+        }
+
+        await DiscordInteractivity.PaginarVistasContainerV2Async(
+            ctx,
+            [.. anios.Select(x => new VistaPaginada(x.ToString(CultureInfo.InvariantCulture), () => CargarAsync(x)))],
+            porPagina: 7,
+            color: DiscordEmojiHelper.GetColor(),
+            separarItems: true,
+            headerThumbnail: imagenes.Logo);
+    }
+
+    private const string LeyendaExMiembro = "*Ya no está en el servidor*";
 
     private static XpRangoParcial RangoParcial(TipoXpTopParcialCommand rango) => rango switch
     {

@@ -184,6 +184,7 @@ public record StarboardSettings
     public required int EstrellasMinimas { get; init; }
     public required bool ContarEstrellaDelAutor { get; init; }
     public required int LargoMaximoRespondido { get; init; }
+    public required int MensajesEnTop { get; init; }
 
     public static StarboardSettings FromConfiguration(IConfiguration configuration)
     {
@@ -193,6 +194,7 @@ public record StarboardSettings
             EstrellasMinimas = section.RequireInt("EstrellasMinimas"),
             ContarEstrellaDelAutor = section.RequireBool("ContarEstrellaDelAutor"),
             LargoMaximoRespondido = section.RequireInt("LargoMaximoRespondido"),
+            MensajesEnTop = section.RequireInt("MensajesEnTop"),
         };
     }
 }

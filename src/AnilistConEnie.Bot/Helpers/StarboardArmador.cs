@@ -211,7 +211,7 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
     }
 
     // JumpLink apunta a un MD si el hilo no está en caché.
-    private static string Link(DiscordGuild guild, ulong canalId, ulong mensajeId) =>
+    public static string Link(DiscordGuild guild, ulong canalId, ulong mensajeId) =>
         $"https://discord.com/channels/{guild.Id}/{canalId}/{mensajeId}";
 
     public static string Texto(DiscordMessage mensaje)

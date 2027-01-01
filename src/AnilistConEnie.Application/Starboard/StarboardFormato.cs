@@ -7,7 +7,22 @@ namespace AnilistConEnie.Application.Starboard;
 public static partial class StarboardFormato
 {
     public static string Encabezado(int estrellas, string link) =>
-        $"{Emoji(estrellas)} **{estrellas.ToString(CultureInfo.InvariantCulture)}** | {link}";
+        $"{Estrellas(estrellas)} | {link}";
+
+    public static string Estrellas(int estrellas) =>
+        $"{Emoji(estrellas)} **{estrellas.ToString(CultureInfo.InvariantCulture)}**";
+
+    /// <summary>El texto en una sola línea para los listados, sin links ni marcas que le cambien el tamaño.</summary>
+    public static string Resumen(string texto, int largoMaximo)
+    {
+        if (texto.Length == 0 || StarboardMultimedia.EsSoloLinks(texto)) return "*(imagen, video o link)*";
+
+        string linea = string.Join(' ', StarboardMultimedia.QuitarLinks(LinkConTexto().Replace(texto, "$1"))
+            .Split('\n')
+            .Select(x => MarcaDeLinea().Replace(x, string.Empty).Trim())
+            .Where(x => x.Length > 0));
+        return CitaMensaje.Recortar(linea, largoMaximo);
+    }
 
     /// <summary>Une las partes del mensaje que tengan texto (contenido, embeds, encuesta), separadas por una línea en blanco.</summary>
     public static string UnirTextos(IEnumerable<string?> partes) =>
@@ -60,6 +75,12 @@ public static partial class StarboardFormato
 
     [GeneratedRegex(@"#\d{4}(?= 🤖$|$)")]
     private static partial Regex Discriminador();
+
+    [GeneratedRegex(@"^\s*(?:(?:#{1,3}|-#|>{1,3}|[-*])\s+)+")]
+    private static partial Regex MarcaDeLinea();
+
+    [GeneratedRegex(@"\[([^\]]+)\]\(<?https?://[^)\s]+\)", RegexOptions.IgnoreCase)]
+    private static partial Regex LinkConTexto();
 
     [GeneratedRegex("^(?:Replying to|Respondiendo a) ")]
     private static partial Regex PrefijoRespuesta();

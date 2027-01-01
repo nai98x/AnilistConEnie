@@ -78,4 +78,14 @@ public class StarboardFormatoTests
     [Fact]
     public void SinEmbeds_VideoOnlyInReply_KeepsLinkOnlyText() =>
         Assert.Equal("cabeza\nresp\n**Nai**\n>>> https://anilist.co", StarboardFormato.SinEmbeds("cabeza", "resp", "Nai", "https://anilist.co", null, 2000));
+
+    [Theory]
+    [InlineData("", "*(imagen, video o link)*")]
+    [InlineData("https://tenor.com/view/a ||https://youtu.be/b||", "*(imagen, video o link)*")]
+    [InlineData("# Título\n\n> cita\n-# chico https://youtu.be/b", "Título cita chico")]
+    [InlineData("#hashtag - sigue igual", "#hashtag - sigue igual")]
+    [InlineData("Anime: [Megumin](https://anilist.co/anime/1) listo", "Anime: Megumin listo")]
+    [InlineData("una frase demasiado larga para entrar", "una frase demasiado larga…")]
+    public void Resumen_Text_ReturnsSinglePlainLine(string texto, string esperado) =>
+        Assert.Equal(esperado, StarboardFormato.Resumen(texto, 30));
 }

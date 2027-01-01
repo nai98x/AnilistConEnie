@@ -15,6 +15,7 @@ public static class EventHandlerRegistrar
         services.AddSingleton<MessageUpdatedHandler>();
         services.AddSingleton<MessageDeletedHandler>();
         services.AddSingleton<MessageReactionAddedHandler>();
+        services.AddSingleton<MessageReactionRemovedHandler>();
         services.AddSingleton<ComponentInteractionHandler>();
         services.AddSingleton<GuildMemberAddedHandler>();
         services.AddSingleton<GuildMemberRemovedHandler>();
@@ -45,6 +46,7 @@ public static class EventHandlerRegistrar
             .HandleMessageUpdated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<MessageUpdatedHandler>().Handle(c, e)))
             .HandleMessageDeleted((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<MessageDeletedHandler>().Handle(c, e)))
             .HandleMessageReactionAdded((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<MessageReactionAddedHandler>().Handle(c, e)))
+            .HandleMessageReactionRemoved((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<MessageReactionRemovedHandler>().Handle(c, e)))
             .HandleComponentInteractionCreated((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<ComponentInteractionHandler>().Handle(c, e)))
             .HandleGuildMemberAdded((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildMemberAddedHandler>().Handle(c, e)))
             .HandleGuildMemberRemoved((c, e) => Trazar(e, () => c.ServiceProvider.GetRequiredService<GuildMemberRemovedHandler>().Handle(c, e)))

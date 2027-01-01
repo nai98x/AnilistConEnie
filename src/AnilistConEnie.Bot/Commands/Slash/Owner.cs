@@ -31,20 +31,93 @@ namespace AnilistConEnie.Bot.Commands.Slash;
 
 [Command("owner")]
 [RequireOwner]
-public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, BoostService boostService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ImagenesSettings imagenes, ILogger<Owner> logger)
+public class Owner(XpState xpState, FechaEntradaState fechaEntradaState, GuildMaintenanceService guildMaintenanceService, GrinchService grinchService, StarboardService starboardService, DiscordBotService discordBotService, IAnilistClient anilistClient, IHostApplicationLifetime appLifetime, BotConfiguration config, IXpUsuariosRepository xpUsuariosRepository, IXpMultiplicadoresRepository xpMultiplicadoresRepository, IGrinchRepository grinchRepository, IUsuariosRepository usuariosRepository, IMensajesDiariosRepository mensajesDiariosRepository, INicknamesPermanentesRepository nicknamesPermanentesRepository, MensajesDiariosSettings mensajesDiariosSettings, XpSettings xpSettings, ImagenesSettings imagenes, ILogger<Owner> logger)
 {
+    private static readonly (string Variante, ulong CanalId, ulong MensajeId)[] MuestrasStarboard =
+    [
+        ("Texto + link de YouTube", 862408834693070901, 1462630050343026720)
+    ];
+
     [Command("test")]
     [Description("Comando general para testear cosas")]
     public async Task TestCommand(SlashCommandContext ctx)
     {
         await ctx.DeferEphemeralAsync();
-        await discordBotService.Playroom.SendMessageAsync(await boostService.Anuncio(ctx.Client, ctx.Member!));
+        await ctx.EditResponseAsync($"Variantes del starboard ({MuestrasStarboard.Length}):");
 
-        DiscordGuild guild = ctx.Guild!;
-        bool avisaBoosts = guild.SystemChannelId is not null && !guild.SystemChannelFlags.HasFlag(DiscordSystemChannelFlags.SuppressPremiumSubscriptions);
-        await ctx.EditResponseAsync(new DiscordWebhookBuilder().WithContent(avisaBoosts
-            ? $"✅ Mensajes de boost de Discord activados en <#{guild.SystemChannelId}>: los boosts se van a anunciar."
-            : "⚠️ Los mensajes de boost de Discord están desactivados en los ajustes del servidor: sin ellos el bot no se entera de los boosts."));
+        for (int i = 0; i < MuestrasStarboard.Length; i++)
+        {
+            (string variante, ulong canalId, ulong mensajeId) = MuestrasStarboard[i];
+            string titulo = $"-# {i + 1}. {variante}";
+            try
+            {
+                DiscordMessageBuilder muestra = await starboardService.VistaPrevia(ctx.Client, ctx.Guild!, canalId, mensajeId);
+                await ctx.FollowupAsync(new DiscordFollowupMessageBuilder(muestra.WithContent($"{titulo}\n{muestra.Content}")).AsEphemeral());
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Falló la muestra de starboard {Variante}", variante);
+                await ctx.FollowupAsync(new DiscordFollowupMessageBuilder().WithContent($"{titulo}\n❌ {ex.Message}").AsEphemeral());
+            }
+        }
+    }
+
+    private static int _poblandoStarboard;
+
+    [Command("poblar_starboard")]
+    [Description("Publica en el starboard el historial guardado en la base, del más viejo al más nuevo")]
+    public async Task PoblarStarboard(SlashCommandContext ctx,
+        [Parameter("Cantidad")] [Description("Cuántos mensajes publicar; si no se indica, todos los que falten")] [MinMaxValue(minValue: 1)] int? cantidad = null)
+    {
+        await ctx.DeferEphemeralAsync();
+
+        // Lo que publicara el bot de pruebas no lo podría editar después el de producción.
+        if (discordBotService.Debug)
+        {
+            await ctx.EditResponseAsync("❌ Este comando solo corre con el bot de producción.");
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _poblandoStarboard, 1) == 1)
+        {
+            await ctx.EditResponseAsync($"⏳ Ya se está poblando el starboard, el avance está en <#{config.Channels.LogChannelInfo}>.");
+            return;
+        }
+
+        // En segundo plano: con todo el historial tarda mucho más que los 15 minutos que dura la interacción.
+        _ = Task.Run(() => PoblarStarboardAsync(ctx.Client, ctx.Guild!, cantidad));
+        await ctx.EditResponseAsync($"✅ Empezó. El avance se ve en <#{config.Channels.LogChannelInfo}>. Para cortarlo, `/owner reiniciar`: al volver a correrlo sigue donde quedó.");
+    }
+
+    private async Task PoblarStarboardAsync(DiscordClient client, DiscordGuild guild, int? cantidad)
+    {
+        const int mensajesPorAviso = 25;
+        DiscordChannel canal = guild.Channels[config.Channels.LogChannelInfo];
+        try
+        {
+            DiscordMessage aviso = await canal.SendMessageAsync("⭐ Poblando el starboard...");
+            ResultadoPoblado resultado = await starboardService.Poblar(client, guild, cantidad, async (publicados, total) =>
+            {
+                if (publicados % mensajesPorAviso != 0) return;
+                try
+                {
+                    await aviso.ModifyAsync($"⭐ Poblando el starboard: {publicados} de {total}");
+                }
+                catch (Exception ex) { logger.LogWarning(ex, "No se pudo actualizar el avance del starboard"); }
+            });
+
+            string resumen = $"⭐ Starboard: {resultado.Publicados} publicados, {resultado.Restantes} sin publicar.";
+            if (resultado.Fallidos.Count > 0)
+                resumen += $"\n❌ Fallaron {resultado.Fallidos.Count} (el detalle está en <#{config.Channels.LogChannelError}>):\n"
+                    + string.Join('\n', resultado.Fallidos.Take(15).Select(x => $"- https://discord.com/channels/{guild.Id}/{x.CanalId}/{x.MensajeId}"));
+            await canal.SendMessageAsync(resumen);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Se cortó el poblado del starboard");
+            await canal.SendMessageAsync($"❌ Se cortó el poblado del starboard: {ex.Message}\nAl volver a correr el comando sigue donde quedó.");
+        }
+        finally { Interlocked.Exchange(ref _poblandoStarboard, 0); }
     }
 
     [Command("testv2")]

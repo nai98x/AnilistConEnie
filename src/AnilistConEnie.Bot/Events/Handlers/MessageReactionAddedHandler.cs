@@ -1,5 +1,6 @@
 using AnilistConEnie.Bot.Configuration;
 using AnilistConEnie.Bot.Extensions;
+using AnilistConEnie.Bot.Helpers;
 using AnilistConEnie.Bot.Services;
 using AnilistConEnie.Bot.Services.State;
 using DSharpPlus;
@@ -11,11 +12,17 @@ namespace AnilistConEnie.Bot.Events.Handlers;
 public class MessageReactionAddedHandler(
     DiscordBotService discordBotService,
     ConfessionsState confessionsState,
+    StarboardService starboardService,
     BotConfiguration config)
 {
     public async Task Handle(DiscordClient client, MessageReactionAddedEventArgs args)
     {
         if (args.Guild?.Id != config.GuildId) return;
+
+        #region Starboard
+        if (!discordBotService.Debug && StarboardService.EsEstrella(args.Emoji))
+            await starboardService.Actualizar(client, args.Guild, args.Message.ChannelId, args.Message.Id);
+        #endregion
 
         #region Control de reacciones para canal de sugerencias
         if (args.Channel.Id == config.Channels.Sugerencias

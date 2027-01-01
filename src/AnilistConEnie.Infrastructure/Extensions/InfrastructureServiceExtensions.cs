@@ -31,6 +31,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<ITeiouCooldownRepository, TeiouCooldownRepository>();
         services.AddSingleton<ISubidasImagenRepository, SubidasImagenRepository>();
         services.AddSingleton<INicknamesPermanentesRepository, NicknamesPermanentesRepository>();
+        services.AddSingleton<IStarboardRepository, StarboardRepository>();
 
         // Base de Yumiko: el vínculo de AniList se espeja ahí (otra base, otro rol).
         services.AddSingleton<IYumikoRepository, YumikoRepository>();

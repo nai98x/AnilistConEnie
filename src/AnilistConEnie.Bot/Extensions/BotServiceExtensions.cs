@@ -34,6 +34,8 @@ public static class BotServiceExtensions
         services.AddSingleton<GrinchService>();
         services.AddSingleton<BoostService>();
         services.AddSingleton<UltimoMensajeService>();
+        services.AddSingleton<StarboardArmador>();
+        services.AddSingleton<StarboardService>();
         services.AddSingleton<FunService>();
         services.AddSingleton<XpRankService>();
         services.AddSingleton<ChallengesUsuarioService>();

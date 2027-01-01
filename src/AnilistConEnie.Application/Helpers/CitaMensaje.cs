@@ -13,8 +13,8 @@ public static class CitaMensaje
         return string.Join('\n', lineas.Select(linea => $"> {linea}"));
     }
 
-    // Corta entre palabras para no partir emotes ni links.
-    private static string Recortar(string texto, int largo)
+    /// <summary>Corta entre palabras, para no partir emotes ni links.</summary>
+    public static string Recortar(string texto, int largo)
     {
         if (texto.Length <= largo) return texto;
 

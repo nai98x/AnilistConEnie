@@ -179,6 +179,24 @@ public record DespedidaSettings
     }
 }
 
+public record StarboardSettings
+{
+    public required int EstrellasMinimas { get; init; }
+    public required bool ContarEstrellaDelAutor { get; init; }
+    public required int LargoMaximoRespondido { get; init; }
+
+    public static StarboardSettings FromConfiguration(IConfiguration configuration)
+    {
+        IConfigurationSection section = configuration.GetSection("Starboard");
+        return new StarboardSettings
+        {
+            EstrellasMinimas = section.RequireInt("EstrellasMinimas"),
+            ContarEstrellaDelAutor = section.RequireBool("ContarEstrellaDelAutor"),
+            LargoMaximoRespondido = section.RequireInt("LargoMaximoRespondido"),
+        };
+    }
+}
+
 public record BadgesSettings
 {
     public required string UrlBase { get; init; }
@@ -365,6 +383,13 @@ public record GatewaySettings(TimeSpan WatchdogCheckInterval, TimeSpan WatchdogS
 
 internal static class SettingsBindingExtensions
 {
+    public static bool RequireBool(this IConfigurationSection section, string key)
+    {
+        if (!bool.TryParse(section[key], out bool value))
+            throw new InvalidOperationException($"Configuración faltante o inválida en appsettings.json: {section.Path}:{key}");
+        return value;
+    }
+
     public static int RequireInt(this IConfigurationSection section, string key)
     {
         string? raw = section[key];
@@ -423,6 +448,7 @@ public static class BehaviorSettingsExtensions
             .AddSingleton(GrinchSettings.FromConfiguration(configuration))
             .AddSingleton(TraduccionSettings.FromConfiguration(configuration))
             .AddSingleton(DespedidaSettings.FromConfiguration(configuration))
+            .AddSingleton(StarboardSettings.FromConfiguration(configuration))
             .AddSingleton(ImagenesSettings.FromConfiguration(configuration))
             .AddSingleton(EnlacesSettings.FromConfiguration(configuration))
             .AddSingleton(GatewaySettings.FromConfiguration(configuration))

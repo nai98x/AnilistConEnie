@@ -39,7 +39,7 @@ inversas.
 
 - **Regla/cálculo puro** (sin estado ni dependencias) → clase **estática** en Application
   (`Xp/`, `Actividad/`, `Moderation/`, `Confessions/`, `Challenges/`, `Membership/`, `Charts/`,
-  `Anilist/`, `Backups/`, `Fun/`, `Premios/`, `Triggers/`, `Helpers/`).
+  `Anilist/`, `Backups/`, `Fun/`, `Premios/`, `Triggers/`, `Starboard/`, `Helpers/`).
   Recibe sus datos **por parámetro**; no toca tipos de Discord ni de config.
 - **Servicio con dependencias** → clase instancia + DI (ej. `AnilistServerScoreService` en Application,
   `AnilistService`/`GuildMaintenanceService` en Bot).
@@ -76,7 +76,7 @@ inversas.
     `appsettings.json`. `RequireUlong` falla si falta una clave.
   - Reglas de negocio tuneables (thresholds, cooldowns, durations, amounts) → **una sección por
     dominio** en `appsettings.json` (`AntiSpam`, `LimpiezaMiembros`, `Cooldowns`, `Xp`, `MensajesDiarios`,
-    `Confesiones`, `SubirImagen`, `Despedida`, `Badges`, `Traduccion`, `Logs`, `Imagenes`, `Enlaces`), bindeadas en `BehaviorSettings.cs` con defaults. La lógica de Application recibe esos
+    `Confesiones`, `SubirImagen`, `Despedida`, `Starboard`, `Badges`, `Traduccion`, `Logs`, `Imagenes`, `Enlaces`), bindeadas en `BehaviorSettings.cs` con defaults. La lógica de Application recibe esos
     valores por parámetro (no como `const`). No externalizar límites duros de Discord/AniList ni
     cosméticos, salvo las URLs: las de imágenes van en `Imagenes` y las de formularios y APIs externas en `Enlaces`,
     nunca hardcodeadas.

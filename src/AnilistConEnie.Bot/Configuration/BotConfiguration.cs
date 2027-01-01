@@ -31,6 +31,11 @@ public class BotConfiguration
         public required ulong Bienvenida { get; init; }
         public required ulong Colores { get; init; }
         public required ulong Teiou { get; init; }
+        public required ulong Starboard { get; init; }
+
+        /// <summary>Canales cuyos mensajes (y los de sus hilos) no van al starboard.</summary>
+        public required IReadOnlyList<ulong> StarboardExcluidos { get; init; }
+
         public required IntercambiosChannelConfiguration Intercambios { get; init; }
 
         /// <summary>Canales internos: lo que se escribe ahí no se cita en la despedida.</summary>
@@ -147,6 +152,8 @@ public class BotConfiguration
                 Colores = RequireUlong(channels, "Colores"),
                 Teiou = RequireUlong(channels, "Teiou"),
                 LogChannelMiembros = RequireUlong(channels, "LogChannelMiembros"),
+                Starboard = RequireUlong(channels, "Starboard"),
+                StarboardExcluidos = RequireUlongs(channels, "StarboardExcluidos"),
                 Intercambios = new ChannelConfiguration.IntercambiosChannelConfiguration
                 {
                     Reviews = RequireUlong(intercambios, "Reviews"),
@@ -217,6 +224,12 @@ public class BotConfiguration
         if (string.IsNullOrEmpty(raw) || !ulong.TryParse(raw, out ulong value) || value == 0)
             throw new InvalidOperationException($"Configuración faltante o inválida en appsettings.json: {section.Path}:{key}");
         return value;
+    }
+
+    private static IReadOnlyList<ulong> RequireUlongs(IConfigurationSection section, string key)
+    {
+        IConfigurationSection lista = section.GetSection(key);
+        return [..lista.GetChildren().Select(x => RequireUlong(lista, x.Key))];
     }
 
     private static ulong RequireEmoteBot(IConfigurationSection emotesBot, string key)

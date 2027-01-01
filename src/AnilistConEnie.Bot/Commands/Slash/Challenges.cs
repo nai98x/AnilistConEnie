@@ -135,9 +135,13 @@ public class Challenges(
         }
 
         List<DiscordComponent> galerias = [.. badges
-            .Select((x, i) => new DiscordMediaGalleryItem(x.Url, description: ChallengeBadges.Etiqueta(i)))
+            .Select((x, i) => (x.Url, Etiqueta: ChallengeBadges.Etiqueta(i)))
             .Chunk(MaxImagenesPorGaleria)
-            .Select(x => new DiscordMediaGalleryComponent(x))];
+            .SelectMany(grupo => new DiscordComponent[]
+            {
+                new DiscordMediaGalleryComponent(grupo.Select(x => new DiscordMediaGalleryItem(x.Url, description: x.Etiqueta))),
+                new DiscordTextDisplayComponent(string.Join('\n', grupo.Select(x => $"**{x.Etiqueta}:** {x.Url}")))
+            })];
 
         string estado = !challengeData.Disponible ? "No disponible"
             : challengeData.Vencimiento is { } vencimiento ? $"Hasta {vencimiento.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}"

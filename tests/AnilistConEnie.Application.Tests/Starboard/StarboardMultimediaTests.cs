@@ -35,4 +35,12 @@ public class StarboardMultimediaTests
     [Fact]
     public void Reproductor_WithSpoiler_HidesLinks() =>
         Assert.Equal("▶️ ||[YouTube](https://a)||", StarboardMultimedia.Reproductor([("https://a", "YouTube")], conSpoiler: true));
+
+    [Fact]
+    public void ArchivosPegados_DiscordLinks_ReturnsOnlyPlayableOnes() =>
+        Assert.Equal(
+            ["https://cdn.discordapp.com/attachments/1/2/a.mp4", "https://media.discordapp.net/attachments/1/3/b.ogg?ex=1&hm=2"],
+            StarboardMultimedia.ArchivosPegados(
+                "miren https://cdn.discordapp.com/attachments/1/2/a.mp4 ||https://media.discordapp.net/attachments/1/3/b.ogg?ex=1&hm=2|| " +
+                "https://cdn.discordapp.com/attachments/1/4/c.png https://youtu.be/a https://cdn.discordapp.com/attachments/1/2/a.mp4"));
 }

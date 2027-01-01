@@ -37,12 +37,16 @@ public static class ServiceCollectionExtensions
             | DiscordIntents.GuildMessageReactions
             | DiscordIntents.MessageContents);
 
-        services.AddHttpClient(nameof(UltimoMensajeService), (provider, http) =>
+        // Endpoints de Discord que DSharpPlus no expone.
+        foreach (string cliente in new[] { nameof(UltimoMensajeService), nameof(StarboardArmador) })
+            services.AddHttpClient(cliente, ConfigurarApiDiscord);
+
+        void ConfigurarApiDiscord(IServiceProvider provider, HttpClient http)
         {
             http.BaseAddress = new Uri($"{provider.GetRequiredService<EnlacesSettings>().ApiDiscord}/");
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bot", token);
             http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "DiscordBot (https://discord.com, 1.0)");
-        });
+        }
 
         services.AddInteractivityExtension(new InteractivityConfiguration
         {

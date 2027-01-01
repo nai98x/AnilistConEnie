@@ -74,4 +74,8 @@ public class StarboardFormatoTests
     [InlineData(null, "", false)]
     public void AutorExterno_Name_SplitsPrefixAndDiscriminator(string? autor, string nombre, bool esRespondido) =>
         Assert.Equal((nombre, esRespondido), StarboardFormato.AutorExterno(autor));
+
+    [Fact]
+    public void SinEmbeds_VideoOnlyInReply_KeepsLinkOnlyText() =>
+        Assert.Equal("cabeza\nresp\n**Nai**\n>>> https://anilist.co", StarboardFormato.SinEmbeds("cabeza", "resp", "Nai", "https://anilist.co", null, 2000));
 }

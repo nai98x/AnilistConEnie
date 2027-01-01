@@ -121,7 +121,7 @@ public class StarboardService(
 
         DiscordChannel externo = await client.GetChannelAsync(destacado.StarboardCanalId);
         DiscordMessage publicado = await externo.GetMessageAsync(destacado.StarboardMensajeId, skipCache: true);
-        return await starboard.SendMessageAsync(armador.Copia(guild, destacado, publicado));
+        return await starboard.SendMessageAsync(await armador.Copia(guild, destacado, publicado));
     }
 
     /// <summary>

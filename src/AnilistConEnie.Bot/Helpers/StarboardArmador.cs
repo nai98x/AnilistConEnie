@@ -1,3 +1,5 @@
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
 using AnilistConEnie.Application.Helpers;
 using AnilistConEnie.Application.Starboard;
 using AnilistConEnie.Bot.Configuration;
@@ -25,30 +27,64 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
     public async Task<DiscordMessageBuilder> Publicacion(DiscordGuild guild, DiscordMessage mensaje, DiscordUser autor, int estrellas)
     {
         List<DiscordAttachment> reproducibles = Reproducibles(guild, mensaje);
-        Dictionary<string, Stream> archivos = [];
+        Dictionary<string, Stream> archivos = await Descargar(guild, mensaje.Id, reproducibles.ToDictionary(x => x.FileName!, x => x.Url!));
+
+        // Si falló la descarga se publica igual, con el link al original.
+        DiscordMessageBuilder builder = Armar(guild, mensaje, autor, estrellas, archivos.Count > 0 ? reproducibles : []);
+        return archivos.Count > 0 ? builder.AddFiles(archivos) : builder;
+    }
+
+    private async Task<Dictionary<string, Stream>> Descargar(DiscordGuild guild, ulong mensajeId, Dictionary<string, string> urls)
+    {
         try
         {
             HttpClient http = httpClientFactory.CreateClient();
-            foreach (DiscordAttachment adjunto in reproducibles)
-                archivos[adjunto.FileName!] = new MemoryStream(await http.GetByteArrayAsync(adjunto.Url));
+            Dictionary<string, Stream> archivos = [];
+            foreach ((string nombre, string url) in urls)
+                archivos[nombre] = new MemoryStream(await http.GetByteArrayAsync(url));
+            return archivos;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            // Sin los archivos se publica igual, con el link al original.
-            await logService.LogException(guild, ex, $"Starboard - descargar adjuntos de {mensaje.Id}");
-            reproducibles = [];
-            archivos = [];
+            await logService.LogException(guild, ex, $"Starboard - descargar adjuntos de {mensajeId}");
+            return [];
         }
-
-        DiscordMessageBuilder builder = Armar(guild, mensaje, autor, estrellas, reproducibles);
-        return archivos.Count > 0 ? builder.AddFiles(archivos) : builder;
     }
+
+    /// <summary>Archivos pegados como link en un mensaje viejo: el link está vencido y hay que pedirle a Discord uno vigente.</summary>
+    private async Task<Dictionary<string, Stream>> DescargarPegados(DiscordGuild guild, ulong mensajeId, string texto)
+    {
+        List<string> links = StarboardMultimedia.ArchivosPegados(texto);
+        if (links.Count == 0) return [];
+
+        try
+        {
+            HttpClient api = httpClientFactory.CreateClient(nameof(StarboardArmador));
+            using HttpResponseMessage respuesta = await api.PostAsJsonAsync("attachments/refresh-urls", new { attachment_urls = links });
+            respuesta.EnsureSuccessStatusCode();
+            LinksRenovados? renovados = await respuesta.Content.ReadFromJsonAsync<LinksRenovados>();
+
+            Dictionary<string, string> urls = [];
+            foreach (LinkRenovado link in renovados?.Links ?? [])
+                urls.TryAdd(Path.GetFileName(new Uri(link.Url).AbsolutePath), link.Url);
+            Dictionary<string, Stream> archivos = await Descargar(guild, mensajeId, urls);
+            return archivos.Values.Sum(x => x.Length) <= LimiteSubida(guild.PremiumTier) ? archivos : [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            await logService.LogException(guild, ex, $"Starboard - renovar links de {mensajeId}");
+            return [];
+        }
+    }
+
+    private record LinksRenovados([property: JsonPropertyName("refreshed_urls")] List<LinkRenovado> Links);
+    private record LinkRenovado([property: JsonPropertyName("refreshed")] string Url);
 
     public DiscordMessageBuilder Edicion(DiscordGuild guild, DiscordMessage mensaje, DiscordUser autor, int estrellas, DiscordMessage publicado) =>
         Armar(guild, mensaje, autor, estrellas, publicado.Attachments.Count > 0 ? Reproducibles(guild, mensaje) : []);
 
     /// <summary>Rehace una publicación del starboard externo, para cuando el mensaje original ya no existe.</summary>
-    public DiscordMessageBuilder Copia(DiscordGuild guild, MensajeDestacado destacado, DiscordMessage publicado)
+    public async Task<DiscordMessageBuilder> Copia(DiscordGuild guild, MensajeDestacado destacado, DiscordMessage publicado)
     {
         string link = Link(guild, destacado.CanalId, destacado.MensajeId);
         DiscordMessageBuilder builder = new DiscordMessageBuilder()
@@ -56,6 +92,9 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
             .WithContent(StarboardFormato.Encabezado(destacado.Estrellas, link));
 
         List<DiscordEmbed> embeds = [..publicado.Embeds];
+        Dictionary<string, Stream> archivos = await DescargarPegados(guild, destacado.MensajeId, string.Join('\n', embeds.Select(x => x.Description)));
+        if (archivos.Count > 0) builder.AddFiles(archivos);
+
         if (embeds.Count > 1 && StarboardFormato.AutorExterno(embeds[0].Author?.Name) is (var nombreRespondido, true))
         {
             DiscordEmbed respondido = embeds[0];
@@ -63,7 +102,7 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
 
             DiscordEmbedBuilder embedRespondido = new DiscordEmbedBuilder()
                 .WithAuthor($"Respondiendo a {nombreRespondido}", respondido.Author?.Url?.ToString(), respondido.Author?.IconUrl?.ToString())
-                .WithDescription(StringHelper.Recortar(respondido.Description ?? string.Empty, settings.LargoMaximoRespondido))
+                .WithDescription(StringHelper.Recortar(SinArchivosPegados(respondido.Description ?? string.Empty), settings.LargoMaximoRespondido))
                 .WithTimestamp(respondido.Timestamp)
                 .WithColor(ColorRespondido);
             if (ImagenDe(respondido) is { } imagenRespondido) embedRespondido.WithImageUrl(imagenRespondido);
@@ -74,7 +113,7 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
         DiscordMember? miembro = guild.Members.GetValueOrDefault(destacado.AutorId);
         DiscordEmbedBuilder embed = new DiscordEmbedBuilder()
             .WithAuthor(miembro?.DisplayName ?? StarboardFormato.AutorExterno(autor?.Name).Nombre, link, miembro?.AvatarUrlPreferido() ?? autor?.IconUrl?.ToString())
-            .WithDescription(StringHelper.Recortar(destacado.Contenido, LargoMaximoDescripcion))
+            .WithDescription(StringHelper.Recortar(SinArchivosPegados(destacado.Contenido), LargoMaximoDescripcion))
             .WithTimestamp(new DateTimeOffset(destacado.Fecha))
             .WithColor(ColorDestacado)
             .WithUrl(link);
@@ -85,6 +124,10 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
         AgregarGaleria(builder, link, imagenes);
 
         return builder;
+
+        string SinArchivosPegados(string texto) => archivos.Count == 0
+            ? texto
+            : StarboardMultimedia.ArchivosPegados(texto).Aggregate(texto, (actual, url) => actual.Replace(url, $"📎 {Path.GetFileName(new Uri(url).AbsolutePath)}"));
     }
 
     private DiscordMessageBuilder Armar(DiscordGuild guild, DiscordMessage mensaje, DiscordUser autor, int estrellas, List<DiscordAttachment> subidos)
@@ -95,14 +138,17 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
             .WithAllowedMentions(Mentions.None)
             .WithContent(StarboardFormato.Encabezado(estrellas, link));
 
-        DiscordMessage? respondido = mensaje is { MessageType: DiscordMessageType.Reply, ReferencedMessage.Author: not null } ? mensaje.ReferencedMessage : null;
+        DiscordMessage? respondido = Respondido(mensaje);
         List<string> imagenes = Imagenes(mensaje);
+        string? reproductor = Reproductor(mensaje);
+        string? reproductorRespondido = respondido is null ? null : Reproductor(respondido);
 
         // Discord no muestra el reproductor de un link en un mensaje que ya lleva embeds propios.
-        if (Reproductor(mensaje) is { } reproductor && imagenes.Count == 0 && !Adjuntos(mensaje).Any())
+        if ((reproductor ?? reproductorRespondido) is not null && imagenes.Count == 0 && subidos.Count == 0 && !Adjuntos(mensaje).Any())
         {
             string? respuesta = respondido is null ? null : StarboardFormato.Respuesta(
                 Formatter.Sanitize(Nombre(guild, respondido.Author!)), Link(guild, respondido.ChannelId, respondido.Id), Texto(respondido), LargoMaximoRespondidoEnLinea);
+            if (reproductorRespondido is not null) respuesta = $"{respuesta} {reproductorRespondido}";
 
             return builder.WithContent(StarboardFormato.SinEmbeds(
                 builder.Content!, respuesta, Formatter.Sanitize(Nombre(guild, autor)), texto, reproductor, LargoMaximoMensaje));
@@ -131,6 +177,9 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
         string? url = (embed.Image?.Url ?? embed.Thumbnail?.Url)?.ToString();
         return url?.StartsWith("http", StringComparison.Ordinal) == true ? StarboardMultimedia.GifDeTenor(url) ?? url : null;
     }
+
+    private static DiscordMessage? Respondido(DiscordMessage mensaje) =>
+        mensaje is { MessageType: DiscordMessageType.Reply, ReferencedMessage.Author: not null } ? mensaje.ReferencedMessage : null;
 
     private static string? Reproductor(DiscordMessage mensaje)
     {
@@ -202,7 +251,8 @@ public class StarboardArmador(StarboardSettings settings, DiscordLogService logS
     {
         long disponible = LimiteSubida(guild.PremiumTier);
         List<DiscordAttachment> reproducibles = [];
-        foreach (DiscordAttachment adjunto in Adjuntos(mensaje).Where(EsReproducible).DistinctBy(x => x.FileName))
+        IEnumerable<DiscordAttachment> adjuntos = Respondido(mensaje) is { } respondido ? Adjuntos(mensaje).Concat(Adjuntos(respondido)) : Adjuntos(mensaje);
+        foreach (DiscordAttachment adjunto in adjuntos.Where(EsReproducible).DistinctBy(x => x.FileName))
         {
             if (adjunto.FileSize > disponible) continue;
             disponible -= adjunto.FileSize;

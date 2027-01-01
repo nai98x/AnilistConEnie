@@ -24,18 +24,20 @@ public static partial class StarboardFormato
 
     /// <summary>
     /// Versión sin embeds, para que Discord muestre el reproductor de los links de <paramref name="texto"/>. El
-    /// <paramref name="reproductor"/> se agrega solo si esos links no quedan a la vista.
+    /// <paramref name="reproductor"/> se agrega solo si esos links no quedan a la vista; null si los videos no son del texto.
     /// </summary>
-    public static string SinEmbeds(string encabezado, string? respuesta, string autor, string texto, string reproductor, int largoMaximo)
+    public static string SinEmbeds(string encabezado, string? respuesta, string autor, string texto, string? reproductor, int largoMaximo)
     {
         string inicio = respuesta is null ? encabezado : $"{encabezado}\n{respuesta}";
-        if (StarboardMultimedia.EsSoloLinks(texto)) return $"{inicio}\n**{autor}** {reproductor}";
+        if (reproductor is not null && StarboardMultimedia.EsSoloLinks(texto)) return $"{inicio}\n**{autor}** {reproductor}";
 
         inicio = $"{inicio}\n**{autor}**\n>>> ";
         if (inicio.Length + texto.Length <= largoMaximo) return $"{inicio}{texto}";
 
-        // 3: el cierre de spoiler que puede sumar el recorte y el salto de línea.
-        return $"{inicio}{CitaMensaje.Recortar(texto, largoMaximo - inicio.Length - reproductor.Length - 3)}\n{reproductor}";
+        string cierre = reproductor is null ? string.Empty : $"\n{reproductor}";
+
+        // 2: el cierre de spoiler que puede sumar el recorte.
+        return $"{inicio}{CitaMensaje.Recortar(texto, largoMaximo - inicio.Length - cierre.Length - 2)}{cierre}";
     }
 
     /// <summary>Una línea con el mensaje respondido, sin sus links para que Discord no los expanda.</summary>

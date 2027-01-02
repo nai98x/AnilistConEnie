@@ -115,8 +115,10 @@ public class MessageCreatedHandler(
         if (!discordBotService.Debug && !args.Author.IsBot && !string.IsNullOrEmpty(args.Message.Content) && args.Channel.Id != config.Channels.ConfigBots)
         {
             IReadOnlyDictionary<string, Trigger> triggers = triggersState.GetActiveTriggers();
+            string? apodo = args.Guild.Members.TryGetValue(args.Author.Id, out DiscordMember? miembro) ? miembro.Nickname : null;
+            string?[] nombresAutor = [apodo, args.Author.GlobalName, args.Author.Username];
 
-            foreach (Trigger trigger in TriggerMatcher.Aplicables(args.Message.Content, triggers))
+            foreach (Trigger trigger in TriggerMatcher.Aplicables(args.Message.Content, nombresAutor, triggers))
             {
                 DiscordMessageBuilder messageBuilder = new DiscordMessageBuilder().WithAllowedMentions(Mentions.None);
 

@@ -35,7 +35,7 @@ public class TriggerMatcherTests
             ["chau"] = new Trigger { Nombre = "chau", Tipo = (int)TipoTrigger.LIBRE },
         };
 
-        List<Trigger> resultado = TriggerMatcher.Aplicables("Buenas HOLA gente", triggers);
+        List<Trigger> resultado = TriggerMatcher.Aplicables("Buenas HOLA gente", ["Nai"], triggers);
 
         Assert.Single(resultado);
         Assert.Equal("hola", resultado[0].Nombre);
@@ -49,6 +49,23 @@ public class TriggerMatcherTests
             ["hola"] = new Trigger { Nombre = "hola", Tipo = (int)TipoTrigger.TEXTO_EXACTO },
         };
 
-        Assert.Empty(TriggerMatcher.Aplicables("hola gente", triggers));
+        Assert.Empty(TriggerMatcher.Aplicables("hola gente", [], triggers));
+    }
+
+    [Theory]
+    [InlineData("xX Hola Xx", null, "usuario")]
+    [InlineData(null, "HOLA", "usuario")]
+    [InlineData(null, null, "holanda")]
+    public void Aplicables_AuthorNameContainsTrigger_ExcludesOnlyThatTrigger(string? apodo, string? nombreGlobal, string usuario)
+    {
+        Dictionary<string, Trigger> triggers = new()
+        {
+            ["hola"] = new Trigger { Nombre = "hola", Tipo = (int)TipoTrigger.LIBRE },
+            ["chau"] = new Trigger { Nombre = "chau", Tipo = (int)TipoTrigger.LIBRE },
+        };
+
+        List<Trigger> resultado = TriggerMatcher.Aplicables("hola y chau", [apodo, nombreGlobal, usuario], triggers);
+
+        Assert.Equal("chau", Assert.Single(resultado).Nombre);
     }
 }
